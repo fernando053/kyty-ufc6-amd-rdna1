@@ -15,6 +15,12 @@ Coverage
   missing visual patch error, invalid ``-Quality`` value rejection,
   ``-DryRun`` default quality 0.7 selecting ``ufc6-visual-01.004.json``,
   ``-DryRun -Quality 0.5`` selecting the performance JSON.
+* ``-Profile`` support in both launcher scripts: valid shipped profile
+  dry-run (0.7 defaults and 0.5 fast profile, showing profile path, quality,
+  patch and env override count), missing profile file rejection, tampered
+  profile rejection (unsafe non-``KYTY_*`` env key such as ``PATH``, bad
+  approved shader-skip value, tampered ``patch_files`` SHA-256), and
+  rejection of ``-Profile`` combined with a non-default ``-Quality``.
 * ``precarregar-cache.ps1``: missing runtime payload error, invalid game
   path / game folder without ``eboot.bin`` errors, ``-DryRun`` stub launch
   command (default and performance presets, custom replay threads).
@@ -43,6 +49,7 @@ Standard library only.  Run with::
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -63,6 +70,10 @@ VISUAL_NAMES = (
 )
 DEFAULT_PRESET = "ufc6-visual-01.004.json"
 PERF_PRESET = "ufc6-visual-01.004.performance.json"
+PROFILE_NAMES = ("default-07.ufcprofile.json", "fast-05.ufcprofile.json")
+DEFAULT_PROFILE = "default-07.ufcprofile.json"
+FAST_PROFILE = "fast-05.ufcprofile.json"
+PROFILE_ENV_COUNT = 75
 
 # Harmless stand-in for jogar.ps1 used only to exercise the .cmd argument /
 # interactive parsing without launching anything.
@@ -247,10 +258,21 @@ def build_stub_tree(root, runtime=True, visual=True, perf_support=True, game_ebo
         shutil.copyfile(
             ROOT / "ufc6-perf-01.004.json", root / "ufc6-perf-01.004.json"
         )
+
     if visual:
         for name in VISUAL_NAMES:
             shutil.copyfile(ROOT / name, root / name)
+    # Profile support: copy the validator and the shipped example profiles so
+    # -Profile can run `tools/ufcprofile.py validate --check-files --root <temp>`.
+    tool_dir = root / "tools"
+    tool_dir.mkdir(exist_ok=True)
+    shutil.copyfile(ROOT / "tools" / "ufcprofile.py", tool_dir / "ufcprofile.py")
+    profile_dir = root / "profiles"
+    profile_dir.mkdir(exist_ok=True)
+    for name in PROFILE_NAMES:
+        shutil.copyfile(ROOT / "profiles" / name, profile_dir / name)
     game = root / "stub-game"
+
     game.mkdir()
     if game_eboot:
         (game / "eboot.bin").write_bytes(b"\x7fELF-stub")
@@ -335,6 +357,117 @@ def test_jogar_missing_visual_patch_error(tmp):
     assert_not_in(out, "DRY RUN")
 
 
+def write_profile_variant(root, name, mutate):
+    """Copy the shipped default-07 profile to *root/profiles/name* after *mutate*."""
+    src = Path(root) / "profiles" / DEFAULT_PROFILE
+    data = json.loads(src.read_text(encoding="utf-8"))
+    mutate(data)
+    dest = Path(root) / "profiles" / name
+    dest.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return dest
+
+
+def assert_profile_dryrun(out, profile_name, quality, patch_name, env_count):
+    assert_in(out, "DRY RUN")
+    assert_in(out, f"qualidade={quality}")
+    assert_regex(
+        out,
+        r"perfil:\s+[^\r\n]*" + re.escape(profile_name.lower())
+        + r"[^\r\n]*qualidade=" + re.escape(quality)
+        + r"[^\r\n]*patch=[^\r\n]*" + re.escape(patch_name.lower())
+        + r"[^\r\n]*env=" + str(env_count),
+    )
+
+
+def test_jogar_dryrun_profile_default_07(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    profile = root / "profiles" / DEFAULT_PROFILE
+    rc, out = run_ps_script(
+        root / "jogar.ps1",
+        ["-Profile", str(profile), "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 0, f"expected profile dry-run exit 0, got {rc}\n{out}")
+    assert_dryrun_preset(out, "0.7", DEFAULT_PRESET, PERF_PRESET)
+    assert_profile_dryrun(out, DEFAULT_PROFILE, "0.7", DEFAULT_PRESET, PROFILE_ENV_COUNT)
+    assert_no_logs(root)
+
+
+def test_jogar_dryrun_profile_fast_05(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    profile = root / "profiles" / FAST_PROFILE
+    rc, out = run_ps_script(
+        root / "jogar.ps1",
+        ["-Profile", str(profile), "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 0, f"expected profile dry-run exit 0, got {rc}\n{out}")
+    assert_dryrun_preset(out, "0.5", PERF_PRESET, DEFAULT_PRESET)
+    assert_profile_dryrun(out, FAST_PROFILE, "0.5", PERF_PRESET, PROFILE_ENV_COUNT)
+    assert_no_logs(root)
+
+
+def test_jogar_profile_missing_file_rejected(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    missing = root / "profiles" / "missing.ufcprofile.json"
+    rc, out = run_ps_script(
+        root / "jogar.ps1", ["-Profile", str(missing), "-Game", str(game), "-DryRun"]
+    )
+    assert_true(rc == 1, f"expected exit 1 for missing profile, got {rc}\n{out}")
+    assert_in(out, "Perfil nao encontrado")
+    assert_not_in(out, "DRY RUN")
+
+
+def test_jogar_profile_tampered_env_key_rejected(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    profile = write_profile_variant(
+        root,
+        "unsafe.ufcprofile.json",
+        lambda data: data["env"].__setitem__("PATH", "C:\\evil"),
+    )
+    rc, out = run_ps_script(
+        root / "jogar.ps1", ["-Profile", str(profile), "-Game", str(game), "-DryRun"]
+    )
+    assert_true(rc == 1, f"expected exit 1 for unsafe env key, got {rc}\n{out}")
+    assert_in(out, "Perfil .ufcprofile invalido")
+    assert_in(out, "PATH")
+    assert_not_in(out, "DRY RUN")
+    assert_no_logs(root)
+
+
+def test_jogar_profile_tampered_patch_hash_rejected(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+
+    def tamper(data):
+        data["patch_files"][DEFAULT_PRESET] = "0" * 64
+
+    profile = write_profile_variant(root, "tampered.ufcprofile.json", tamper)
+    rc, out = run_ps_script(
+        root / "jogar.ps1", ["-Profile", str(profile), "-Game", str(game), "-DryRun"]
+    )
+    assert_true(rc == 1, f"expected exit 1 for tampered patch hash, got {rc}\n{out}")
+    assert_in(out, "Perfil .ufcprofile invalido")
+    assert_in(out, "sha256 mismatch")
+    assert_not_in(out, "DRY RUN")
+    assert_no_logs(root)
+
+
+def test_jogar_profile_quality_conflict_rejected(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    profile = root / "profiles" / DEFAULT_PROFILE
+    rc, out = run_ps_script(
+        root / "jogar.ps1",
+        ["-Profile", str(profile), "-Quality", "0.5", "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 1, f"expected exit 1 for -Profile/-Quality conflict, got {rc}\n{out}")
+    assert_in(out, "nao podem ser combinados")
+    assert_not_in(out, "DRY RUN")
+
+
 # ---------------------------------------------------------------------------
 # runtime tests: precarregar-cache.ps1
 # ---------------------------------------------------------------------------
@@ -412,6 +545,72 @@ def test_precarregar_dryrun_quality_05_preset(tmp):
         r"--game-patch\s+\"?[^\r\n]*" + re.escape(PERF_PRESET.lower()),
     )
     assert_no_logs(root)
+
+
+def test_precarregar_dryrun_profile_fast_05(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    profile = root / "profiles" / FAST_PROFILE
+    rc, out = run_ps_script(
+        root / "precarregar-cache.ps1",
+        ["-Profile", str(profile), "-Game", str(game), "-DryRun", "-ReplayThreads", "4"],
+    )
+    assert_true(rc == 0, f"expected profile dry-run exit 0, got {rc}\n{out}")
+    assert_in(out, "DRY RUN: game=")
+    assert_in(out, "qualidade=0.5")
+    assert_in(out, PERF_PRESET)
+    assert_not_in(out, DEFAULT_PRESET)
+    assert_in(out, "--pipeline-compile-threads-replay 4")
+    assert_regex(
+        out,
+        r"--game-patch\s+\"?[^\r\n]*" + re.escape(PERF_PRESET.lower()),
+    )
+    assert_profile_dryrun(out, FAST_PROFILE, "0.5", PERF_PRESET, PROFILE_ENV_COUNT)
+    assert_no_logs(root)
+
+
+def test_precarregar_profile_invalid_rejected(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    profile = write_profile_variant(
+        root,
+        "bad-value.ufcprofile.json",
+        lambda data: data["env"].__setitem__("KYTY_PRO_SKIP_SHADERS", "5429ea1e11111111"),
+    )
+    rc, out = run_ps_script(
+        root / "precarregar-cache.ps1",
+        ["-Profile", str(profile), "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 1, f"expected exit 1 for invalid profile, got {rc}\n{out}")
+    assert_in(out, "Perfil .ufcprofile invalido")
+    assert_not_in(out, "DRY RUN")
+    assert_no_logs(root)
+
+
+def test_precarregar_profile_missing_file_rejected(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    missing = root / "profiles" / "missing.ufcprofile.json"
+    rc, out = run_ps_script(
+        root / "precarregar-cache.ps1",
+        ["-Profile", str(missing), "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 1, f"expected exit 1 for missing profile, got {rc}\n{out}")
+    assert_in(out, "Perfil nao encontrado")
+    assert_not_in(out, "DRY RUN")
+
+
+def test_precarregar_profile_quality_conflict_rejected(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    profile = root / "profiles" / FAST_PROFILE
+    rc, out = run_ps_script(
+        root / "precarregar-cache.ps1",
+        ["-Profile", str(profile), "-Quality", "0.8", "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 1, f"expected exit 1 for -Profile/-Quality conflict, got {rc}\n{out}")
+    assert_in(out, "nao podem ser combinados")
+    assert_not_in(out, "DRY RUN")
 
 
 # ---------------------------------------------------------------------------
@@ -602,11 +801,21 @@ RUNTIME_TESTS = (
     ),
     ("jogar_invalid_quality_rejected", test_jogar_invalid_quality_rejected),
     ("jogar_missing_visual_patch_error", test_jogar_missing_visual_patch_error),
+    ("jogar_dryrun_profile_default_07", test_jogar_dryrun_profile_default_07),
+    ("jogar_dryrun_profile_fast_05", test_jogar_dryrun_profile_fast_05),
+    ("jogar_profile_missing_file_rejected", test_jogar_profile_missing_file_rejected),
+    ("jogar_profile_tampered_env_key_rejected", test_jogar_profile_tampered_env_key_rejected),
+    ("jogar_profile_tampered_patch_hash_rejected", test_jogar_profile_tampered_patch_hash_rejected),
+    ("jogar_profile_quality_conflict_rejected", test_jogar_profile_quality_conflict_rejected),
     ("precarregar_missing_payload_error", test_precarregar_missing_payload_error),
     ("precarregar_invalid_game_path", test_precarregar_invalid_game_path),
     ("precarregar_game_without_eboot_error", test_precarregar_game_without_eboot_error),
     ("precarregar_dryrun_default_preset", test_precarregar_dryrun_default_preset),
     ("precarregar_dryrun_quality_05_preset", test_precarregar_dryrun_quality_05_preset),
+    ("precarregar_dryrun_profile_fast_05", test_precarregar_dryrun_profile_fast_05),
+    ("precarregar_profile_invalid_rejected", test_precarregar_profile_invalid_rejected),
+    ("precarregar_profile_missing_file_rejected", test_precarregar_profile_missing_file_rejected),
+    ("precarregar_profile_quality_conflict_rejected", test_precarregar_profile_quality_conflict_rejected),
     ("cmd_missing_runtime_message", test_cmd_missing_runtime_message),
     ("cmd_passthrough_quality_05", test_cmd_passthrough_quality_05),
     ("cmd_passthrough_quality_alias_7", test_cmd_passthrough_quality_alias_7),

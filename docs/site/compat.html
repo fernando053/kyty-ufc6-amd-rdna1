@@ -253,6 +253,11 @@
                 <td>Sharpness 1.0. Presets: 0.7 (1344&times;756), 0.5 (960&times;540), experimental 0.8 (1536&times;864) &rarr; 1920&times;1080.</td>
               </tr>
               <tr>
+                <td><strong>Native launcher profile &amp; visual quality selector</strong></td>
+                <td><span class="badge badge-verified badge-dot">Included</span></td>
+                <td>Rebuilt <code>UFC6-Launcher.exe</code> applies the tuned AMD profile natively and offers Settings &gt; Graphics &gt; AMD visual quality (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>; falls back to 0.7 if the chosen file is missing). Wrappers <code>Iniciar-UFC6-AMD.cmd</code>/<code>jogar.ps1</code> and one-click <code>Otimizar-Jogar.cmd</code> apply the same profile with quality options.</td>
+              </tr>
+              <tr>
                 <td><strong>FSR frame generation</strong></td>
                 <td><span class="badge badge-no">Disabled</span></td>
                 <td>Tested and reverted; slower/artifacts on RDNA1.</td>
@@ -297,8 +302,8 @@
             <ol>
               <li><strong>GPU model and driver</strong> &mdash; exact card (e.g. RX 5700), Windows version and amdvlk/AMD driver version.</li>
               <li><strong>Release and game version</strong> &mdash; the release tag or <code>version.txt</code>, and confirm your dump is <code>PPSA23566</code> update <code>01.004.000</code>.</li>
-              <li><strong>What you ran</strong> &mdash; launcher or <code>Iniciar-UFC6-AMD.cmd</code>, preset (0.7 / 0.5 / 0.8), and whether you ran <code>precarregar-cache.cmd</code> first.</li>
-              <li><strong>Logs</strong> &mdash; the latest <code>_Logs\jogar_*.log</code>, or a ZIP from <code>powershell -File tools\diagnose.ps1</code> (written to <code>_Diagnostics\</code>). Optional summary: <code>python tools\bench.py _Logs\jogar_....log</code>.</li>
+              <li><strong>What you ran</strong> &mdash; launcher (including its Settings &gt; Graphics &gt; AMD visual quality choice), <code>Iniciar-UFC6-AMD.cmd</code>/<code>jogar.ps1</code> or <code>Otimizar-Jogar.cmd</code>; preset (0.7 / 0.5 / 0.8); and whether you ran <code>precarregar-cache.cmd</code> first.</li>
+              <li><strong>Logs</strong> &mdash; the latest <code>_Logs\jogar_*.log</code>, or a ZIP from <code>powershell -File tools\diagnose.ps1</code> (written to <code>_Diagnostics\</code>). Optional summary: <code>python tools\bench.py _Logs\jogar_....log</code> or an anonymized bundle from <code>python tools\flight_recorder.py bundle --log _Logs\jogar_....log</code>.</li>
               <li><strong>Symptom</strong> &mdash; what happened (crash, black screen, wrong colours, low fps, stuck on intro) and anything you changed from the shipped config.</li>
             </ol>
           </div>
@@ -312,6 +317,27 @@
               <li><strong>Open an issue:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/issues/new/choose">issues/new/choose</a> (bug and performance templates) or browse <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/issues">existing issues</a>.</li>
             </ul>
           </div>
+        </div>
+
+        <div class="grid-3" style="margin-top: 18px">
+          <article class="card">
+            <span class="card-kicker">Diagnostics</span>
+            <h3>Logs, dashboard &amp; flight recorder</h3>
+            <p><code>python tools/bench.py _Logs/jogar_*.log</code> gives quick stats; <code>tools/bench_card.py</code> makes a shareable card. <code>tools/companion_server.py</code> is a read-only dashboard on <code>127.0.0.1</code> only; <code>tools/flight_recorder.py bundle --log ...</code> creates an anonymized issue ZIP (paths redacted, raw log not included; review before posting).</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/COMPANION.md">Companion guide (PT/EN)</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BENCHMARK.md">Benchmark guide</a></p>
+          </article>
+          <article class="card">
+            <span class="card-kicker">Visual triage</span>
+            <h3>Visual guard &amp; regression</h3>
+            <p>For white-hair or flicker reports, <code>tools/visual_guard.py</code> heuristically checks a burst of frames (with optional baseline) and <code>tools/visual_regression.py</code> compares two screenshots. Both need Pillow; results are triage only (<code>"definitive": false</code>) &mdash; always confirm flagged frames visually.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/VISUAL-GUARD.md">Visual guard guide (PT/EN)</a></p>
+          </article>
+          <article class="card">
+            <span class="card-kicker">Profiles &amp; porting</span>
+            <h3>Community profiles &amp; patch porting</h3>
+            <p><code>tools/ufcprofile.py</code> validates/creates data-only <code>ufcprofile/v1</code> profiles (<code>profiles/default-07</code>, <code>fast-05</code>) with dry-run apply and leaderboard. <code>tools/port_patches.py</code> reports how 01.004 patch entries map to another <code>eboot.bin</code> without editing it; <code>tools/verify-patches.py</code> verifies the shipped patches first.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/UFCPROFILE.md">Profile guide (PT/EN)</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/PATCH-PORTING.md">Patch porting guide</a></p>
+          </article>
         </div>
 
         <div class="cta-row">
@@ -329,7 +355,7 @@
           <h2>Things that are known and not bugs</h2>
         </div>
         <ul class="legal-list">
-          <li><strong>Intro cinematic is CPU-bound (~43&ndash;57 fps across scenes on the test host).</strong> Menus stay at ~60 fps; extra compute skips tested for the intro froze the transition to the title screen and were reverted.</li>
+          <li><strong>Intro cinematic is CPU-bound (~56 fps median on the test host; pre-fight transitions can dip to ~43 fps).</strong> Menus stay at ~60 fps; extra compute skips tested for the intro froze the transition to the title screen and were reverted. Forcing <code>KYTY_PORTABILITY_FORCE=1</code> does not change the intro.</li>
           <li><strong>Fight fps depends on render scale and host load.</strong> 0.7 + FORCE measured ~59.5 median / 60.0 mean in the tutorial; mixed host load can vary by a few percent. 0.5 is softer/faster; 0.8 is experimental (~49&ndash;53 fps in one run).</li>
           <li><strong>Cold pipeline cache:</strong> the first launch after deleting <code>_PipelineCache</code> must compile shaders; run <code>precarregar-cache.cmd</code> once.</li>
           <li><strong>One GPU/driver family tested:</strong> RX 5700 XT + amdvlk 26.12.1. Other RDNA1 reports are welcome; NVIDIA belongs to the upstream Womack build.</li>
@@ -345,7 +371,7 @@
     <div class="wrap footer-grid">
       <div>
         <p class="footer-brand">UFC 6 · AMD RDNA1 &mdash; KytyPS5 community build</p>
-        <p class="muted small">Unofficial community project. Not affiliated with or endorsed by EA, Electronic Arts, UFC, Sony Interactive Entertainment or AMD. All trademarks belong to their respective owners.</p>
+        <p class="muted small">Unofficial community project. Not affiliated with, sponsored by or endorsed by EA Sports, Electronic Arts, Take-Two Interactive, UFC, Sony Interactive Entertainment or AMD. All trademarks, logos and game imagery belong to their respective owners. Screenshots in project docs are illustrative gameplay captures used for documentation only.</p>
         <p class="muted small">Static site &mdash; no trackers, no analytics, no external fonts.</p>
       </div>
       <div>
@@ -355,6 +381,8 @@
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest">Latest release</a></li>
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/issues">Issues / compatibility reports</a></li>
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SITE-INSTALLER.md">Site &amp; installer notes (PT/EN)</a></li>
+          <li><a href="index.html#tools">Tools &amp; extras</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/media/README.md">Media notes</a></li>
         </ul>
       </div>
       <div>

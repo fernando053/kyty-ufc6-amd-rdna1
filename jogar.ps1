@@ -1,11 +1,18 @@
 param(
     [string]$Game = '',
     [ValidateSet('0.5','0.7','0.8')][string]$Quality = '0.7',
+    [string]$Profile = '',
     [switch]$DryRun,
     [switch]$ForceClose
 )
 $ErrorActionPreference = 'Continue'
 $root = $PSScriptRoot
+# -Profile sets the quality itself (render.quality): reject an explicit non-default -Quality
+# (0.5/0.8) to avoid ambiguity. The default 0.7 may still be passed by wrappers; profile wins.
+if ($Profile -and $Quality -ne '0.7') {
+    Write-Host "-Profile e -Quality $Quality nao podem ser combinados: o perfil define a qualidade (0.5/0.7/0.8). Usa apenas -Profile."
+    exit 1
+}
 
 function Get-GameDirFromFile {
     param([string]$Path)
@@ -78,7 +85,73 @@ if ($missing.Count -gt 0) {
     Write-Host ('Faltam ficheiros de runtime: ' + ($missing -join ', ') + '. Descarrega o ZIP da release (o Git so tem scripts/configs/source).')
     exit 1
 }
-$visualPatch = Join-Path $root $(if ($Quality -eq '0.5') { 'ufc6-visual-01.004.performance.json' } elseif ($Quality -eq '0.8') { 'ufc6-visual-01.004.quality08.json' } else { 'ufc6-visual-01.004.json' })
+$profileData = $null
+$profilePath = $null
+$profileEnvCount = 0
+if ($Profile) {
+    if (-not (Test-Path -LiteralPath $Profile -PathType Leaf)) {
+        Write-Host "Perfil nao encontrado: $Profile"
+        exit 1
+    }
+    $profilePath = (Resolve-Path -LiteralPath $Profile).ProviderPath
+    $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $pythonCmd) {
+        Write-Host "Perfil .ufcprofile requer Python 3 ('python') para validar com tools/ufcprofile.py validate --check-files. Instala Python ou arranca sem -Profile."
+        exit 1
+    }
+    $validator = Join-Path $root 'tools\ufcprofile.py'
+    if (-not (Test-Path -LiteralPath $validator -PathType Leaf)) {
+        Write-Host "Validador de perfis em falta: $validator"
+        exit 1
+    }
+    $pyLines = @(& $pythonCmd.Source $validator 'validate' $profilePath '--check-files' '--root' $root 2>&1 | ForEach-Object { "$_" })
+    $pyCode = $LASTEXITCODE
+    if ($pyCode -ne 0) {
+        Write-Host "Perfil .ufcprofile invalido (tools/ufcprofile.py validate --check-files, codigo $pyCode): $profilePath"
+        foreach ($ln in $pyLines) { if ($ln) { Write-Host "  $ln" } }
+        exit 1
+    }
+    try {
+        $profileData = Get-Content -LiteralPath $profilePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    } catch {
+        Write-Host "Perfil .ufcprofile invalido (JSON): $profilePath - $($_.Exception.Message)"
+        exit 1
+    }
+    $profileQuality = ''
+    try {
+        $profileQuality = ([double]$profileData.render.quality).ToString('0.0', [System.Globalization.CultureInfo]::InvariantCulture)
+    } catch { }
+    if (@('0.5','0.7','0.8') -notcontains $profileQuality) {
+        Write-Host "Perfil .ufcprofile com qualidade invalida: '$profileQuality'"
+        exit 1
+    }
+    $Quality = $profileQuality
+}
+$qualityPatchName = if ($Quality -eq '0.5') { 'ufc6-visual-01.004.performance.json' } elseif ($Quality -eq '0.8') { 'ufc6-visual-01.004.quality08.json' } else { 'ufc6-visual-01.004.json' }
+$visualPatch = Join-Path $root $qualityPatchName
+if ($profileData) {
+    $profilePatch = [string]$profileData.render.visual_patch
+    if (-not [string]::IsNullOrWhiteSpace($profilePatch)) {
+        if ($profilePatch -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*\.json$' -or $profilePatch.Contains('..')) {
+            Write-Host "Perfil .ufcprofile com render.visual_patch invalido: '$profilePatch'"
+            exit 1
+        }
+        $shippedPatches = @('ufc6-visual-01.004.json','ufc6-visual-01.004.performance.json','ufc6-visual-01.004.quality08.json')
+        if (($shippedPatches -contains $profilePatch) -and ($profilePatch -ne $qualityPatchName)) {
+            Write-Host "Perfil .ufcprofile inconsistente: visual_patch '$profilePatch' nao corresponde a qualidade $Quality (esperado $qualityPatchName)."
+            exit 1
+        }
+        $candidatePatch = Join-Path $root $profilePatch
+        if (Test-Path -LiteralPath $candidatePatch -PathType Leaf) {
+            $visualPatch = $candidatePatch
+        } elseif ($profilePatch -eq $qualityPatchName) {
+            Write-Host "Patch visual em falta: $candidatePatch"
+            exit 1
+        } else {
+            Write-Host "AVISO: visual_patch do perfil '$profilePatch' nao existe; a usar o patch da qualidade $Quality ($qualityPatchName)."
+        }
+    }
+}
 if (-not (Test-Path -LiteralPath $visualPatch)) { Write-Host "Patch visual em falta: $visualPatch"; exit 1 }
 function Test-VisualPreset {
     param([string]$Path, [string]$Q)
@@ -171,6 +244,45 @@ $set = @{
     KYTY_BIND_PLAN = '2'; KYTY_GPU_MARK_SKIP = '2'
 }
 foreach ($k in $set.Keys) { Set-Item -Path "env:$k" -Value $set[$k] }
+# Community profile env overrides: applied AFTER the built-in defaults above.
+# tools/ufcprofile.py validate --check-files already enforced the safe allowlist; these
+# checks are defense in depth so no unsafe key/value can ever reach the emulator.
+if ($profileData) {
+    $overrides = New-Object System.Collections.Generic.List[object]
+    if ($null -ne $profileData.env) {
+        foreach ($prop in $profileData.env.PSObject.Properties) {
+            $ek = [string]$prop.Name
+            $ev = [string]$prop.Value
+            if ($ek -notmatch '^KYTY_[A-Z0-9_]+$') { Write-Host "Perfil .ufcprofile com chave de ambiente nao permitida: $ek"; exit 1 }
+            if (@('KYTY_SHADER_REPLACE','KYTY_FSR_DIR','KYTY_SHADER_MAP','KYTY_SHADER_MAP_ROOT','KYTY_DLSS_DIR','KYTY_DEBUG_SKIP_SHADERS','KYTY_DEBUG_PAD_REPLAY','KYTY_PRELOAD_ONLY','KYTY_PRECOMPILE_PROGRESS','KYTY_PRECOMPILE_FAST','KYTY_PRECOMPILE_WAIT_COMPUTE','KYTY_PIPELINE_SAVE_MINUTES') -contains $ek) {
+                Write-Host "Perfil .ufcprofile com chave de ambiente gerida/nao permitida: $ek"
+                exit 1
+            }
+            if (-not ($prop.Value -is [string]) -or $ev -notmatch '^[A-Za-z0-9_,.\-]{1,128}$') { Write-Host "Perfil .ufcprofile com valor invalido para $ek"; exit 1 }
+            if ($ek -eq 'KYTY_PRO_SKIP_SHADERS') {
+                $skipParts = @($ev.Split(',') | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ } | Sort-Object -Unique)
+                if ($skipParts.Count -ne 2 -or $skipParts[0] -ne '4136896e866848ff' -or $skipParts[1] -ne '939730bf775eaf46') {
+                    Write-Host "Perfil .ufcprofile com KYTY_PRO_SKIP_SHADERS fora do par seguro aprovado (939730bf775eaf46,4136896e866848ff)."
+                    exit 1
+                }
+            }
+            $overrides.Add(@($ek, $ev))
+        }
+    }
+    foreach ($kv in $overrides) { Set-Item -Path ("env:" + $kv[0]) -Value $kv[1] }
+    $profileEnvCount = $overrides.Count
+    # Safe-skip invariant must still hold after profile overrides.
+    Remove-Item Env:\KYTY_DEBUG_SKIP_SHADERS -ErrorAction SilentlyContinue
+    $skipCheck = (@(([string]$env:KYTY_PRO_SKIP_SHADERS).Split(',') | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ } | Sort-Object -Unique) -join ',')
+    if ($skipCheck -ne '4136896e866848ff,939730bf775eaf46') {
+        Write-Host 'Regra de seguranca: KYTY_PRO_SKIP_SHADERS tem de ser apenas o par aprovado 939730bf775eaf46,4136896e866848ff.'
+        exit 1
+    }
+    if ($env:KYTY_DEBUG_SKIP_SHADERS) {
+        Write-Host 'Regra de seguranca: KYTY_DEBUG_SKIP_SHADERS nao e permitido.'
+        exit 1
+    }
+}
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $logDir = Join-Path $root '_Logs'
 $log = Join-Path $logDir "jogar_$stamp.log"
@@ -188,6 +300,7 @@ if ($DryRun) {
     Write-Host "DRY RUN: qualidade=$Quality"
     Write-Host "  jogo:   $Game"
     Write-Host "  patch:  $visualPatch"
+    if ($profilePath) { Write-Host "  perfil: $profilePath (qualidade=$Quality, patch=$visualPatch, env=$profileEnvCount)" }
     Write-Host "  log:    $log"
     Write-Host "  env:    VK_LAYER_PATH=$env:VK_LAYER_PATH"
     Write-Host "  env:    KYTY_SHADER_REPLACE=$env:KYTY_SHADER_REPLACE"

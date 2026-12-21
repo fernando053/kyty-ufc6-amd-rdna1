@@ -89,8 +89,10 @@ Todos os textos sao verificados contra caracteres de controlo e caminhos pessoai
   `performance` e rejeitado).
 - Um `visual_patch` personalizado e aceite desde que seja um nome simples `.json` e esteja
   listado em `patch_files` com o SHA-256 esperado.
-- Nota honesta: o `jogar.ps1` escolhe o patch apenas por `-Quality` (0.5/0.7/0.8); um patch
-  personalizado nao e selecionado pelo `jogar.ps1`. O `apply --dry-run` avisa nesse caso.
+- Nota: com `-Profile <ficheiro>`, o `jogar.ps1`/`precarregar-cache.ps1` usam a qualidade e o
+  `visual_patch` do perfil (validado com `validate --check-files`); sem `-Profile` escolhem o
+  patch apenas por `-Quality` (0.5/0.7/0.8). Um `visual_patch` personalizado so e usado via
+  `-Profile` quando listado em `patch_files` com o SHA-256 esperado.
 
 ### 3. Allowlist de ambiente e modelo de seguranca
 
@@ -197,14 +199,43 @@ python tools/ufcprofile.py --selftest
 Codigos de saida: `0` ok; `1` perfil/resultados invalidos; `2` erro de utilizacao, leitura ou
 escrita.
 
-**Limitacao importante do `apply` (honestidade):** o `jogar.ps1` aplica o seu proprio bloco de
-ambiente AMD incondicionalmente e nao le `.ufcprofile`. Por isso:
+#### Usar um perfil no launcher (`-Profile`)
+
+O `jogar.ps1` e o `precarregar-cache.ps1` aceitam `-Profile <ficheiro>` (o `jogar.cmd` e o
+`precarregar-cache.cmd` encaminham os argumentos). Com `-Profile`:
+
+- o script valida primeiro com `python tools/ufcprofile.py validate <ficheiro> --check-files
+  --root <pasta do pacote>`; se o `python` nao estiver disponivel ou o perfil for
+  invalido/adulterado termina com erro claro (codigo 1);
+- usa `render.quality` e `render.visual_patch` do perfil (o patch e verificado e passado em
+  `--game-patch`; se um `visual_patch` personalizado faltar, usa o patch da qualidade);
+- aplica os overrides de `env` da allowlist **depois** dos valores por defeito do script e
+  volta a verificar que `KYTY_PRO_SKIP_SHADERS` e apenas o par aprovado e que
+  `KYTY_DEBUG_SKIP_SHADERS` nao existe;
+- `-DryRun` mostra o caminho do perfil, a qualidade, o patch e o numero de overrides `env`.
+
+Regra de conflito: o perfil define a qualidade, por isso `-Profile` com `-Quality 0.5` ou
+`-Quality 0.8` e rejeitado (codigo 1). `-Quality 0.7` (valor por defeito, tambem passado por
+wrappers como o `Iniciar-UFC6-AMD.cmd`) e aceite e o perfil prevalece. Sem `-Profile` o
+comportamento e identico ao anterior.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 -Profile profiles\default-07.ufcprofile.json -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 -Profile profiles\fast-05.ufcprofile.json -Game "D:\Jogos\PPSA23566-app0"
+powershell -NoProfile -ExecutionPolicy Bypass -File precarregar-cache.ps1 -Profile profiles\fast-05.ufcprofile.json -DryRun
+```
+
+**Limitacao importante do `apply` (honestidade):** o `tools/ufcprofile.py` nunca edita o
+`jogar.ps1` e o `apply --dry-run`/`--print-env` continua a ser apenas leitura. O `jogar.ps1` e o
+`precarregar-cache.ps1` so leem um perfil quando recebem `-Profile <ficheiro>` (validam-no via
+`tools/ufcprofile.py validate --check-files` e aplicam os overrides depois dos valores por
+defeito). Por isso:
 
 - o `apply --dry-run` imprime as linhas de ambiente do perfil e o comando
   `powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 -Quality <q> -Game '<pasta>'`;
 - se o perfil tiver valores diferentes dos do `jogar.ps1`, o proprio `apply` avisa (comentario
-  `NOTE`) que o `jogar.ps1` vai sobrescrever esses overrides; usa `--print-env` para o hook
-  `launcher-env.txt` do launcher ou testa manualmente;
+  `NOTE`) que o comando sugerido (sem `-Profile`) vai sobrescrever esses overrides; usa
+  `jogar.ps1 -Profile <ficheiro>` (ou `--print-env` para o hook `launcher-env.txt` do launcher);
 - os perfis `default-07` e `fast-05` coincidem exatamente com o `jogar.ps1` (75 chaves), logo
   nao ha conflito;
 - variaveis de caminho (`VK_LAYER_PATH`, `KYTY_SHADER_REPLACE`, `KYTY_FSR_DIR`,
@@ -284,6 +315,12 @@ escritas, aviso de overrides que o `jogar.ps1` sobrescreve, patch adulterado, le
 (agregacao, desempates, redacao de caminhos, linhas invalidas). Nao lanca o jogo nem altera o
 repositorio.
 
+Os testes dos launchers (`python tools/test_launchers.py`, testes de runtime apenas em
+Windows/PowerShell) cobrem `-Profile` valido em `-DryRun` (perfis 0.7 e 0.5, com caminho do
+perfil/qualidade/patch/numero de overrides `env`), perfil em falta, perfil adulterado (chave
+de ambiente insegura como `PATH`, skip de shaders fora do par aprovado, hash de patch errado)
+e conflito `-Profile`/`-Quality`.
+
 ---
 
 ## English
@@ -342,8 +379,10 @@ control characters and personal paths (`C:\Users\...`, `/home/...`, `/Users/...`
   `performance` patch is rejected).
 - A custom `visual_patch` is accepted if it is a plain `.json` filename and is listed in
   `patch_files` with its expected SHA-256.
-- Honest note: `jogar.ps1` picks the patch only from `-Quality` (0.5/0.7/0.8), so a custom
-  patch is not selected by `jogar.ps1`; `apply --dry-run` warns about this.
+- Note: with `-Profile <file>`, `jogar.ps1`/`precarregar-cache.ps1` use the profile's quality
+  and `visual_patch` (checked by `validate --check-files`); without `-Profile` they pick the
+  patch only from `-Quality` (0.5/0.7/0.8). A custom `visual_patch` is only used via `-Profile`
+  when listed in `patch_files` with the expected SHA-256.
 
 ### 3. Environment allowlist and security model
 
@@ -446,15 +485,43 @@ python tools/ufcprofile.py --selftest
 
 Exit codes: `0` ok; `1` invalid profile or results; `2` usage, read or write error.
 
-**Important `apply` limitation (honesty):** `jogar.ps1` applies its own AMD environment block
-unconditionally and does not read `.ufcprofile`. Therefore:
+#### Using a profile in the launcher (`-Profile`)
+
+`jogar.ps1` and `precarregar-cache.ps1` accept `-Profile <file>` (`jogar.cmd` and
+`precarregar-cache.cmd` forward arguments). With `-Profile`:
+
+- the script first validates with `python tools/ufcprofile.py validate <file> --check-files
+  --root <package folder>`; if `python` is unavailable or the profile is invalid/tampered it
+  stops with a clear error (exit code 1);
+- it uses the profile's `render.quality` and `render.visual_patch` (the patch is verified and
+  passed as `--game-patch`; if a custom `visual_patch` is missing it falls back to the quality
+  patch);
+- it applies the allowlisted `env` overrides **after** the script defaults and re-checks that
+  `KYTY_PRO_SKIP_SHADERS` is only the approved pair and `KYTY_DEBUG_SKIP_SHADERS` is absent;
+- `-DryRun` shows the profile path, quality, patch and number of `env` overrides.
+
+Conflict rule: the profile sets the quality, so `-Profile` combined with `-Quality 0.5` or
+`-Quality 0.8` is rejected (exit code 1). `-Quality 0.7` (the default, also passed by wrappers
+such as `Iniciar-UFC6-AMD.cmd`) is accepted and the profile wins. Without `-Profile` behaviour
+is unchanged.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 -Profile profiles\default-07.ufcprofile.json -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 -Profile profiles\fast-05.ufcprofile.json -Game "D:\Games\PPSA23566-app0"
+powershell -NoProfile -ExecutionPolicy Bypass -File precarregar-cache.ps1 -Profile profiles\fast-05.ufcprofile.json -DryRun
+```
+
+**Important `apply` limitation (honesty):** `tools/ufcprofile.py` never edits `jogar.ps1` and
+`apply --dry-run`/`--print-env` remain read-only. `jogar.ps1` and `precarregar-cache.ps1` only
+read a profile when given `-Profile <file>` (they validate it via
+`tools/ufcprofile.py validate --check-files` and apply overrides after the defaults). Therefore:
 
 - `apply --dry-run` prints the profile env lines and the
   `powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 -Quality <q> -Game '<folder>'`
   command;
 - if a profile contains values that differ from `jogar.ps1`, `apply` prints a `NOTE` comment
-  saying `jogar.ps1` will overwrite those overrides; use `--print-env` for the launcher's
-  `launcher-env.txt` hook or test manually;
+  saying the suggested command (without `-Profile`) will overwrite those overrides; use
+  `jogar.ps1 -Profile <file>` (or `--print-env` for the launcher's `launcher-env.txt` hook);
 - `default-07` and `fast-05` match `jogar.ps1` exactly (75 keys), so there is no conflict;
 - path variables (`VK_LAYER_PATH`, `KYTY_SHADER_REPLACE`, `KYTY_FSR_DIR`, `KYTY_SHADER_MAP`,
   `KYTY_SHADER_MAP_ROOT`) are fixed by the launcher/`jogar.ps1` and are not part of profiles.
@@ -523,3 +590,9 @@ validation, patch hashes and content, approved vs `--allow-experimental`
 writes, the warning for overrides that `jogar.ps1` overwrites, tampered patches, and the
 leaderboard (aggregation, tie-breaks, path redaction, invalid lines). It never launches the
 game or modifies the repository.
+
+The launcher tests (`python tools/test_launchers.py`, runtime tests on Windows/PowerShell
+only) cover a valid `-Profile` in `-DryRun` (0.7 and 0.5 profiles, showing profile path,
+quality, patch and env override count), missing profile file, tampered profile (unsafe env
+key such as `PATH`, shader skip outside the approved pair, wrong patch hash) and the
+`-Profile`/`-Quality` conflict.

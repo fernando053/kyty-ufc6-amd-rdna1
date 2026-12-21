@@ -139,8 +139,8 @@
 
           <article class="card">
             <span class="card-kicker">Launch &amp; tuning</span>
-            <h3>Two launch paths</h3>
-            <p>Use <code>UFC6-Launcher.exe</code> for the native 0.7 profile, or <code>Iniciar-UFC6-AMD.cmd</code> / <code>jogar.ps1</code> when you want 0.5, experimental 0.8 or extra options. Run <code>precarregar-cache.cmd</code> once to warm the shader and pipeline cache.</p>
+            <h3>Launcher, wrapper &amp; optimizer</h3>
+            <p><code>UFC6-Launcher.exe</code> applies the tuned AMD profile natively (0.7 default) and includes <strong>Settings &gt; Graphics &gt; AMD visual quality</strong> (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>). <code>Iniciar-UFC6-AMD.cmd</code> / <code>jogar.ps1</code> apply the same profile with <code>-Quality 0.7|0.5|0.8</code> plus extra options, and <code>Otimizar-Jogar.cmd</code> adds one-click system/patch checks, optional cache prewarm and launch. Run <code>precarregar-cache.cmd</code> once to warm the shader and pipeline cache.</p>
           </article>
         </div>
 
@@ -227,7 +227,7 @@
         <div class="section-head">
           <p class="eyebrow">Setup</p>
           <h2>From download to first fight</h2>
-          <p>The package is portable: there is no installer service, no registry-wide install and no administrator prompt. Extract the release ZIP to a new folder and keep all files together.</p>
+          <p>The package is portable: there is no installer service, no registry-wide install and no administrator prompt. Extract the release ZIP to a new folder and keep all files together. The rebuilt launcher applies the tuned AMD profile natively and includes a 0.7/0.5/0.8 AMD visual quality selector; the wrappers apply the same profile with command-line options.</p>
         </div>
 
         <ol class="steps">
@@ -256,14 +256,15 @@
           <article class="card card-green" id="launcher">
             <span class="card-kicker">Setup · Launcher</span>
             <h3>Start the game with the launcher or wrapper</h3>
-            <p>Both primary entries apply the tuned AMD profile and the 0.7 visual patch (<code>KYTY_PORTABILITY_FORCE=1</code>, FSR 3.1.6, DCE plan roots, safe skips <code>939730bf775eaf46,4136896e866848ff</code>).</p>
+            <p>Both primary entries apply the tuned AMD profile (<code>KYTY_PORTABILITY_FORCE=1</code>, FSR 3.1.6, DCE plan roots, safe skips <code>939730bf775eaf46,4136896e866848ff</code>) and one of the three visual presets: 0.7 default, 0.5 fast/soft or experimental 0.8.</p>
             <p><strong>Option A &mdash; <code>UFC6-Launcher.exe</code></strong></p>
             <ol>
               <li>Double-click <code>UFC6-Launcher.exe</code> in the extracted folder.</li>
               <li>Click <strong>CHOOSE GAME</strong> and select the folder containing <code>eboot.bin</code>.</li>
-              <li>Click <strong>PLAY</strong>. The rebuilt launcher applies the 0.7 AMD profile natively.</li>
+              <li>Optional: open <strong>Settings &gt; Graphics &gt; AMD visual quality</strong> and pick <code>0.7 Default</code> (recommended), <code>0.5 Fast</code> (softer, faster) or <code>0.8 Sharp</code> (experimental; falls back to 0.7 if the preset file is missing).</li>
+              <li>Click <strong>PLAY</strong>. The rebuilt launcher applies the tuned AMD profile natively and saves the selected visual preset.</li>
             </ol>
-            <p><strong>Option B &mdash; <code>Iniciar-UFC6-AMD.cmd</code></strong> (recommended for 0.5, experimental 0.8 or extra options)</p>
+            <p><strong>Option B &mdash; <code>Iniciar-UFC6-AMD.cmd</code> / <code>jogar.ps1</code></strong> (command-line presets 0.7/0.5/0.8 and extra options)</p>
             <ol>
               <li>Double-click <code>Iniciar-UFC6-AMD.cmd</code> and choose <code>[1] 0.7</code> (sharper default) or <code>[2] 0.5</code> (faster, softer); press Enter for 0.7.</li>
               <li>Or pass options directly &mdash; the wrapper forwards them to <code>jogar.ps1</code>:</li>
@@ -275,6 +276,7 @@ Iniciar-UFC6-AMD.cmd -Game "D:\Games\PPSA23566-app0" -DryRun
 powershell -File jogar.ps1 -Quality 0.8</code></pre>
             <p><strong>Game folder resolution order:</strong> explicit <code>-Game</code> / dragged folder &rarr; <code>game-dir.txt</code> &rarr; launcher registry value <code>launch.path_game</code> &rarr; a nearby <code>PPSA23566-app0</code> folder.</p>
             <p class="small muted"><strong>PowerShell note:</strong> the <code>.cmd</code> wrappers call PowerShell with <code>-NoProfile -ExecutionPolicy Bypass</code>, so you do not need to change the system execution policy or run as administrator. For direct <code>.ps1</code> calls, use the same flags. <code>-ForceClose</code> closes only a stale <code>kyty_emulator.exe</code> (never other apps); <code>-DryRun</code> prints paths and command without launching.</p>
+            <p><strong>One-click alternative:</strong> <code>Otimizar-Jogar.cmd</code> (wrapping <code>tools/optimize_play.ps1</code>) checks GPU/driver/runtime, optionally verifies patches, offers cache prewarm and launches through <code>jogar.ps1</code> (0.7 default, 0.5 or experimental 0.8). See <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/OPTIMIZER.md">docs/OPTIMIZER.md</a>.</p>
           </article>
 
           <article class="card card-amber" id="bypass">
@@ -282,7 +284,7 @@ powershell -File jogar.ps1 -Quality 0.8</code></pre>
             <h3>The portability bypass (KYTY_PORTABILITY_FORCE)</h3>
             <p>KytyPS5 gates several GPU portability paths behind conservative driver checks. On RDNA1 those gates kept the tutorial at <strong>~43.8 fps median</strong> even though the hardware had headroom. Setting <code>KYTY_PORTABILITY_FORCE=1</code> with the shipped <code>default</code> tier bypasses those gates (staging device, compute chain, indirect-in-chain and related checks) and lets the tuned profile run at full speed.</p>
             <ul>
-              <li><strong>Already applied:</strong> <code>UFC6-Launcher.exe</code> and <code>jogar.ps1</code> set <code>KYTY_PORTABILITY_FORCE=1</code> for you. You do not need to edit environment variables manually.</li>
+              <li><strong>Already applied:</strong> <code>UFC6-Launcher.exe</code> and <code>jogar.ps1</code> set <code>KYTY_PORTABILITY_FORCE=1</code> for you; the rebuilt launcher applies the AMD profile natively and exposes Settings &gt; Graphics &gt; AMD visual quality (0.7/0.5/0.8). You do not need to edit environment variables manually.</li>
               <li><strong>Measured A/B effect (tutorial, 0.7):</strong> median 43.8 &rarr; 59.5 fps, mean 41.6 &rarr; 60.0 fps, gpu-busy 21.35 &rarr; 15.45 ms/frame, p95 35 &rarr; 19 ms, 0 Error/Fatal. Intro stays ~56 fps (CPU-bound).</li>
               <li><strong>Verify what runs:</strong> <code>powershell -File jogar.ps1 -DryRun -Game "D:\Games\PPSA23566-app0"</code> prints the selected visual preset, layer/shader/FSR paths and the emulator command without launching anything.</li>
               <li><strong>Keep the safe skip list:</strong> only <code>939730bf775eaf46,4136896e866848ff</code>. Never skip the hair/SSS compute shaders <code>5429ea1e</code> or <code>0df40019</code> (white hair / pale skin), and do not add extra intro shader skips &mdash; they freeze the title transition.</li>
@@ -317,6 +319,64 @@ powershell -File jogar.ps1 -Quality 0.8</code></pre>
 
         <div class="callout callout-danger">
           <p><strong>Caches vs. saves:</strong> <code>_Logs</code>, <code>_PipelineCache</code>, <code>_TempData</code>, <code>_Textures</code>, <code>_DownloadData</code> and <code>_Diagnostics</code> can be deleted safely. <code>_SaveData</code> may contain game saves &mdash; back it up first if you care about progress. Never delete the <code>.exe</code>/<code>.dll</code> files, <code>shaders/</code>, <code>fsr/</code>, <code>rdna1/</code>, <code>shader_map.json</code> or the visual preset JSONs.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tools">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Tools &amp; extras</p>
+          <h2>Optional helpers for tuning, diagnostics and community reports</h2>
+          <p>These helpers ship with the repository/package and are optional. The Python analysis and diagnostic tools use the standard library (Pillow only for image heuristics), never launch the game, never edit repository files and never send data anywhere; self-tests use synthetic data. The optimizer wrapper launches through <code>jogar.ps1</code> after its checks.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="card-kicker">One-click helper</span>
+            <h3>Optimize &amp; Play</h3>
+            <p><code>Otimizar-Jogar.cmd</code> / <code>tools/optimize_play.ps1</code> reads GPU/driver/VRAM and top GPU processes (read-only), checks runtime files and patches, offers cache prewarm, then launches through <code>jogar.ps1</code>. Supports <code>0.7</code>, <code>0.5</code>, experimental <code>0.8</code>, <code>-Game</code>, <code>-NoPrewarm</code> and <code>-DryRun</code>.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/OPTIMIZER.md">Optimizer guide (PT/EN)</a></p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Community profiles</span>
+            <h3>Profiles &amp; leaderboard</h3>
+            <p><code>tools/ufcprofile.py</code> validates and creates data-only <code>ufcprofile/v1</code> JSON profiles (0.5/0.7/0.8, safe <code>KYTY_*</code> allowlist, expected patch hashes), supports dry-run apply and a benchmark leaderboard. Samples: <code>profiles/default-07.ufcprofile.json</code> and <code>profiles/fast-05.ufcprofile.json</code>.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/UFCPROFILE.md">Profile guide (PT/EN)</a></p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Telemetry</span>
+            <h3>Local dashboard &amp; flight recorder</h3>
+            <p><code>tools/companion_server.py</code> serves a read-only dashboard and JSON API on <code>127.0.0.1</code> only (inline assets, no external requests) from the newest <code>_Logs/jogar_*.log</code>. <code>tools/flight_recorder.py</code> builds an anonymized issue ZIP with redacted paths and no raw log or game files.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/COMPANION.md">Companion guide (PT/EN)</a></p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Visual checks</span>
+            <h3>Visual guard &amp; regression</h3>
+            <p><code>tools/visual_guard.py</code> heuristically triages a screenshot burst for white-hair/flicker anomalies (with optional baseline; reports <code>"definitive": false</code> &mdash; always confirm frames visually). <code>tools/visual_regression.py</code> compares two same-size screenshots. Both need Pillow for images.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/VISUAL-GUARD.md">Visual guard guide (PT/EN)</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BENCHMARK.md">Benchmark guide</a></p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Benchmarks &amp; shaders</span>
+            <h3>Cards and A/B lab</h3>
+            <p><code>tools/bench.py</code> summarizes logs; <code>tools/bench_card.py</code> creates Markdown/HTML/JSON/PNG benchmark cards with a coarse tier; <code>tools/shader_ab.py</code> validates, prepares and compares shader A/B candidates with rollback. <code>tools/creator_card.py</code> builds comparison cards.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BENCHMARK.md">Benchmark guide</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SHADER-AB.md">Shader lab</a></p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Patching</span>
+            <h3>Patch porting &amp; diagnostics</h3>
+            <p><code>tools/port_patches.py</code> maps 01.004 patch JSON entries onto another <code>eboot.bin</code> as a report (read-only; it never edits the eboot or payload), and <code>tools/verify-patches.py</code> checks RVA/bytes before play. <code>tools/diagnose.ps1</code> collects system/log context into a ZIP for review.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/PATCH-PORTING.md">Patch porting guide</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SITE-INSTALLER.md">Installer notes</a></p>
+          </article>
+        </div>
+
+        <div class="callout">
+          <p><strong>No telemetry leaves your machine.</strong> The companion server binds to loopback only, the site is static with no trackers or external fonts, and the heuristic tools do not prove defects &mdash; they are triage aids. Never attach game dumps, firmware, keys or unreviewed logs to public issues.</p>
         </div>
       </div>
     </section>
@@ -443,12 +503,13 @@ powershell -File jogar.ps1 -Quality 0.8</code></pre>
         </div>
 
         <ul class="legal-list">
-          <li><strong>Bring your own dump (BYO).</strong> You must own a legally obtained copy of UFC 6 for PS5 (<code>PPSA23566</code>, update <code>01.004.000</code>). This project includes and links to <strong>no game files, firmware, keys, PSN credentials or piracy resources</strong>.</li>
-          <li><strong>No affiliation.</strong> This is an unofficial community project. It is not affiliated with, sponsored by or endorsed by EA, Electronic Arts, UFC, Sony Interactive Entertainment or AMD. All product names, trademarks and logos belong to their respective owners.</li>
+          <li><strong>Bring your own dump (BYO).</strong> You must own a legally obtained copy of UFC 6 for PS5 (<code>PPSA23566</code>, update <code>01.004.000</code>). This project includes and links to <strong>no game files, firmware, keys, PSN credentials or piracy resources</strong>. Never upload or request game dumps or keys in issues, logs or community posts.</li>
+          <li><strong>No affiliation.</strong> This is an unofficial community project. It is not affiliated with, sponsored by or endorsed by EA Sports, Electronic Arts, Take-Two Interactive, UFC, Sony Interactive Entertainment or AMD. All product names, trademarks, logos and game imagery belong to their respective owners.</li>
+          <li><strong>Demo media.</strong> Screenshots under <code>docs/media/</code> are illustrative gameplay imagery used for documentation only. Some overlay values reflect earlier runs: <code>fight.webp</code> is an older ~43 fps capture, while current measured results are 59.5 fps median / 60.0 mean with default 0.7 + FORCE and ~49&ndash;53 fps for experimental 0.8 (one run). See <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/media/README.md">docs/media/README.md</a>.</li>
           <li><strong>License.</strong> Project code is licensed under <strong>GNU GPL-2.0</strong> (<a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/LICENSE.txt">LICENSE.txt</a>). The emulator delta is published as <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/source/kytyps5-ufc6-rdna1.patch">source/kytyps5-ufc6-rdna1.patch</a>; the RDNA1 layer source is in <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/rdna1/ufc6_barycentric_layer.cpp">rdna1/ufc6_barycentric_layer.cpp</a> (GPL-2.0-only).</li>
           <li><strong>Third-party notices.</strong> Overlay, AMD FidelityFX, winpthreads, MSVC runtime, Khronos headers and other component notes are in <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/THIRD_PARTY_NOTICES-Additional.md">THIRD_PARTY_NOTICES-Additional.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/THIRD_PARTY_NOTICES-Parsectagon-Overlay.md">THIRD_PARTY_NOTICES-Parsectagon-Overlay.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/LICENSE-Parsectagon-Overlay.txt">LICENSE-Parsectagon-Overlay.txt</a> and <code>fsr/LICENSE-AMD-FidelityFX.txt</code> inside the release ZIP.</li>
           <li><strong>No warranty.</strong> The software is provided &ldquo;as is&rdquo;, without warranty of any kind. Use at your own risk; back up saves and important files. Only run binaries from the official release page.</li>
-          <li><strong>Sharing logs.</strong> Logs and diagnostic ZIPs may contain local paths. Review and remove personal information before posting them in an issue, and never upload game dumps, firmware, keys or credentials.</li>
+          <li><strong>Sharing logs.</strong> Logs and diagnostic ZIPs may contain local paths. Review and remove personal information before posting them in an issue; <code>tools/flight_recorder.py</code> can build an anonymized bundle, and never upload game dumps, firmware, keys or credentials.</li>
         </ul>
 
         <div class="cta-row">
@@ -464,7 +525,7 @@ powershell -File jogar.ps1 -Quality 0.8</code></pre>
     <div class="wrap footer-grid">
       <div>
         <p class="footer-brand">UFC 6 · AMD RDNA1 &mdash; KytyPS5 community build</p>
-        <p class="muted small">Unofficial community project. Not affiliated with or endorsed by EA, Electronic Arts, UFC, Sony Interactive Entertainment or AMD. All trademarks belong to their respective owners.</p>
+        <p class="muted small">Unofficial community project. Not affiliated with, sponsored by or endorsed by EA Sports, Electronic Arts, Take-Two Interactive, UFC, Sony Interactive Entertainment or AMD. All trademarks, logos and game imagery belong to their respective owners. Screenshots in project docs are illustrative gameplay captures used for documentation only.</p>
         <p class="muted small">Static site &mdash; no trackers, no analytics, no external fonts.</p>
       </div>
       <div>
@@ -474,6 +535,8 @@ powershell -File jogar.ps1 -Quality 0.8</code></pre>
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest">Latest release</a></li>
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/issues">Issues / compatibility reports</a></li>
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SITE-INSTALLER.md">Site &amp; installer notes (PT/EN)</a></li>
+          <li><a href="#tools">Tools &amp; extras</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/media/README.md">Media notes</a></li>
         </ul>
       </div>
       <div>

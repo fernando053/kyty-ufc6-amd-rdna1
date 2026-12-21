@@ -1,113 +1,117 @@
-AMD TESTING BUILD - not a finished release, see AMD GPUS below
+UFC 6 on AMD RDNA1 - KytyPS5 community build (v1.3.5-AMD-RDNA1)
+================================================================
 
-UFC 6 on PC - KytyPS5-UFC6 v1.3.5
-=================================
+Unofficial community project. Not affiliated with, sponsored by or endorsed by
+EA Sports, Electronic Arts, Take-Two Interactive, Sony Interactive Entertainment,
+UFC or AMD. All product names, trademarks, logos and game imagery belong to their
+respective owners.
 
-HOW TO PLAY
-1. Extract this whole folder anywhere (keep the files together).
-2. Double-click UFC6-Launcher.exe
-3. First time only: click CHOOSE GAME and pick your UFC 6 folder (the one that has eboot.bin).
-4. Click PLAY.
+WHAT THIS IS
+------------
+A portable Windows build that runs UFC 6 (PS5 title PPSA23566, update 01.004.000)
+on AMD RDNA1 GPUs (RX 5600/5700/5700 XT family) through KytyPS5. It adds:
+- a Vulkan layer that translates fragment-shader barycentrics from KHR to
+  VK_AMD_shader_explicit_vertex_parameter for AMD drivers;
+- 44 precompiled 64-lane wave shaders;
+- FSR 3.1.6 upscaling with fixed render-scale presets 0.7 (default), 0.5 (faster,
+  softer) and 0.8 (experimental, sharper);
+- a tuned portability profile (KYTY_PORTABILITY_FORCE=1, DCE plan roots, safe
+  shader skips 939730bf775eaf46,4136896e866848ff) applied natively by the rebuilt
+  launcher and by the wrapper scripts.
+Full details, measured performance and source links are in README.md and docs/.
 
-You need your own legally dumped copy of UFC 6 (PPSA23566, version 01.006.000). No game files are included.
-Versions 01.004.000 and 01.005.000 now also get the fix that keeps fights at real speed (new in 1.3.5; before,
-fights ran in slow motion on them when below 60 FPS). Other cheats may still be skipped there: 01.006.000 is best.
-Thanks to Danteh3-lab (github.com/Danteh3-lab/kytyps5-2player-patch) for the 01.004/01.005 speed patch addresses.
-Your CPU needs AVX2 (Intel Haswell / AMD Ryzen or newer); the launcher tells you if it is missing.
+BRING YOUR OWN GAME DUMP
+------------------------
+No game files, firmware, keys or PSN credentials are included. This project does
+not provide or link to game files or piracy resources. You must use your own
+legally obtained PS5 dump of UFC 6 (PPSA23566, update 01.004.000) in a folder
+containing eboot.bin.
 
-FIRST LAUNCH
-The first launch prepares the game's shaders from your own game files (shader_map.json says where they are;
-it holds no game code) and builds the graphics pipelines as they come up, so it can stutter for a while.
-The picture stays correct. From the second launch on, everything comes from the cache and runs smoothly.
+QUICK START
+-----------
+1. Download the runtime ZIP from the GitHub Release (not GitHub's Code > Download
+   ZIP, which only contains scripts, configs and source) and extract it with
+   Extract All into a new folder. Keep all files together.
+2. Double-click UFC6-Launcher.exe, click CHOOSE GAME, select the folder with
+   eboot.bin, then click PLAY.
+   The rebuilt launcher applies the AMD profile natively. Its Settings > Graphics
+   > AMD visual quality selector offers:
+     0.7 Default (sharper, recommended)
+     0.5 Fast    (softer, faster)
+     0.8 Sharp   (experimental; falls back to 0.7 if the preset file is missing)
+3. Alternatives:
+   - Iniciar-UFC6-AMD.cmd: prompts for 0.7/0.5 and accepts a dragged/selected game
+     folder; forwards options to jogar.ps1.
+   - Otimizar-Jogar.cmd: one-click Optimize & Play helper (checks GPU/driver,
+     runtime files and patches, offers optional cache prewarm, then launches).
+   - precarregar-cache.cmd: optional one-time shader/pipeline cache prewarm.
+4. First launch compiles pipelines and may stutter; warm the cache with
+   precarregar-cache.cmd for smoother later runs.
 
-UPDATES
-From v1.3.2 on, the launcher checks GitHub for a newer release when it starts and shows what changed.
-Click Update (or the "Update to ..." button) and it downloads the new version, copies it over this folder and
-opens again. Your settings, saves, shader cache and DLSS file stay.
+Requirements: Windows 10/11 x64, AVX2 CPU, AMD RDNA1 GPU with a Vulkan driver
+exposing VK_AMD_shader_explicit_vertex_parameter (verified: RX 5700 XT, amdvlk
+26.12.1), and a 1920x1080 fullscreen display.
 
-PS5 PRO + DLSS (optional, NVIDIA RTX)
-PS5 Pro mode upscales with NVIDIA DLSS, which needs NVIDIA's nvngx_dlss.dll in the "dlss" folder next to the
-launcher. Easiest: Settings > Advanced > Upscaler folder > "Download (NVIDIA)" fetches it from NVIDIA's own
-GitHub (github.com/NVIDIA/DLSS). PORTHEON users: it is found automatically. Then turn on
-Settings > Graphics > Upscaling / PS5 Pro.
+CURRENT MEASURED PERFORMANCE (RX 5700 XT, amdvlk 26.12.1, 1920x1080 output)
+---------------------------------------------------------------------------
+- Menus/title: ~60 fps (60 Hz cap)
+- Intro cinematic: ~56 fps (CPU submission-gap bound; FORCE does not change it)
+- Tutorial/fight, default 0.7 + KYTY_PORTABILITY_FORCE=1: ~59.5 fps median /
+  60.0 fps mean; A/B vs 0.7 without FORCE: 43.8 -> 59.5 fps median, gpu-busy
+  21.35 -> 15.45 ms/frame, p95 35 -> 19 ms, 0 Error/Fatal.
+- Experimental 0.8: ~49-53 fps in one tutorial run (heavier; not default).
+- 0.5 is softer/faster and was not benchmarked separately.
+Other GPUs/drivers are untested; host load and cold caches can move numbers a few
+percent. Full data: docs/PERF-AB-RESULTS.md.
 
-PS5 PRO + FSR (optional, any graphics card)
-PS5 Pro mode can upscale with AMD FSR instead. AMD's software picks the newest FSR version for your card (FSR 4
-also on some older Radeon cards). If FSR is slow there, set Settings > Graphics > FSR version to FSR 3. AMD's
-runtime is included in the "fsr" folder. Choose "PS5 Pro + FSR" in Settings > Graphics > Upscaling / PS5 Pro.
+DEMO MEDIA / SCREENSHOTS
+------------------------
+The images under docs/media/ are illustrative gameplay captures used for
+documentation only, not benchmark evidence. Some overlay values in older captures
+may be stale (fight.webp is an older ~43 fps capture); see docs/media/README.md
+for capture context and replacement policy.
 
-TWO PLAYERS ON ONE PC (optional, experimental)
-Connect both controllers, then turn on Settings > Controls > Two players. The second controller is player 2.
+TOOLS (optional, included with the package)
+-------------------------------------------
+- Otimizar-Jogar.cmd / tools/optimize_play.ps1: one-click checks + optional
+  prewarm + launch.
+- tools/bench.py, tools/bench_card.py: summarize launch logs and shareable cards.
+- tools/visual_guard.py, tools/visual_regression.py: heuristic white-hair/flicker
+  and screenshot comparison triage (not definitive).
+- tools/ufcprofile.py + profiles/*.ufcprofile.json: community profile validation,
+  dry-run apply and leaderboard.
+- tools/companion_server.py, tools/flight_recorder.py: local-only 127.0.0.1
+  telemetry dashboard and anonymized issue ZIP bundle.
+- tools/port_patches.py, tools/shader_ab.py, tools/creator_card.py: patch porting,
+  shader A/B lab and comparison cards.
+Docs: docs/OPTIMIZER.md, BENCHMARK.md, VISUAL-GUARD.md, UFCPROFILE.md,
+COMPANION.md, PATCH-PORTING.md, SHADER-AB.md and SITE-INSTALLER.md.
 
-LOW LATENCY (optional, experimental)
-Settings > Graphics > Low latency limits how far the game runs ahead of the screen. With NVIDIA's Streamline
-files in the dlss folder (see NVIDIA FRAME GENERATION below) it also uses NVIDIA Reflex.
+TROUBLESHOOTING
+---------------
+- Check the log in _Logs/ and run: python tools/bench.py _Logs/jogar_*.log
+- Game window does nothing: close stale kyty_emulator.exe (only one instance at a
+  time) and confirm the chosen folder contains eboot.bin.
+- Stuck on intro/title: use the shipped scripts/presets unchanged; extra intro
+  shader skips freeze the title transition.
+- White hair / pale skin / flicker in fights: keep hair (5429ea1e) and SSS
+  (0df40019) compute shaders enabled and use the shipped config.
+- Low fps: run precarregar-cache.cmd, close GPU-heavy apps, or try 0.5.
+- Logs/ZIPs may contain local paths: review and redact before sharing. Never
+  upload game dumps, firmware, keys or credentials.
 
-FRAME GENERATION (optional, needs PS5 Pro mode and a 120 Hz+ screen)
-AMD FSR frame generation adds a generated frame between real ones, e.g. 60 real to 120 shown, on any
-graphics card (FSR 4 frame generation on Radeon RX 9000 with Windows 11, FSR 3.1 on other cards). AMD's
-runtime is included in the "fsr" folder. Turn on Settings > Graphics > Frame
-generation and pick "AMD FSR". Fast camera moves can show slight ghosting around the fight HUD.
+LICENSE AND CREDITS
+-------------------
+- Project code: GPL-2.0 (LICENSE.txt). Emulator delta source:
+  source/kytyps5-ufc6-rdna1.patch; Vulkan layer source:
+  rdna1/ufc6_barycentric_layer.cpp.
+- Upstream: Womack1127/KytyPS5-UFC6 (KytyPS5 by InoriRus and contributors),
+  PORTHEON by XAndromedaXR, Gabo-111, thyaguster (Parsectagon overlay, GPL-2.0),
+  AMD FidelityFX runtime (LICENSE-AMD-FidelityFX.txt in fsr/).
+- Additional third-party notices: THIRD_PARTY_NOTICES-Additional.md,
+  THIRD_PARTY_NOTICES-Parsectagon-Overlay.md, LICENSE-Parsectagon-Overlay.txt.
+- Not included: game dumps/firmware, NVIDIA DLSS/Streamline files, PS5 Pro/Trinity
+  mode, FSR frame generation.
 
-NVIDIA FRAME GENERATION (optional, RTX 40/50; RTX 20/30 experimental with MFG Unlocker)
-NVIDIA DLSS frame generation runs through NVIDIA Streamline. NVIDIA's files are not included:
-1. In Settings > Graphics > Frame generation, pick "NVIDIA" (PS5 Pro mode must be on).
-2. Click "Get Streamline (NVIDIA)" and download streamline-sdk-v2.x.x.zip (not the arm64 ones).
-3. Click "Open dlss folder" and copy these files from the zip's bin\x64 folder into it:
-   sl.interposer.dll, sl.common.dll, sl.dlss_g.dll, sl.reflex.dll, sl.pcl.dll, nvngx_dlssg.dll,
-   NvLowLatencyVk.dll (nvngx_dlss.dll from the same folder also gives you the DLSS upscaler).
-4. RTX 20/30 only (experimental): click "Get MFG Unlocker", download MFGUnlocker-vX.Y.Z.zip and copy
-   MFGUnlocker.dll into the dlss folder. Do not rename it. Turn on Hardware-accelerated GPU scheduling in
-   Windows Settings > System > Display > Graphics, and use NVIDIA driver R580 or newer.
-   MFG Unlocker is made by dashdogy and is not part of this release. RTX 40/50 need nothing more.
-The launcher shows which files are still missing. If NVIDIA frame generation cannot start, the game
-runs without it (the play log says why).
-In game, F2 shows the performance overlay: with frame generation on, a line under the frame rate shows
-the frames shown and the real ones, or that frame generation is not running.
-
-AMD GPUS
-New settings, any card: Settings > Advanced > Extra logs and Crash report mode (both off by default). Extra logs writes
-much more to the play log (frame pacing, each step of a frame, stuck GPU work, FSR and frame generation checks): turn it
-on to send us a log of slow motion, flashing or stutter. Crash report mode makes the log name the exact GPU step of a
-crash, but costs about 13% FPS. After a crash the launcher turns both on by itself for the next run only, so that run's
-log tells us why: send it with "Report a problem". The run after that is back to normal.
-THIS IS A TESTING BUILD, like every AMD version for now. It may still crash or freeze.
-Its optimized shaders were rewritten for AMD GPUs (64-lane waves). On NVIDIA cards use the main zip.
-Screen tearing with the Mailbox setting should be gone: on AMD it uses VSync (Fifo).
-Fixed since v1.3.3 (it was already in the AMD testing builds): the crash in AMD's driver (amdvlk64.dll) while shaders are built, in the intro videos or
-while loading the main menu; and two problems that could make the game freeze while loading the first 3D scene.
-Also fixed, new in this build: a second crash in the same AMD driver file, while the game copies images.
-New in 1.3.5: two places that could crash with AMD FSR frame generation are fixed (when the picture size changes
-during play, and when the window closes or changes size). We are not sure yet that these were the crash players saw:
-if it still crashes, turn on Crash report mode and send the log.
-Known problem: on an RX 6700 XT the graphics card can still stop responding now and then, which closes the game.
-The cause is not known yet. This build writes more about it to the log, so please send a report if it happens.
-If it crashes or freezes, use "Report a problem" in the launcher and tell us your card and how far you got.
-
-PARSECTAGON ONLINE (overlay by thyaguster)
-The Parsectagon overlay is included: Casual, Ranked and Championship online lobbies, blood presets, rulesets
-and more. It is off until you turn on Settings > Game > Online mode (Parsectagon). Then press F10 in game
-(or hold LB + RB + Start). Its fight speed key is F12 here, because F2 is our fps overlay. "Online lobby" on the launcher's Home page opens
-parsectagon.cc. Source and license (GPL-2.0): https://github.com/thyaguster/ufc6-parsectagon-overlay
-
-CHEATS
-Cheats live in the Cheats folder in the left menu. All of them are off until you turn them on.
-
-TROUBLE?
-- Settings > Advanced shows which file or folder is missing.
-- Click "Report a problem" (bottom left of the launcher). It saves a zip in the _Reports folder (PC specs,
-  settings and the last game's log; your user name and PC name are taken out) and opens the GitHub issue
-  page with your details filled in. Say what happened and drag the zip into it.
-- Play logs are in the _Logs folder.
-
-Source code, credits and license (GPL-2.0): https://github.com/Womack1127/KytyPS5-UFC6
-
-CREDITS
-- KytyPS5 developers and contributors, Kyty by InoriRus, and peepoxx's KytyPS5 fork: the emulator.
-- PORTHEON by XAndromedaXR: the UFC 6 game patch set (portheon-patch.json), the PS5 Pro DLSS patches,
-  two fight cheats, and the launcher this one is modelled on. Thank you!
-- Gabo-111: Kyty-UFC5-Optimized.
-- thyaguster: the Parsectagon overlay and online lobbies (GPL-2.0, LICENSE-Parsectagon-Overlay.txt).
-- AMD FidelityFX (FSR SDK 2.4.0): the upscaler and frame generation runtime in the fsr folder
-  (MIT license: the LICENSE file in that folder).
-Not affiliated with Sony, EA, PORTHEON or the KytyPS5 developers.
+See README.md and the docs/ folder for full setup, performance, legal and source
+details.

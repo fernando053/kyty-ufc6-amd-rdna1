@@ -1,80 +1,220 @@
 # Community launch kit
 
-Copy/paste drafts for the first public announcement. Check each community's self-promotion and
-piracy rules before posting; never upload or link game dumps, keys or firmware. Keep the tone
-technical and offer the release ZIP rather than claiming test coverage on hardware you do not own.
+Copy/paste drafts for announcing the release. Keep the tone technical and honest: this
+build was only verified on **Radeon RX 5700 XT + amdvlk 26.12.1** (Ryzen 5 5600, 16 GB,
+Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not confirmed.
 
-## Reddit - r/emulation (technical post)
+## Ground rules (read before posting anywhere)
 
-**Title:** `KytyPS5 UFC 6 on AMD RDNA1 (RX 5700 XT): barycentric layer + 0.7 scale + FSR 3.1.6`
+- **No piracy, no dump links, ever.** Never upload, request or link game dumps, `eboot.bin`,
+  firmware, keys, PSN credentials or "where to download" resources. Every post says bring
+  your own legally obtained PS5 dump of UFC 6 (`PPSA23566`, update `01.004.000`). The project
+  ships no game files.
+- **Check each community's self-promotion and emulation rules first.** Many franchise and
+  platform subreddits ban emulation or piracy-adjacent posts; ask mods or skip that venue if
+  rules are unclear. Disclose that you maintain the project when posting.
+- **Keep numbers current and limited to what was measured.** Do not claim other GPUs or
+  drivers were verified, do not invent 0.5 fps numbers, and note that 0.8 is experimental.
+- **Demo media is illustrative.** The repo screenshots are gameplay captures for
+  documentation, and `fight.webp` is an older ~43 fps capture. Use the current measured
+  numbers below in posts, not the overlay in that old image.
+- **Review logs/diagnostics before sharing.** Logs and ZIPs may contain local paths; remove
+  personal info before posting and never attach dumps or keys.
+
+## Current facts to use in any post
+
+- **Release:** `v1.3.5-AMD-RDNA1`
+  - Repo: https://github.com/fernando053/kyty-ufc6-amd-rdna1
+  - Release ZIP: https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest
+  - Game support: `PPSA23566`, update `01.004.000` only (your own legally obtained dump).
+- **Verified host:** Radeon RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600,
+  16 GB RAM, Windows 10/11 x64, 1920×1080 fullscreen output, FSR 3.1.6 sharpness 1.0.
+- **Performance with default `KYTY_PORTABILITY_FORCE=1` (0.7 preset):**
+  - Tutorial fights: **59.5 fps median / 60.0 fps mean** (A/B without FORCE: 43.8 median /
+    41.6 mean; gpu-busy 21.35 → 15.45 ms/frame; p95 35 → 19 ms; 0 Error/Fatal).
+  - Menus/title: ~60 fps (60 Hz cap). Intro cinematic: **~56 fps** (CPU submission-gap bound;
+    FORCE does not change it). Pre-fight transitions can dip to ~43 fps.
+  - Experimental 0.8 preset: **~49–53 fps in one tutorial run** (heavier, not default).
+  - 0.5 preset: softer image, lower render load; not separately benchmarked in the A/B logs.
+- **What's included:**
+  - RDNA1 Vulkan layer (KHR fragment-shader barycentrics → AMD explicit vertex parameter),
+    source in `rdna1/`.
+  - 44 precompiled 64-lane wave shaders + `shader_map.json`.
+  - FSR 3.1.6 upscaling and three visual presets (0.7 default, 0.5 fast/soft, 0.8
+    experimental). FSR frame generation and PS5 Pro/Trinity mode are disabled.
+  - Rebuilt `UFC6-Launcher.exe`: applies the tuned AMD profile natively and exposes
+    Settings > Graphics > **AMD visual quality** selector (`0.7 Default`, `0.5 Fast`,
+    `0.8 Sharp` experimental; falls back to 0.7 if the chosen file is missing).
+  - Wrapper `Iniciar-UFC6-AMD.cmd` / `jogar.ps1` (same profile, `-Quality 0.7|0.5|0.8`,
+    `-Game`, `-DryRun`, `-ForceClose`), one-click `Otimizar-Jogar.cmd` (system/patch checks,
+    optional prewarm, launch; default 0.7), and `precarregar-cache.cmd` cache prewarm.
+  - Portable maintenance helper `Instalar-UFC6-AMD.cmd` and source deltas:
+    `source/kytyps5-ufc6-rdna1.patch` (GPL-2.0 emulator delta) and `rdna1/` layer source.
+  - Bonus tools: log summarizer/bench cards (`tools/bench.py`, `tools/bench_card.py`),
+    visual guard/regression (`tools/visual_guard.py`, `tools/visual_regression.py`),
+    community profiles (`tools/ufcprofile.py`, `profiles/`), local companion dashboard +
+    anonymized flight recorder (`tools/companion_server.py`, `tools/flight_recorder.py`),
+    patch porting (`tools/port_patches.py`), shader A/B lab (`tools/shader_ab.py`).
+- **Not included:** game files, firmware, keys, PSN credentials, NVIDIA `nvngx_dlss.dll` or
+  Streamline files. No game files are ever distributed or linked.
+
+## Reddit — r/emulation (technical post)
+
+**Title:** `KytyPS5 UFC 6 on AMD RDNA1 (RX 5700 XT): Vulkan barycentric layer, 44 wave64 shaders, FSR 3.1.6`
 
 **Body:**
-> I packaged my RDNA1 work for UFC 6 (PPSA23566, 01.004.000) on KytyPS5: a Vulkan implicit layer that
-> maps KHR fragment barycentrics to `VK_AMD_shader_explicit_vertex_parameter` on the AMD proprietary
-> driver, 44 AMD 64-lane optimized shaders, a cache-prewarm script and tuned visual patches
-> (post-fx off, dynamic-res off, render scale 0.7 + FSR 3.1.6 sharpness 1.0).
-> Tested on RX 5700 XT + amdvlk 26.12.1: 60 fps menus, ~57 fps intro, ~48-52 fps fight at 1920x1080 output.
-> BYO legally obtained dump; no game files or firmware are in the repo.
-> Release: https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/tag/v1.3.5-AMD-RDNA1
-> Feedback/issues with logs are welcome, especially RX 5600/5700/5700 XT results.
 
-**Notes:** r/emulation rules usually allow technical emulator-front-end/plugin releases but not piracy
-or dump requests; use the appropriate flair and answer "where do I get the game" with "own dump".
+> I packaged my RDNA1 work for UFC 6 (PPSA23566, 01.004.000) on KytyPS5. The shipped
+> emulator path needed `VK_KHR_fragment_shader_barycentric`, which the AMD proprietary
+> driver does not expose, so I added an implicit Vulkan layer that rewrites those SPIR-V
+> modules to `VK_AMD_shader_explicit_vertex_parameter` (plus narrow amdvlk driver guards).
+> The package also includes 44 precompiled 64-lane wave shaders, FSR 3.1.6 sharpness 1.0,
+> tuned visual patches (post-fx off, dynamic res off) and a cache-prewarm script.
+>
+> Tested on RX 5700 XT + amdvlk 26.12.1, Ryzen 5 5600, 16 GB, 1920×1080 fullscreen:
+> - Default 0.7 preset + `KYTY_PORTABILITY_FORCE=1` (applied by the launcher/wrappers):
+>   **~59.5 fps median / 60.0 mean** in tutorial fights (A/B without FORCE: 43.8 median),
+>   menus ~60 fps, intro ~56 fps (CPU-bound; FORCE doesn't change it).
+> - Experimental 0.8 preset: ~49–53 fps in one tutorial run (not default).
+> - 0.5 preset: softer/faster option, not separately benchmarked.
+>
+> The rebuilt `UFC6-Launcher.exe` applies the AMD profile natively and has a Settings >
+> Graphics > AMD visual quality selector (0.7/0.5/0.8). `Iniciar-UFC6-AMD.cmd`/`jogar.ps1`
+> do the same with `-Quality`, and `Otimizar-Jogar.cmd` is a one-click check/prewarm/launch
+> helper.
+>
+> BYO legally obtained dump; no game files or firmware are in the repo or release.
+> Release: https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest
+> Feedback/issues with logs (reviewed for personal paths) welcome, especially RX
+> 5600/5700/5700 XT results. Screenshots in the repo are illustrative; the old `fight.webp`
+> overlay shows an earlier ~43 fps run, not the current numbers.
 
-## Reddit - r/Amd (showcase/tech)
+**Notes:** r/emulation rules usually allow technical emulator/plugin releases but not piracy
+or dump requests; use the right flair and answer "where do I get the game" with "own legal
+dump" — never post links or offers.
 
-**Title:** `UFC 6 at 1080p on a 2019 RX 5700 XT (RDNA1) using a custom Vulkan layer and FSR 3.1.6`
+## Reddit — r/AMD (showcase/tech)
+
+**Title:** `UFC 6 at 1080p on a 2019 RX 5700 XT (RDNA1) via KytyPS5, custom Vulkan layer + FSR 3.1.6`
 
 **Body:**
-> Share of a hobby project for RDNA1 owners: the shipped emulator required
-> `VK_KHR_fragment_shader_barycentric`, which the AMD driver does not expose. I wrote an implicit layer
-> that rewrites those SPIR-V modules to `VK_AMD_shader_explicit_vertex_parameter`, added AMD-wave64
-> optimized shaders and tuned the settings (0.7 internal scale + FSR sharpness 1.0): menus at 60 fps,
-> intro ~57 fps, fights ~48-52 fps at 1080p output on an RX 5700 XT. Source and release:
-> https://github.com/fernando053/kyty-ufc6-amd-rdna1 (no game files; own dump required).
 
-## Reddit - r/UFC / r/EASportsUFC
+> Hobby project for RDNA1 owners: the emulator path for UFC 6 required
+> `VK_KHR_fragment_shader_barycentric`, which the AMD driver doesn't expose. I wrote an
+> implicit Vulkan layer that rewrites those SPIR-V modules to
+> `VK_AMD_shader_explicit_vertex_parameter`, added 44 AMD 64-lane optimized shaders and
+> tuned the settings (0.7 render scale + FSR 3.1.6 sharpness 1.0).
+>
+> Measured on an RX 5700 XT + amdvlk 26.12.1 at 1920×1080 output: menus ~60 fps, intro
+> ~56 fps (CPU-bound), tutorial fights **~59.5 fps median / 60.0 mean** with the default
+> `KYTY_PORTABILITY_FORCE=1` profile. Experimental 0.8 preset measured ~49–53 fps in one
+> run; 0.5 is the softer/faster option (not separately benchmarked).
+>
+> The rebuilt launcher applies the AMD profile natively and includes an AMD visual quality
+> selector (0.7 default / 0.5 fast / 0.8 experimental). There's also a `jogar.ps1` wrapper
+> and a one-click `Otimizar-Jogar.cmd` helper (system/patch checks, optional cache prewarm,
+> launch). Source, release and GPL emulator delta:
+> https://github.com/fernando053/kyty-ufc6-amd-rdna1
+> No game files are included; bring your own legally obtained dump. It's an unofficial
+> community project, not affiliated with AMD, EA Sports, Take-Two or Sony. Other RDNA1
+> results welcome.
 
-**Title:** `UFC 6 on PC on an old AMD RX 5700 XT (KytyPS5 RDNA1 build)`
+## Reddit — r/UFC (rules caution)
+
+**Title:** `UFC 6 running on PC on an RX 5700 XT via an unofficial KytyPS5 RDNA1 build (no game files)`
 
 **Body:**
-> Not a commercial port: it's the KytyPS5 emulator running UFC 6 with a custom AMD layer and tuned
-> shaders. On an RX 5700 XT I get 60 fps menus, ~57 fps intro and ~48-52 fps in fights at 1080p output
-> with FSR 3.1.6, using my own PS5 dump of update 01.004.000. The config and release are here if useful:
-> https://github.com/fernando053/kyty-ufc6-amd-rdna1 — no game files are included.
-> Mods: feel free to remove if this breaks subreddit rules.
 
-**Notes:** many franchise subreddits ban emulation/piracy talk; ask mods or post only in a general
-gaming/PC thread if the rules are unclear.
+> Mods: this is an unofficial community emulation project, not a commercial port — please
+> remove it if it breaks subreddit rules; I checked the rules and am happy to take it down.
+>
+> It's the KytyPS5 emulator running UFC 6 with a custom AMD Vulkan layer, 64-lane optimized
+> shaders and FSR 3.1.6. On an RX 5700 XT I get ~60 fps menus, ~56 fps intro and ~59.5 fps
+> median / 60 mean in tutorial fights at 1080p output with the default 0.7 profile; the
+> experimental 0.8 preset measured ~49–53 fps in one run. The launcher applies the AMD
+> profile natively and has a 0.7/0.5/0.8 visual quality selector; there are also wrapper and
+> one-click `Otimizar-Jogar.cmd` helpers.
+>
+> No game files, keys or firmware are included or linked — you need your own legally
+> obtained PS5 dump of UFC 6 (PPSA23566, update 01.004.000). Project and details:
+> https://github.com/fernando053/kyty-ufc6-amd-rdna1
+> Not affiliated with EA Sports, Take-Two, Sony or UFC.
 
-## X / Twitter / Threads (short post)
+**Notes:** many franchise subreddits ban emulation/piracy talk outright. Check the rules,
+message the mods first, or post only in a general gaming/PC thread if rules are unclear.
+Never mention, request or link dump sources.
 
-> UFC 6 running at 1080p on an AMD RX 5700 XT (RDNA1, 2019) via KytyPS5.
-> Added a Vulkan barycentric layer for AMD drivers, 44 wave64 optimized shaders and FSR 3.1.6 config:
-> 60 fps menus, ~57 fps intro, ~48-52 fps fights.
-> Open repo + release (BYO dump, no game files): https://github.com/fernando053/kyty-ufc6-amd-rdna1
+## X / Twitter (short post)
+
+**Short version (fits the 280-character limit):**
+
+> UFC 6 at 1080p on a 2019 RX 5700 XT (RDNA1) via KytyPS5: Vulkan layer, 44 wave64 shaders, FSR 3.1.6. ~59.5 median/60 mean fps fights, ~56 intro, 60 menus. Launcher+wrapper+Otimizar-Jogar. BYO dump, no game files: https://github.com/fernando053/kyty-ufc6-amd-rdna1 #UFC6 #AMD
+
+**Longer version (Threads/Mastodon/X Premium):**
+
+> UFC 6 (PS5, update 01.004.000) running at 1080p on a 2019 AMD RX 5700 XT (RDNA1) via
+> KytyPS5. Added a Vulkan barycentric layer that rewrites KHR barycentrics to AMD explicit
+> vertex parameters, 44 wave64 optimized shaders, FSR 3.1.6 and tuned visual presets.
+> Default 0.7 + FORCE: ~59.5 fps median / 60 mean in fights, ~56 intro, 60 menus.
+> Experimental 0.8: ~49–53 fps in one run. Rebuilt launcher applies the AMD profile natively
+> with a 0.7/0.5/0.8 visual quality selector; wrapper and one-click Otimizar-Jogar helper
+> included. BYO legally obtained dump; no game files distributed. Not affiliated with EA
+> Sports, Take-Two, Sony or UFC.
+> https://github.com/fernando053/kyty-ufc6-amd-rdna1
 > #UFC6 #AMD #RDNA1 #RX5700XT #KytyPS5 #Emulation #FSR
 
 ## YouTube / Shorts description
 
-> Running UFC 6 on PC on a 2019 RX 5700 XT (RDNA1) through KytyPS5 with a custom Vulkan barycentric
-> layer, optimized AMD shaders and FSR 3.1.6. Settings: 1920x1080 output, 0.7 render scale, post-fx
-> off, 60 Hz cap. Own dump required; no game files distributed.
-> Project: https://github.com/fernando053/kyty-ufc6-amd-rdna1
-> Chapters: 0:00 intro / 0:20 settings / 0:40 fight / 1:00 notes
+> **UFC 6 on PC on a 2019 RX 5700 XT (RDNA1) via KytyPS5 — RDNA1 community build**
+>
+> Running UFC 6 (PS5, update 01.004.000) at 1920×1080 output through KytyPS5 with a custom
+> Vulkan barycentric layer (KHR → AMD explicit vertex parameter), 44 AMD 64-lane shaders,
+> FSR 3.1.6 sharpness 1.0 and tuned visual patches (post-fx off, dynamic resolution off).
+>
+> Settings shown: default 0.7 render scale + KYTY_PORTABILITY_FORCE=1, 60 Hz cap. Measured
+> on RX 5700 XT + amdvlk 26.12.1: menus ~60 fps, intro ~56 fps (CPU-bound), tutorial fights
+> ~59.5 fps median / 60.0 mean. Experimental 0.8 preset measured ~49–53 fps in one run;
+> 0.5 is the softer/faster option (not separately benchmarked).
+>
+> The rebuilt launcher applies the AMD profile natively and has an AMD visual quality
+> selector (0.7 Default / 0.5 Fast / 0.8 Sharp experimental). Wrapper `Iniciar-UFC6-AMD.cmd`
+> / `jogar.ps1` and one-click `Otimizar-Jogar.cmd` are included.
+>
+> Own legally obtained game dump required — no game files, firmware or keys are included or
+> linked. Unofficial community project; not affiliated with or endorsed by EA Sports,
+> Electronic Arts, Take-Two Interactive, Sony Interactive Entertainment or UFC. Gameplay
+> footage/imagery is used for documentation; overlay values in older clips may differ from
+> current measurements.
+>
+> Project + release: https://github.com/fernando053/kyty-ufc6-amd-rdna1
+> Chapters: 0:00 intro / 0:20 launcher & settings / 0:40 fight / 1:00 notes
 
 ## Discord / forum blurb
 
-> **UFC 6 on AMD RDNA1 (KytyPS5)** — public release for RX 5700 XT/5600/5700: Vulkan barycentric layer
-> (AMD explicit vertex parameter), AMD 64-lane shader cache, FSR 3.1.6 + 0.7 scale config, cache prewarm
-> script. 60 fps menus / ~57 intro / ~48-52 fights on RX 5700 XT at 1080p output; bring your own 01.004.000
-> dump. Repo: https://github.com/fernando053/kyty-ufc6-amd-rdna1
-> Logs/issues for other RDNA1 cards welcome.
+> **UFC 6 on AMD RDNA1 (KytyPS5) — public release for RX 5600/5700/5700 XT**
+> RDNA1 build with a Vulkan barycentric layer (KHR → AMD explicit vertex parameter), 44
+> AMD 64-lane shaders, FSR 3.1.6 and visual presets (0.7 default / 0.5 faster-softer / 0.8
+> experimental). On RX 5700 XT + amdvlk 26.12.1 at 1080p output: ~60 fps menus, ~56 fps
+> intro, ~59.5 fps median / 60.0 mean in tutorial fights with default 0.7 +
+> `KYTY_PORTABILITY_FORCE=1`; experimental 0.8 measured ~49–53 fps in one tutorial run.
+> The rebuilt `UFC6-Launcher.exe` applies the AMD profile natively with an AMD visual quality
+> selector (0.7/0.5/0.8); wrapper `Iniciar-UFC6-AMD.cmd`/`jogar.ps1` and one-click
+> `Otimizar-Jogar.cmd` (checks + optional cache prewarm + launch) are included. Bonus tools
+> for logs, bench cards, visual guard, community profiles and anonymized issue bundles are
+> in `tools/`.
+> Bring your own legally obtained 01.004.000 dump; no game files are distributed or linked.
+> Repo/release: https://github.com/fernando053/kyty-ufc6-amd-rdna1
+> Logs/issues for other RDNA1 cards welcome (review logs for personal paths first).
+> Unofficial community project; not affiliated with EA Sports, Take-Two, Sony or UFC.
 
 ## Suggested posting order
 
-1. GitHub Release is live (this step) so every link has a ZIP + changelog.
-2. Post r/emulation first (technical audience), then r/AMD with a screenshot/clip, then X/Shorts.
-3. Wait for feedback/issue reports before posting to franchise subreddits (rule-sensitive).
-4. Reply to questions with concrete details (render scale, FSR, layer, RDNA1 limitation) and ask for
-   RX 5600/5700 results; update README FAQ with recurring answers.
+1. Confirm the GitHub Release asset is live and matches the latest build so every link has
+   the ZIP, changelog and source patch.
+2. Post **r/emulation** first (technical audience), then **r/AMD** with a screenshot/clip
+   or the honest perf summary, then **X/Shorts**.
+3. Only post to **r/UFC** (or other franchise communities) after checking rules/asking mods
+   — treat removal as expected and never argue or repost if mods decline.
+4. Reply with concrete details (render scale, FSR, FORCE, layer, RDNA1 limitation), correct
+   any stale numbers from early drafts, and ask for RX 5600/5700/5700 XT logs.
+5. Update README/FAQ with recurring answers; keep every reply free of piracy/dump links.

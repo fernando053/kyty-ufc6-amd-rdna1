@@ -182,7 +182,7 @@ OpDecorate %bary BuiltIn BaryCoordSmoothAMD  ; 4995, %bary is vec2 (w1, w2)
           <div class="card">
             <h3>What <code>KYTY_PORTABILITY_FORCE=1</code> changes</h3>
             <p>With the shipped <code>default</code> tier, FORCE bypasses the conservative portability gates (staging device, compute chain, chain image skip, indirect-in-chain, later-access and related checks) instead of gating them off. In the A/B runs the logs move from <code>gated=[STAGING_DEVICE,COMPUTE_CHAIN,CHAIN_DEPS,CHAIN_IMAGE_SKIP,INDIRECT_IN_CHAIN,THREADCOUNT_MERGE,LATER_ACCESS]</code> to <code>gated=[none]</code>.</p>
-            <p>The wrappers and the rebuilt launcher apply it automatically; you do not need to edit environment variables. <code>jogar.ps1 -DryRun</code> shows the selected preset, paths and command without launching.</p>
+            <p>The rebuilt launcher applies the tuned AMD profile natively and exposes Settings &gt; Graphics &gt; AMD visual quality (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>; falls back to 0.7 if the chosen file is missing). The wrappers (<code>Iniciar-UFC6-AMD.cmd</code>, <code>Otimizar-Jogar.cmd</code>, <code>jogar.ps1</code>) apply the profile automatically and accept <code>-Quality 0.5|0.7|0.8</code>; you do not need to edit environment variables. <code>jogar.ps1 -DryRun</code> shows the selected preset, paths and command without launching.</p>
           </div>
           <div class="card">
             <h3>The rest of the profile</h3>
@@ -286,6 +286,43 @@ OpDecorate %bary BuiltIn BaryCoordSmoothAMD  ; 4995, %bary is vec2 (w1, w2)
       </div>
     </section>
 
+    <section class="section" id="tools">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Verification &amp; tuning helpers</p>
+          <h2>Tools that back up the claims without touching the game</h2>
+          <p>Optional, self-contained helpers ship alongside the runtime. They are not needed to play; they make tuning, visual checks and reports reproducible and privacy-aware. None of the analysis/diagnostic tools modifies game files, payload binaries or launches the game; the optimizer wrapper launches only through <code>jogar.ps1</code> after its checks.</p>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <span class="card-kicker">Profiles</span>
+            <h3>Community profiles &amp; leaderboard</h3>
+            <p><code>tools/ufcprofile.py</code> validates and creates data-only <code>ufcprofile/v1</code> JSON profiles (0.5/0.7/0.8, safe <code>KYTY_*</code> allowlist, expected patch SHA-256 hashes), supports <code>apply --dry-run</code> and a benchmark leaderboard. Samples in the repo: <code>profiles/default-07.ufcprofile.json</code> and <code>profiles/fast-05.ufcprofile.json</code>.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/UFCPROFILE.md">docs/UFCPROFILE.md (PT/EN)</a></p>
+          </article>
+          <article class="card">
+            <span class="card-kicker">Visual guard</span>
+            <h3>White-hair / flicker triage &amp; regression</h3>
+            <p><code>tools/visual_guard.py</code> analyses a screenshot burst for bright low-saturation regions and temporal outliers (with optional baseline directory) and reports <code>"definitive": false</code> &mdash; triage for human review, never proof. <code>tools/visual_regression.py</code> compares two same-size screenshots (mean difference, changed pixels, optional hair heuristic). Both need Pillow for images.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/VISUAL-GUARD.md">docs/VISUAL-GUARD.md (PT/EN)</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BENCHMARK.md">docs/BENCHMARK.md</a></p>
+          </article>
+          <article class="card">
+            <span class="card-kicker">Companion &amp; reports</span>
+            <h3>Local dashboard &amp; anonymized flight recorder</h3>
+            <p><code>tools/companion_server.py</code> serves a read-only dashboard and <code>/api/stats</code>/<code>/api/health</code> JSON on <code>127.0.0.1</code> only, using inline assets and a strict CSP (no external requests); it reads the newest <code>_Logs/jogar_*.log</code>. <code>tools/flight_recorder.py bundle</code> creates a small issue ZIP with redacted user paths and no raw log, game files, firmware or keys. Review the ZIP before attaching it anywhere.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/COMPANION.md">docs/COMPANION.md (PT/EN)</a></p>
+          </article>
+          <article class="card">
+            <span class="card-kicker">Tuning &amp; patching</span>
+            <h3>Optimizer, shader A/B lab &amp; patch porting</h3>
+            <p><code>Otimizar-Jogar.cmd</code> / <code>tools/optimize_play.ps1</code> performs read-only system/runtime checks, offers cache prewarm and launches through <code>jogar.ps1</code> (<code>0.7</code> default, <code>0.5</code>, experimental <code>0.8</code>). <code>tools/shader_ab.py</code> validates/prepares/compares shader candidates with rollback; <code>tools/port_patches.py</code> maps 01.004 patch entries to another <code>eboot.bin</code> as a read-only report; <code>tools/bench_card.py</code> builds shareable benchmark cards.</p>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/OPTIMIZER.md">Optimizer</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SHADER-AB.md">Shader A/B</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/PATCH-PORTING.md">Patch porting</a> &middot; <a href="index.html#tools">all tools</a></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <section class="section" id="source">
       <div class="wrap">
         <div class="section-head">
@@ -329,7 +366,7 @@ OpDecorate %bary BuiltIn BaryCoordSmoothAMD  ; 4995, %bary is vec2 (w1, w2)
     <div class="wrap footer-grid">
       <div>
         <p class="footer-brand">UFC 6 · AMD RDNA1 &mdash; KytyPS5 community build</p>
-        <p class="muted small">Unofficial community project. Not affiliated with or endorsed by EA, Electronic Arts, UFC, Sony Interactive Entertainment or AMD. All trademarks belong to their respective owners.</p>
+        <p class="muted small">Unofficial community project. Not affiliated with, sponsored by or endorsed by EA Sports, Electronic Arts, Take-Two Interactive, UFC, Sony Interactive Entertainment or AMD. All trademarks, logos and game imagery belong to their respective owners. Screenshots in project docs are illustrative gameplay captures used for documentation only.</p>
         <p class="muted small">Static site &mdash; no trackers, no analytics, no external fonts.</p>
       </div>
       <div>
@@ -339,6 +376,8 @@ OpDecorate %bary BuiltIn BaryCoordSmoothAMD  ; 4995, %bary is vec2 (w1, w2)
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest">Latest release</a></li>
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/issues">Issues / compatibility reports</a></li>
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SITE-INSTALLER.md">Site &amp; installer notes (PT/EN)</a></li>
+          <li><a href="index.html#tools">Tools &amp; extras</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/media/README.md">Media notes</a></li>
         </ul>
       </div>
       <div>

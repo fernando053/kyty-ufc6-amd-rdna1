@@ -108,8 +108,28 @@ Iniciar-UFC6-AMD.cmd -Help
 **Opcao C — jogar.cmd directo**
 
 `jogar.cmd` usa o caminho guardado e a qualidade padrao 0.7. As opcoes avancadas estao em
-`jogar.ps1`: `-Game <pasta>`, `-Quality 0.5|0.7|0.8` (0.8 e experimental), `-DryRun` (mostra
-caminhos e comando sem arrancar), `-ForceClose`.
+`jogar.ps1`: `-Game <pasta>`, `-Quality 0.5|0.7|0.8` (0.8 e experimental), `-Profile <ficheiro>`
+(perfil da comunidade, ver abaixo), `-DryRun` (mostra caminhos e comando sem arrancar),
+`-ForceClose`.
+
+**Perfis da comunidade (`-Profile`, opcional)**
+
+`jogar.ps1` e `precarregar-cache.ps1` aceitam `-Profile <ficheiro>` (o `jogar.cmd` e o
+`precarregar-cache.cmd` encaminham os argumentos; formato e seguranca em
+[docs/UFCPROFILE.md](UFCPROFILE.md)). O script valida o perfil com
+`python tools/ufcprofile.py validate <ficheiro> --check-files`, usa a qualidade e o patch
+visual do perfil e aplica os overrides `env` depois dos valores por defeito. Requer Python 3
+(`python`) no PATH; sem Python ou com perfil invalido/adulterado termina com erro claro.
+
+O perfil define a qualidade: nao combines `-Profile` com `-Quality 0.5`/`0.8` (o script rejeita;
+usa apenas `-Profile` ou, se quiseres a qualidade por defeito, `-Quality 0.7`). `-DryRun` mostra
+o perfil, a qualidade, o patch e o numero de overrides `env`. Exemplos:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 -Profile profiles\fast-05.ufcprofile.json -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 -Profile profiles\fast-05.ufcprofile.json -Game "D:\Jogos\PPSA23566-app0"
+precarregar-cache.cmd -Profile profiles\default-07.ufcprofile.json -DryRun
+```
 
 ### 5. Qualidade 0.7 vs 0.5 (e 0.8 experimental)
 
@@ -147,10 +167,13 @@ o que pode causar engasgos/stutter durante alguns minutos. Para reduzir isso:
 
 A pasta do jogo e resolvida como no passo 3 (tambem podes usar `-Game <pasta>`). Opcoes uteis do
 `precarregar-cache.ps1` (o `precarregar-cache.cmd` encaminha os argumentos): `-Game <pasta>`,
-`-Quality 0.7|0.5` (escolhe o mesmo preset do jogo), `-ReplayThreads <n>`, `-TimeoutSeconds <s>` e
-`-DryRun` (mostra caminhos e comando sem arrancar nem criar logs). Exemplo:
-`precarregar-cache.cmd -Quality 0.5 -DryRun`. Repete o pre-carregamento depois de atualizares o
-pacote, o driver da GPU ou se apagares `_PipelineCache/`.
+`-Quality 0.7|0.5` (escolhe o mesmo preset do jogo), `-Profile <ficheiro>` (perfil da
+comunidade, ver Opcao C), `-ReplayThreads <n>`, `-TimeoutSeconds <s>` e `-DryRun` (mostra
+caminhos e comando sem arrancar nem criar logs). Exemplo:
+`precarregar-cache.cmd -Quality 0.5 -DryRun` ou
+`precarregar-cache.cmd -Profile profiles\fast-05.ufcprofile.json -DryRun`. Repete o
+pre-carregamento depois de atualizares o pacote, o driver da GPU ou se apagares
+`_PipelineCache/`.
 
 ### 7. Pastas, logs e diagnosticos
 
@@ -182,6 +205,9 @@ Extras opcionais:
 | Crash / ecra negro | Driver Vulkan/GPU ou ficheiros de versoes diferentes | Atualiza/verifica o driver AMD (amdvlk/driver AMD), usa os ficheiros todos do mesmo pacote e anexa o log mais recente num issue |
 | `Faltam ficheiros de runtime: ...` vindo do `jogar.ps1` | Extraccao incompleta (falta `shaders`, `fsr`, `rdna1` ou `shader_map.json`) | Volta a extrair o ZIP da release para uma pasta nova, mantendo tudo junto |
 | `Patch visual em falta` / `Patch visual invalido` | JSON do preset 0.7/0.5 apagado, corrompido ou de outro pacote | Volta a extrair o ZIP da release e mantem `ufc6-visual-01.004.json` e `ufc6-visual-01.004.performance.json` juntos |
+| `Perfil nao encontrado` / `Perfil .ufcprofile invalido` | Caminho `-Profile` errado, ficheiro apagado/corrompido, chave de ambiente proibida, hash de patch errado ou skip de shaders fora do par aprovado | Confirma o caminho e valida com `python tools\ufcprofile.py validate <ficheiro> --check-files`; usa so perfis revistos (o par aprovado e o unico skip aceite) |
+| `Perfil .ufcprofile requer Python 3` | `python` nao esta no PATH | Instala Python 3 ou arranca sem `-Profile` (qualidade por `-Quality`) |
+| `-Profile e -Quality ... nao podem ser combinados` | Tentaste juntar `-Profile` com `-Quality 0.5`/`0.8` | Usa apenas `-Profile` (o perfil ja define a qualidade); `-Quality 0.7` por defeito e aceite |
 
 ### 9. Ainda com problemas?
 
@@ -286,8 +312,29 @@ Iniciar-UFC6-AMD.cmd -Help
 **Option C — jogar.cmd directly**
 
 `jogar.cmd` uses the saved game path and default quality 0.7. Advanced options live in
-`jogar.ps1`: `-Game <path>`, `-Quality 0.5|0.7|0.8` (0.8 is experimental), `-DryRun` (print
-paths and command without launching), `-ForceClose`.
+`jogar.ps1`: `-Game <path>`, `-Quality 0.5|0.7|0.8` (0.8 is experimental), `-Profile <file>`
+(community profile, see below), `-DryRun` (print paths and command without launching),
+`-ForceClose`.
+
+**Community profiles (`-Profile`, optional)**
+
+`jogar.ps1` and `precarregar-cache.ps1` accept `-Profile <file>` (`jogar.cmd` and
+`precarregar-cache.cmd` forward arguments; format and security in
+[docs/UFCPROFILE.md](UFCPROFILE.md)). The script validates the profile with
+`python tools/ufcprofile.py validate <file> --check-files`, uses the profile's quality and
+visual patch, and applies `env` overrides after the script defaults. It requires Python 3
+(`python`) on PATH; without Python or with an invalid/tampered profile it stops with a clear
+error.
+
+The profile sets the quality: do not combine `-Profile` with `-Quality 0.5`/`0.8` (the script
+rejects it; use `-Profile` alone or, for the default quality, `-Quality 0.7`). `-DryRun` shows
+the profile, quality, patch and number of `env` overrides. Examples:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 -Profile profiles\fast-05.ufcprofile.json -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 -Profile profiles\fast-05.ufcprofile.json -Game "D:\Games\PPSA23566-app0"
+precarregar-cache.cmd -Profile profiles\default-07.ufcprofile.json -DryRun
+```
 
 ### 5. Quality 0.7 vs 0.5 (and experimental 0.8)
 
@@ -326,10 +373,11 @@ cause stutter for a while. To reduce that:
 
 The game folder is resolved as in step 3 (you can also use `-Game <path>`). Useful
 `precarregar-cache.ps1` options (`precarregar-cache.cmd` forwards arguments): `-Game <path>`,
-`-Quality 0.7|0.5` (matches the game preset), `-ReplayThreads <n>`, `-TimeoutSeconds <s>` and
-`-DryRun` (print paths and command without launching or creating logs). Example:
-`precarregar-cache.cmd -Quality 0.5 -DryRun`. Re-run the prewarm after updating the package, the
-GPU driver, or if you delete `_PipelineCache/`.
+`-Quality 0.7|0.5` (matches the game preset), `-Profile <file>` (community profile, see
+Option C), `-ReplayThreads <n>`, `-TimeoutSeconds <s>` and `-DryRun` (print paths and command
+without launching or creating logs). Example: `precarregar-cache.cmd -Quality 0.5 -DryRun` or
+`precarregar-cache.cmd -Profile profiles\fast-05.ufcprofile.json -DryRun`. Re-run the prewarm
+after updating the package, the GPU driver, or if you delete `_PipelineCache/`.
 
 ### 7. Folders, logs and diagnostics
 
@@ -361,6 +409,9 @@ Optional extras:
 | Crash / black screen | Vulkan/GPU driver or mismatched package files | Update/check the AMD driver (amdvlk/AMD driver), use all files from the same release, and attach the newest log to an issue |
 | `Faltam ficheiros de runtime: ...` from `jogar.ps1` | Incomplete extraction (missing `shaders`, `fsr`, `rdna1` or `shader_map.json`) | Re-extract the Release ZIP into a new folder, keeping everything together |
 | `Patch visual em falta` / `Patch visual invalido` | 0.7/0.5 preset JSON deleted, corrupted or from another package | Re-extract the Release ZIP and keep `ufc6-visual-01.004.json` and `ufc6-visual-01.004.performance.json` together |
+| `Perfil nao encontrado` / `Perfil .ufcprofile invalido` | Wrong `-Profile` path, deleted/corrupted file, forbidden env key, wrong patch hash or shader skip outside the approved pair | Check the path and validate with `python tools\ufcprofile.py validate <file> --check-files`; only use reviewed profiles (the approved pair is the only accepted skip) |
+| `Perfil .ufcprofile requer Python 3` | `python` is not on PATH | Install Python 3 or launch without `-Profile` (quality via `-Quality`) |
+| `-Profile e -Quality ... nao podem ser combinados` | You combined `-Profile` with `-Quality 0.5`/`0.8` | Use `-Profile` alone (the profile already sets the quality); default `-Quality 0.7` is accepted |
 
 ### 9. Still stuck?
 

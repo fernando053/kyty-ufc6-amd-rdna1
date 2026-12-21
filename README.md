@@ -11,14 +11,16 @@ This package adds the Vulkan RDNA1 barycentric layer, AMD wave64-optimized shade
 
 <img src="docs/media/cinematic.webp" alt="UFC 6 cinematic running on RX 5700 XT via KytyPS5" width="100%">
 
-> **No game files, firmware or keys are included.** You need your own legally obtained PS5 dump.
+> **No game files, firmware or keys are included.** You need your own legally obtained PS5 dump; this project never provides or links to game files, firmware, keys or piracy resources.
+>
+> **Unofficial community project.** Not affiliated with, sponsored by or endorsed by EA Sports, Electronic Arts, Take-Two Interactive, Sony Interactive Entertainment, UFC or AMD. All product names, trademarks, logos and game imagery belong to their respective owners. Screenshots in `docs/media/` are gameplay captures used for documentation only (see the demo media note below).
 
 > **This Git repo is intentionally lightweight:** scripts, configs, docs, layer source and the GPL emulator source patch are tracked here; runtime binaries, `fsr/`, `shaders/` and `shader_map.json` live in the **Release ZIP** (the `dist/`/runtime files are ignored by Git).
 
 ## Download and quick start
 
 1. **[Download the latest release ZIP](https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest)** (`kyty-ufc6-amd-rdna1-v1.3.5-AMD-RDNA1.zip`) and extract it to a new folder — do not run from inside the ZIP.
-2. Launch with **`UFC6-Launcher.exe`** or **`Iniciar-UFC6-AMD.cmd`** — both are valid primary entries and apply the tuned AMD profile (`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, DCE plan roots, safe skips `939730bf775eaf46,4136896e866848ff`, visual patch `ufc6-visual-01.004.json`). The rebuilt launcher applies this 0.7 profile natively; use the wrapper (`Iniciar-UFC6-AMD.cmd` / `jogar.ps1`) when you want **0.5**, experimental **0.8** (`jogar.ps1 -Quality 0.8`) or extra options. The wrapper accepts a dragged/selected game folder (the folder containing `eboot.bin`, **PPSA23566 01.004.000**) and `-Quality 0.7|0.5`; you can also run `jogar.cmd -Quality 0.7`.
+2. Launch with **`UFC6-Launcher.exe`** or **`Iniciar-UFC6-AMD.cmd`** — both are valid primary entries and apply the tuned AMD profile (`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, DCE plan roots, safe skips `939730bf775eaf46,4136896e866848ff`). The rebuilt launcher applies this profile natively with the 0.7 visual patch (`ufc6-visual-01.004.json`) as default and offers an **AMD visual quality** selector under Settings > Graphics (`0.7 Default`, `0.5 Fast`, experimental `0.8 Sharp`; it falls back to 0.7 if the chosen file is missing). The wrapper (`Iniciar-UFC6-AMD.cmd` / `jogar.ps1`) applies the same AMD profile, accepts `-Quality 0.7|0.5|0.8` and extra options, and accepts a dragged/selected game folder (the folder containing `eboot.bin`, **PPSA23566 01.004.000**); you can also run `jogar.cmd -Quality 0.7`. `Otimizar-Jogar.cmd` is an optional one-click helper that checks the system/patches, offers cache prewarm and launches (0.7 default, 0.5 or experimental 0.8).
 3. Optional: run `precarregar-cache.cmd -Quality 0.7` once before playing to warm the shader/pipeline cache with the same profile.
 4. Game-folder fallback order for `jogar.ps1`: `-Game` > `game-dir.txt` > launcher registry `launch.path_game` > nearby `PPSA23566-app0`.
 
@@ -26,9 +28,11 @@ Check the SHA-256 in `SHA256SUMS.txt` inside the release assets if you want to v
 
 ## Screenshots (RX 5700 XT, 1920×1080 output)
 
+> **Demo media note:** These images are illustrative gameplay captures from earlier test runs, not benchmark evidence. Overlay values baked into older captures can be stale: `fight.webp` is an older capture that shows ~43 fps. Current measured results on the test RX 5700 XT are **59.5 fps median / 60.0 mean** in tutorial fights with the default `0.7` + `KYTY_PORTABILITY_FORCE=1` (menus ~60, intro ~56), and **~49–53 fps** for the experimental `0.8` preset (one tutorial run, not default). See [Performance measured](#performance-measured) for current numbers and [`docs/media/README.md`](docs/media/README.md) for capture context and the replacement policy.
+
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/fight.webp" alt="UFC 6 tutorial fight with FPS overlay"><br><sub>Tutorial fight — 1344×756 render + FSR 3.1.6, FPS overlay visible</sub></td>
+    <td width="50%"><img src="docs/media/fight.webp" alt="UFC 6 tutorial fight with FPS overlay"><br><sub>Tutorial fight — 1344×756 render + FSR 3.1.6, FPS overlay visible (older capture, ~43 fps; see demo media note)</sub></td>
     <td width="50%"><img src="docs/media/cinematic-action.webp" alt="UFC 6 cinematic action scene"><br><sub>Intro cinematic — in-engine render at 1080p output</sub></td>
   </tr>
   <tr>
@@ -76,9 +80,9 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 - Run local invariant/launcher tests: `python tools/smoke_check.py` and `python tools/test_launchers.py` (hermetic dry-run tests, 24 checks, no game launch).
 - Collect GPU/driver/env/logs into a zip: `powershell -File tools/diagnose.ps1`; review before sharing (no game files/keys).
 - Verify patch offsets against your own 01.004 `eboot.bin` before playing: `python tools/verify-patches.py <game-folder>` (warns on mismatches; `--strict` fails).
-- Double-click entries: `UFC6-Launcher.exe` (native AMD profile) or `Iniciar-UFC6-AMD.cmd` (prompts 0.7/0.5 and forwards optional game path; use `jogar.ps1` for 0.8 experimental/extra options; see `docs/UX-GUIDE.md`).
+- Double-click entries: `UFC6-Launcher.exe` (native AMD profile + Settings > Graphics > AMD visual quality selector 0.7/0.5/0.8), `Iniciar-UFC6-AMD.cmd` (prompts 0.7/0.5 and forwards optional game path; use `jogar.ps1 -Quality 0.8` for experimental 0.8/extra options), or `Otimizar-Jogar.cmd` (one-click system/patch checks, optional prewarm and launch; see `docs/OPTIMIZER.md`); more in `docs/UX-GUIDE.md`.
 - Issue forms: `.github/ISSUE_TEMPLATE/` bug and performance reports; CI `.github/workflows/validate.yml` checks JSON, PowerShell syntax and the benchmark helper on pushes/PRs.
-- Docs: [Performance A/B results](docs/PERF-AB-RESULTS.md) · [UX guide](docs/UX-GUIDE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [FAQ](docs/FAQ.md) · [Performance next steps](docs/PERFORMANCE-NEXT.md) · [Roadmap](docs/ROADMAP.md) · [Legal audit](docs/LEGAL-AUDIT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Community posts](docs/COMMUNITY_POSTS.md) · [Changelog](CHANGELOG.md).
+- Docs: [Performance A/B results](docs/PERF-AB-RESULTS.md) · [UX guide](docs/UX-GUIDE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [FAQ](docs/FAQ.md) · [Performance next steps](docs/PERFORMANCE-NEXT.md) · [Roadmap](docs/ROADMAP.md) · [Legal audit](docs/LEGAL-AUDIT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Community posts](docs/COMMUNITY_POSTS.md) · [Media notes](docs/media/README.md) · [Changelog](CHANGELOG.md).
 
 ## Requirements
 
@@ -89,7 +93,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 
 ## Tuning and troubleshooting
 
-- **Sharper vs faster:** `powershell -File jogar.ps1 -Quality 0.7` (default, sharper) or `-Quality 0.5` (softer, faster; uses `ufc6-visual-01.004.performance.json`). Experimental `-Quality 0.8` uses the original 0.8 scale (`ufc6-visual-01.004.quality08.json`); in one tutorial run it measured ~49–53 fps (busy ~15 ms, higher gap) vs ~59.5 at 0.7, so 0.7 remains default. You can also edit the constant in the JSON (`3333333F` = 0.7, `0000003F` = 0.5). Keep dynamic resolution off.
+- **Sharper vs faster:** pick `0.7` (default, sharper), `0.5` (softer, faster; `ufc6-visual-01.004.performance.json`) or experimental `0.8` (`ufc6-visual-01.004.quality08.json`) in the launcher's Settings > Graphics > AMD visual quality selector, with `Iniciar-UFC6-AMD.cmd`/`Otimizar-Jogar.cmd` (`0.7`/`0.5`), or with `powershell -File jogar.ps1 -Quality 0.7|0.5|0.8`. Experimental `0.8` uses the original 0.8 scale; in one tutorial run it measured ~49–53 fps (busy ~15 ms, higher gap) vs ~59.5 at 0.7, so 0.7 remains default. You can also edit the constant in the JSON (`3333333F` = 0.7, `0000003F` = 0.5). Keep dynamic resolution off.
 - **Launcher options:** `jogar.ps1 -Game <path>` overrides `game-dir.txt`/registry; `-DryRun` prints the command without launching; `-ForceClose` closes a stale `kyty_emulator.exe` first (never touches other apps).
 - **Stuck on the intro / title screen:** make sure only **one** `kyty_emulator.exe` is running. Do not add experimental shader skips beyond `939730bf775eaf46,4136896e866848ff` — extra intro skips freeze the transition to the title screen. Close stale instances before launching again.
 - **“Launcher does nothing”:** an old emulator instance is probably still running or the game folder is missing `eboot.bin`; kill `kyty_emulator.exe`, check the folder, and set the path in the launcher.
@@ -108,6 +112,14 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 - **Shader A/B lab:** `tools/shader_ab.py` (validate/prepare/compare with rollback, selftest 118 checks; docs/SHADER-AB.md).
 - **Innovative extras:** `tools/visual_guard.py` (temporal flicker/white-hair heuristics, docs/VISUAL-GUARD.md), `tools/port_patches.py` (signature/context patch porting to new eboots, docs/PATCH-PORTING.md), `tools/ufcprofile.py` + `profiles/*.ufcprofile.json` (validated community profiles/leaderboard, docs/UFCPROFILE.md), `tools/companion_server.py` (loopback live telemetry dashboard) and `tools/flight_recorder.py` (redacted issue bundle), docs/COMPANION.md.
 - **Release/test automation:** `tools/release.py`, `tools/game_smoke.ps1`, `tools/replays/smoke.txt`, `docs/RELEASE-CHECKLIST.md`, plus CI release-source workflow.
+
+## Legal and disclaimers
+
+- **Unofficial and unaffiliated.** This is an independent community project. It is not affiliated with, sponsored by or endorsed by EA Sports, Electronic Arts, Take-Two Interactive, Sony Interactive Entertainment, UFC or AMD. All product names, trademarks, logos and game imagery belong to their respective owners; the project is independent of the upstream KytyPS5/UFC 6 projects beyond the credits and licenses noted below.
+- **Demo media / screenshots.** Images under `docs/media/` are gameplay captures of UFC 6 running through KytyPS5, included to document this build. They are illustrative, not benchmark evidence or endorsements: some overlay values reflect earlier runs (for example `fight.webp` is an older ~43 fps capture), while current measured numbers are listed under [Performance measured](#performance-measured). See [`docs/media/README.md`](docs/media/README.md).
+- **Bring your own dump.** You must use your own legally obtained PS5 dump of UFC 6 (`PPSA23566`, update `01.004.000`). No game files, firmware, keys or PSN credentials are included, and the project does not provide, host or link to them or to piracy resources. Never upload game dumps, keys or firmware in issues, logs or community posts.
+- **Sharing logs and diagnostics.** Logs, analyzer output and ZIP bundles may contain local paths; review and redact personal information before posting. `tools/diagnose.ps1` prints a reminder to review the ZIP, and the optional `tools/flight_recorder.py` builds a redacted issue bundle.
+- **No warranty.** The software is provided "as is", without warranty of any kind. Use at your own risk and back up saves or important files. Only run binaries from the official release page.
 
 ## Credits and license
 
