@@ -106,6 +106,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 - **Website / compatibility:** static GitHub Pages-ready pages in `docs/site/` (overview, compatibility matrix, how the RDNA1 barycentric layer works).
 - **Portable installer/updater:** `Instalar-UFC6-AMD.cmd` (`-CreateShortcut`, `-CleanCaches`, `-CheckUpdate`, `-Uninstall`, `-DryRun`) and **creator comparison cards** `tools/creator_card.py` (docs/SITE-INSTALLER.md).
 - **Shader A/B lab:** `tools/shader_ab.py` (validate/prepare/compare with rollback, selftest 118 checks; docs/SHADER-AB.md).
+- **Innovative extras:** `tools/visual_guard.py` (temporal flicker/white-hair heuristics, docs/VISUAL-GUARD.md), `tools/port_patches.py` (signature/context patch porting to new eboots, docs/PATCH-PORTING.md), `tools/ufcprofile.py` + `profiles/*.ufcprofile.json` (validated community profiles/leaderboard, docs/UFCPROFILE.md), `tools/companion_server.py` (loopback live telemetry dashboard) and `tools/flight_recorder.py` (redacted issue bundle), docs/COMPANION.md.
 - **Release/test automation:** `tools/release.py`, `tools/game_smoke.ps1`, `tools/replays/smoke.txt`, `docs/RELEASE-CHECKLIST.md`, plus CI release-source workflow.
 
 ## Credits and license
