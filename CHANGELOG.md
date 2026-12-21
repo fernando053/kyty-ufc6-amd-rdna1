@@ -12,6 +12,7 @@
 - Clean patch verification: upstream base + patch reproduces the exact patched tree and builds cleanly with clang-cl/Ninja/Qt-less launcher disabled; launcher Qt build optional.
 - Sanitized 214 embedded build-path strings in `kyty_emulator.exe`; removed stale `docs/RDNA1-ADAPTATION.diff`; removed `ufc6_pthread_original.dll` from release payload to match third-party notices.
 - Release ZIP/sha256 refreshed with the new files.
+- Release payload `kyty_emulator.exe` switched to the clean rebuild from upstream+patch, sanitized (`6c27a5a226a5f65237123aa802e05a4b065c9bc3e0bcc6c08f9f22315674d006`, 35,165,184 B), smoke-tested to title with 0 errors. README now makes `Iniciar-UFC6-AMD.cmd` the primary launch (stock launcher does not apply the AMD visual profile).
 - Added experimental `-Quality 0.8` preset (`ufc6-visual-01.004.quality08.json`, original 0.8 constant; measured ~49–53 fps in one replay run -> not default).
 - **Performance:** `KYTY_PORTABILITY_FORCE=1` enabled by default in `jogar.ps1`/`precarregar-cache.ps1` after interleaved A/B (`docs/PERF-AB-RESULTS.md`): tutorial median 43.8 → 59.5 fps, gpu-busy 21.35 → 15.45 ms/frame, p95 35 → 19 ms, 0 Error/Fatal. Intro unchanged (~56 fps, CPU gap bound).
 - `precarregar-cache.ps1` now mirrors the tuned gameplay profile (`TRINITY_MODE=0`, FSR 3.1.6, safe skips, DCE roots, quality presets); `jogar.ps1` auto-resolves the game folder and validates presets; `Iniciar-UFC6-AMD.cmd` supports named/positional options and `-Help`.

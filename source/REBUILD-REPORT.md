@@ -94,3 +94,6 @@ Sanitization details:
 - Configure required network access in addition to submodules (CMake fetched `_deps`: opus, xbyak, zydis, etc.).
 - Sanitization only rewrites equal-length path strings in place; debug info/PDB references/PE checksum/Authenticode are not regenerated (same approach as the earlier audit sanitization of the shipped binary). PDB is not shipped.
 - Temp workspace `C:/tmp/ufc6_rb_20261221` remains for audit/log inspection and can be deleted; no repo files other than `source/REBUILD-REPORT.md` and `dist/kyty_emulator-rebuilt.exe` were written, and the root exe is untouched.
+
+## Integration note
+- The sanitized rebuilt binary (SHA-256 `6c27a5a2...`) was copied to the release root `kyty_emulator.exe` and smoke-tested (title/presentation at 1920x1080, 0 Error/Fatal); it replaces the older sanitized build in the Release ZIP.

@@ -18,10 +18,10 @@ This package adds the Vulkan RDNA1 barycentric layer, AMD wave64-optimized shade
 ## Download and quick start
 
 1. **[Download the latest release ZIP](https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest)** (`kyty-ufc6-amd-rdna1-v1.3.5-AMD-RDNA1.zip`) and extract it to a new folder — do not run from inside the ZIP.
-2. Run **`UFC6-Launcher.exe`**, select the game folder (the folder containing `eboot.bin`), and press **PLAY**.
-   The launcher expects **PPSA23566, update 01.004.000**.
-3. Optional: run `precarregar-cache.cmd` once before playing to warm the shader/pipeline cache.
-4. For a direct emulator launch use `jogar.cmd`; put your game path in `game-dir.txt` (not shipped) or set `HKCU\Software\UFC6-Kyty-Launcher` → `launch.path_game`.
+2. Run **`Iniciar-UFC6-AMD.cmd`** (recommended for this AMD package): choose 0.7 (default) or 0.5, and drag/select your game folder (the folder containing `eboot.bin`, **PPSA23566 01.004.000**). It applies the tuned AMD profile (`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, visual 01.004 patches, safe skips, DCE roots). You can also run `jogar.cmd -Quality 0.7`.
+   `UFC6-Launcher.exe` is the upstream launcher kept for compatibility/config; it does not apply this AMD visual profile, so prefer the wrapper or `jogar.ps1`.
+3. Optional: run `precarregar-cache.cmd -Quality 0.7` once before playing to warm the shader/pipeline cache with the same profile.
+4. Game-folder fallback order for `jogar.ps1`: `-Game` > `game-dir.txt` > launcher registry `launch.path_game` > nearby `PPSA23566-app0`.
 
 Check the SHA-256 in `SHA256SUMS.txt` inside the release assets if you want to verify the download.
 
