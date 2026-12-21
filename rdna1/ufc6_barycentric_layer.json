@@ -1,0 +1,14 @@
+{
+  "file_format_version": "1.0.0",
+  "layer": {
+    "name": "VK_LAYER_UFC6_barycentric",
+    "type": "GLOBAL",
+    "library_path": ".\\ufc6_barycentric_layer.dll",
+    "api_version": "1.2.0",
+    "implementation_version": "1",
+    "description": "Advertise fragment shader barycentrics on AMD RDNA1 drivers",
+    "disable_environment": {
+      "DISABLE_VK_LAYER_UFC6_barycentric": "1"
+    }
+  }
+}

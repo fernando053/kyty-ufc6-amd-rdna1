@@ -1,0 +1,42 @@
+# Changelog
+
+## Unreleased - repository/tooling improvements (2026-12-21)
+
+- Git repo now lightweight: binaries/DLLs/FSR/shaders moved out of Git history into the Release ZIP; payload ignored locally (`tools/build-release.py` builds the ZIP).
+- Published complete GPL emulator delta `source/kytyps5-ufc6-rdna1.patch` with rebuild notes/build helper, base/patched commit hashes.
+- `jogar.ps1`: `-Game`, `-Quality 0.5|0.7`, `-DryRun`, `-ForceClose`, single-instance guard, runtime payload checks and `_Logs` auto-creation; performance preset JSON added.
+- `precarregar-cache.ps1`: payload/process checks and `-DryRun`.
+- Added CI (`.github/workflows/validate.yml`), issue templates, `tools/bench.py`, `tools/diagnose.ps1`, `tools/build-release.py`.
+- Added docs: KNOWN_ISSUES, FAQ, ROADMAP, CONTRIBUTING, SECURITY.
+- Release ZIP/sha256 refreshed with the new files.
+
+## v1.3.5-AMD-RDNA1 (2026-12-21)
+
+First public GitHub release of the AMD/RDNA1 UFC 6 package (PPSA23566, game update 01.004.000).
+
+### Included
+- `kyty_emulator.exe` built with the local image-release/read fallback and SRT materialization fixes
+  (fixes hair/skin flicker in fights) and the DCE plan-roots handling for the missing-shorts shaders.
+- `rdna1/ufc6_barycentric_layer` (source, DLL, manifest): translates
+  `SPV_KHR_fragment_shader_barycentric` to `SPV_AMD_shader_explicit_vertex_parameter` for AMD RDNA1
+  drivers, and protects against the FSR frame-generation draw-without-bind crash.
+- Precompiled AMD 64-lane shader set in `shaders/` (44 `.spv` + `.meta` pairs).
+- AMD FidelityFX SDK runtime in `fsr/`; `dlss/` left as a placeholder for user-supplied binaries.
+- `ufc6-visual-01.004.json` patches: dynamic resolution off, no motion blur, no film grain,
+  no filmic pass, no vignette, no lens dirt, no depth of field, no crowd + no crowd animation,
+  real-time pace v3, render scale fixed 0.7.
+- `jogar.ps1`: FSR 3.1.6 sharpness 1.0, FXAA off, safe compute shader skips
+  (`939730bf775eaf46,4136896e866848ff`), DCE plan roots, barrier-narrowing opt-out, shadow interval 0.
+- `precarregar-cache.ps1`: prewarm shader/pipeline cache script for AMD.
+- `portheon-patch.json`, `ufc6-cheats-01.004.json`, `ufc6-perf-01.004.json`, `shader_map.json`.
+- Distribution cleanup: removed runtime caches/logs/saves, experimental backups, analysis dumps and
+  local machine paths; added `.gitignore` and this changelog.
+
+### Verified
+- RX 5700 XT / amdvlk 26.12.1, 1920x1080 fullscreen, 60 fps menus, ~57 fps intro, ~48-52 fps fight at
+  0.7 render scale; 0 `Error/Fatal/materialize-failed` in clean validation runs.
+- No game files, firmware or personal paths are included.
+
+### Third-party
+See `LICENSE.txt`, `LICENSE-Parsectagon-Overlay.txt`, `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`
+and `fsr/LICENSE-AMD-FidelityFX.txt`.

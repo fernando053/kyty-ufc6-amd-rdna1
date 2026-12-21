@@ -1,0 +1,9 @@
+LIBRARY ufc6_barycentric_layer
+EXPORTS
+    vkNegotiateLoaderLayerInterfaceVersion = ufc6_layer_Negotiate
+    vkCreateInstance = ufc6_layer_CreateInstance
+    vkCreateDevice = ufc6_layer_CreateDevice
+    vkEnumerateDeviceExtensionProperties = ufc6_layer_EnumerateDeviceExtensionProperties
+    vkGetPhysicalDeviceFeatures2 = ufc6_layer_GetPhysicalDeviceFeatures2
+    vkGetPhysicalDeviceFeatures2KHR = ufc6_layer_GetPhysicalDeviceFeatures2
+    vkGetPhysicalDeviceFragmentShaderBarycentricFeaturesKHR = ufc6_layer_GetPhysicalDeviceFragmentShaderBarycentricFeaturesKHR

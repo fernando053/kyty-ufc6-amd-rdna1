@@ -1,0 +1,35 @@
+# Runtime caches, saves, logs and temporary data
+_Logs/
+_Reports/
+_PipelineCache/
+_SaveData/
+_TempData/
+_Textures/
+_ProShaders/
+*.log
+*.tmp
+game-dir.txt
+.crush/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+_DownloadData/
+_core-keep.txt
+spv_*.spv
+# Runtime payload (release ZIP only; kept locally, not tracked)
+/UFC6-Launcher.exe
+/kyty_emulator.exe
+/ufc6_menu_*.exe
+/ufc6_menu_layer.dll
+/ufc6_pthread_original.dll
+/*.dll
+/fsr/
+/shaders/
+/shader_map.json
+/parsectagon.png
+/dlss/
+/dist/
+/_Diagnostics/
+
+/rdna1/*.dll

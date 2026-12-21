@@ -1,0 +1,24 @@
+name: validate
+on:
+  push:
+  pull_request:
+jobs:
+  repo-checks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate JSON and release metadata
+        run: python tools/validate_repo.py
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          foreach ($f in 'jogar.ps1','precarregar-cache.ps1','tools/diagnose.ps1') {
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $f), [ref]$null, [ref]$errs)
+            if ($errs.Count -gt 0) { $errs | ForEach-Object { Write-Error $_ }; exit 1 }
+            Write-Host "ps parse ok $f"
+          }
+      - name: Benchmark helper selftest
+        run: python tools/bench.py --selftest

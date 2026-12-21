@@ -1,0 +1,19 @@
+name: Performance / GPU report
+description: Share fps/results on other RDNA1 cards
+title: "[perf] "
+labels: [performance]
+body:
+  - type: input
+    id: gpu
+    attributes: {label: GPU / driver / CPU}
+  - type: input
+    id: settings
+    attributes: {label: Settings, placeholder: "jogar.ps1 -Quality 0.7 (or 0.5), 1920x1080 fullscreen"}
+  - type: textarea
+    id: results
+    attributes: {label: Measured fps, description: "Paste the table from python tools/bench.py <log> (menus/intro/fight) and any scene notes."}
+      render: text
+  - type: textarea
+    id: log
+    attributes: {label: Logs, description: "Optional log excerpt/zip; no game files or personal data."}
+      render: text

@@ -1,0 +1,12 @@
+Parsectagon overlay 0.9.97 by thyaguster (GPL-2.0), https://github.com/thyaguster/ufc6-parsectagon-overlay
+Rebuilt by KytyPS5-UFC6 on 2026-12-09 from his 0.9.97 source with these changes (full diff:
+parsectagon-overlay-kyty-changes.patch):
+- engine_compat.h: profile 4 = our kyty_emulator.exe. Finds our controller functions (same bytes as his
+  "UFC 6.exe" profile) by searching, so pad navigation, replay controls, photo mode and FPV can turn on.
+- quit_menu.c: controller hooks for profile 4; audio mute through the Windows audio session as for
+  profile 3; no Vulkan implicit-layer registry entry when the host is kyty_emulator.exe.
+- photo_mode.c, photo_cage.h, progression_notice.c, replay_controls.c: profile 4 allowed.
+- overlay_bootstrap.h, quit_menu.c (2026-12-11): inside kyty_emulator*.exe the overlay stays off (no Vulkan
+  layer, hotkeys or controller hooks) unless the launcher's Online mode sets KYTY_PARSECTAGON=1.
+- quit_menu.c (2026-12-11): fight speed is F12 instead of F2 in kyty_emulator (F2 is the engine's fps overlay).
+All other files are his, unchanged.

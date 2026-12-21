@@ -1,0 +1,21 @@
+name: Bug report
+description: Crashes, stuck screens, visual artefacts or launcher problems
+title: "[bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Do NOT upload game dumps, firmware, keys or personal paths. Runtime files are in the GitHub Release ZIP; the Git repo is scripts/config/source only."
+  - type: input
+    id: gpu
+    attributes: {label: GPU / driver, placeholder: "RX 5700 XT / amdvlk 26.12.1"}
+  - type: input
+    id: version
+    attributes: {label: Release and game update, placeholder: "v1.3.5-AMD-RDNA1 / PPSA23566 01.004.000"}
+  - type: textarea
+    id: what
+    attributes: {label: What happened?, description: "Scene, whether it is reproducible, single emulator instance?"}
+  - type: textarea
+    id: log
+    attributes: {label: Log excerpt, description: "Attach the newest _Logs/jogar_*.log (review for personal info first) or output of tools/diagnose.ps1."}
+      render: text

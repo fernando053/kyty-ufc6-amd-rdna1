@@ -1,0 +1,141 @@
+param(
+    [string]$Game = "",
+    [int]$ReplayThreads = 8,
+    [int]$TimeoutSeconds = 300,
+    [switch]$DryRun
+)
+$ErrorActionPreference = 'Continue'
+$root = $PSScriptRoot
+if (-not $Game) {
+    $f = Join-Path $root 'game-dir.txt'
+    if (Test-Path $f) { $Game = (Get-Content $f -TotalCount 1).Trim() }
+}
+if (-not $Game) {
+    try { $Game = (Get-ItemProperty 'HKCU:\Software\UFC6-Kyty-Launcher' -Name 'launch.path_game').'launch.path_game' } catch {}
+}
+if (-not $Game -or -not (Test-Path -LiteralPath (Join-Path $Game 'eboot.bin'))) {
+    Write-Host "Pasta do jogo nao encontrada (eboot.bin). Usa: precarregar-cache.cmd <pasta do jogo>"
+    exit 1
+}
+$Game = (Resolve-Path -LiteralPath $Game).Path
+foreach ($need in @('kyty_emulator.exe','shaders','fsr','shader_map.json')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $root $need))) {
+        Write-Host "Falta $need na pasta. Descarrega o ZIP da release."
+        exit 1
+    }
+}
+if (@(Get-Process kyty_emulator -ErrorAction SilentlyContinue).Count -gt 0) {
+    Write-Host 'Fecha o kyty_emulator.exe antes de precarregar o cache.'
+    exit 2
+}
+$env:VK_LAYER_PATH = Join-Path $root 'rdna1'
+$env:KYTY_SHADER_REPLACE = Join-Path $root 'shaders'
+$fsrDir = Join-Path $root 'fsr'
+if (Test-Path $fsrDir) {
+    $env:KYTY_FSR_DIR = $fsrDir
+    $env:KYTY_FSR_VERSION = '3'
+}
+$shaderMap = Join-Path $root 'shader_map.json'
+if (Test-Path $shaderMap) {
+    $env:KYTY_SHADER_MAP = $shaderMap
+    $env:KYTY_SHADER_MAP_ROOT = $Game
+}
+$env:KYTY_TRINITY_MODE = '1'
+$env:KYTY_VIDEO_OUT_FHD = '1'
+$env:KYTY_BDA_ZERO_PAGE = '0'
+$env:KYTY_SUBMIT_MIN_INTERVAL_US = '1000'
+$env:KYTY_UNMAP_DRAIN_NEEDED = '3'
+$env:KYTY_SHADOW_INTERVAL = '1'
+$env:KYTY_GC_DIRTY_INTERVAL = '30'
+$on = @(
+    'KYTY_READBACK_QUEUE','KYTY_UNMAP_SKIP_DRAIN','KYTY_STAGING_DEVICE',
+    'KYTY_GLOBAL_BARRIER_LITE','KYTY_COMPUTE_CHAIN','KYTY_CHAIN_IMAGE_SKIP','KYTY_SAMPLE_GENERAL',
+    'KYTY_INDIRECT_IN_CHAIN','KYTY_LATER_ACCESS','KYTY_GPU_WRITE_RANGES','KYTY_DEFER_DIRTY_READS',
+    'KYTY_GPU_DIRTY_TRACK','KYTY_LABEL_JOIN_UPLOADS','KYTY_INDIRECT_THREADS_GPU','KYTY_WRITE_DATA_BACKED',
+    'KYTY_UNIFORM_BUFFERS','KYTY_WAVE64_PROJECTION','KYTY_HALF_UNIFORM',
+    'KYTY_VB_IB_CACHE','KYTY_DYNAMIC_STATE_CHAIN','KYTY_WRITE_DATA_SPLIT',
+    'KYTY_FILL_BATCH','KYTY_THREADCOUNT_MERGE','KYTY_THREADCOUNT_CPU',
+    'KYTY_BVH8_WIDE_LOAD','KYTY_BVH8_FAST_SORT','KYTY_BVH8_FAST_STACK',
+    'KYTY_UPSCALER_BARRIER_NARROW','KYTY_UPLOAD_BATCH_NARROW','KYTY_FILL_BATCH_NARROW',
+    'KYTY_TILER_BARRIER_NARROW','KYTY_SHADER_BARRIER_NARROW',
+    'KYTY_THREADCOUNT_BATCH','KYTY_THREADCOUNT_BATCH_TRUST_CHAIN','KYTY_CROSS_BUFFER_CACHE',
+    'KYTY_REFRESH_FAST','KYTY_SAMPLER_GROUP','KYTY_STAGE_RECORD_FAST',
+    'KYTY_CROSS_BUFFER_CACHE_V2','KYTY_VB_IB_CACHE_V2','KYTY_STATS_THROTTLE',
+    'KYTY_DEPTH_STENCIL_REUSE','KYTY_SAMPLE_DEPTH_CLEAN','KYTY_DEPTH_EPOCH_EXACT',
+    'KYTY_TRANSIT_INLINE',
+    'KYTY_SKIP_SAME_REGS','KYTY_REFRESH_ADOPT_FAST','KYTY_COMPUTE_FAST_PATH','KYTY_DETILE_DIRECT',
+    'KYTY_DESC_POOL_PREALLOC','KYTY_LATE_UPLOAD_JOIN','KYTY_REBIND_TIGHT','KYTY_IMAGE_REFRESH_NARROW',
+    'KYTY_GPU_READ_QUEUE','KYTY_CORE_KEEP_OTHERS','KYTY_SORT_PREFETCH'
+)
+foreach ($v in $on) { Set-Item -Path "env:$v" -Value '1' }
+$set = @{ KYTY_PM4_FAST_REGS = '2'; KYTY_DRAW_LEAN = '2'; KYTY_COMPUTE_ADOPT_FAST = '2'; KYTY_BIND_PLAN = '2'; KYTY_GPU_MARK_SKIP = '2' }
+foreach ($k in $set.Keys) { Set-Item -Path "env:$k" -Value $set[$k] }
+$env:KYTY_PRELOAD_ONLY = '1'
+$env:KYTY_PRECOMPILE_PROGRESS = '1'
+$env:KYTY_PRECOMPILE_FAST = '1'
+$env:KYTY_PRECOMPILE_WAIT_COMPUTE = '1'
+$env:KYTY_PIPELINE_SAVE_MINUTES = '1'
+Remove-Item Env:\KYTY_DEBUG_PAD_REPLAY -ErrorAction SilentlyContinue
+$stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+$logs = Join-Path $root '_Logs'
+New-Item -ItemType Directory -Force -Path $logs | Out-Null
+$log = Join-Path $logs "precarregar_$stamp.log"
+$argList = @(
+    '--game', ('"' + $Game + '"'),
+    '--screen-width', '1280', '--screen-height', '720',
+    '--no-splash', '--shader-precompile', 'true',
+    '--pipeline-compile-threads', '0',
+    '--pipeline-compile-threads-replay', "$ReplayThreads",
+    '--skip-notice-screen', 'true',
+    '--game-patch', ('"' + (Join-Path $root 'ufc6-perf-01.004.json') + '"')
+)
+if ($DryRun) {
+    Write-Host "DRY RUN: game=$Game log=$log"
+    Write-Host ("Comando: kyty_emulator.exe " + ($argList -join ' '))
+    exit 0
+}
+Write-Host "Pre-carregando shaders + pipelines do jogo (sem jogar)..." 
+Write-Host "  game: $Game"
+Write-Host "  log:  $log"
+$proc = Start-Process -FilePath (Join-Path $root 'kyty_emulator.exe') -ArgumentList $argList -WorkingDirectory $root -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+function Read-Log {
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($p in @($log, "$log.err")) {
+        if (-not (Test-Path -LiteralPath $p)) { continue }
+        try {
+            $fs = New-Object System.IO.FileStream($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+            $sr = New-Object System.IO.StreamReader($fs)
+            [void]$sb.Append($sr.ReadToEnd()); $sr.Close(); $fs.Close()
+        } catch { }
+    }
+    return $sb.ToString()
+}
+$start = Get-Date
+$last = ""
+while (-not $proc.HasExited) {
+    Start-Sleep -Milliseconds 500
+    if (((Get-Date) - $start).TotalSeconds -gt $TimeoutSeconds) { Write-Host "`nTimeout; a terminar..."; try { $proc.Kill() } catch { }; break }
+    $t = Read-Log
+    $shTotal = 0; $shDone = 0; $gTotal = 0; $gDone = 0
+    if ($t -match 'Shader precompile: replaying (\d+)') { $shTotal = [int]$Matches[1] }
+    if ($t -match 'Shader precompile: replayed (\d+)') { $shDone = [int]$Matches[1] }
+    $g = [regex]::Matches($t, 'Graphics preload: (\d+)/(\d+)')
+    if ($g.Count -gt 0) { $gDone = [int]$g[$g.Count-1].Groups[1].Value; $gTotal = [int]$g[$g.Count-1].Groups[2].Value }
+    $pct = 0
+    if ($shTotal -gt 0 -and $shDone -eq 0) { $pct = 5 }
+    elseif ($gTotal -gt 0) { $pct = [int](20 + 75 * ($gDone / [double]$gTotal)) }
+    elseif ($shDone -gt 0) { $pct = 95 }
+    $detail = if ($gTotal -gt 0) { "pipelines $gDone/$gTotal" } elseif ($shTotal -gt 0) { "shaders $shTotal" } else { "a iniciar" }
+    $line = ("[{0}{1}] {2,3}%  {3}" -f ('#' * [int]($pct / 4)), ('-' * (25 - [int]($pct / 4))), $pct, $detail)
+    if ($line -ne $last) { try { [Console]::Write("`r" + $line.PadRight(78)) } catch { }; $last = $line }
+}
+if (-not $proc.HasExited) { try { $proc.WaitForExit(3000) | Out-Null } catch { } }
+$t = Read-Log
+$g = [regex]::Matches($t, 'Graphics preload: (\d+)/(\d+)')
+$gd = 0; $gt = 0
+if ($g.Count -gt 0) { $gd = [int]$g[$g.Count-1].Groups[1].Value; $gt = [int]$g[$g.Count-1].Groups[2].Value }
+$pctDone = if ($gt -gt 0) { [int](100 * $gd / $gt) } else { 100 }
+Write-Host "`nPronto: pipelines pre-carregadas $gd/$gt ($pctDone%)  exit=$($proc.ExitCode)"
+$saved = [regex]::Match($t, 'Vulkan pipeline cache: saved (\d+) bytes')
+if ($saved.Success) { Write-Host "Cache Vulkan guardada: $($saved.Groups[1].Value) bytes" }
+exit 0

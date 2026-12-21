@@ -1,0 +1,2535 @@
+diff --git a/src/common/debugCounters.h b/src/common/debugCounters.h
+index 4e84a71..2cf67a0 100644
+--- a/src/common/debugCounters.h
++++ b/src/common/debugCounters.h
+@@ -44,6 +44,7 @@ enum class Counter {
+ 	GuestFileReadBytes,
+ 	GuestFileWriteBytes,
+ 	AudioUnderruns,
++	Vblanks, // Emulated vblanks the present thread gave the game (1.3.5 diagnostics: 60 a second when on time).
+ 	Count
+ };
+ 
+@@ -55,25 +56,29 @@ enum class Gauge {
+ };
+ 
+ namespace Detail {
+-inline std::atomic<uint64_t> g_counters[static_cast<int>(Counter::Count)] {};
+-inline std::atomic<uint64_t> g_gauges[static_cast<int>(Gauge::Count)] {};
++// One cache line each: several threads count at the same time, Thread_Gpu twice per draw.
++struct alignas(64) Slot {
++	std::atomic<uint64_t> value {};
++};
++inline Slot g_counters[static_cast<int>(Counter::Count)] {};
++inline Slot g_gauges[static_cast<int>(Gauge::Count)] {};
+ } // namespace Detail
+ 
+ inline void Add(Counter counter, uint64_t value = 1) noexcept {
+-	Detail::g_counters[static_cast<int>(counter)].fetch_add(value, std::memory_order_relaxed);
++	Detail::g_counters[static_cast<int>(counter)].value.fetch_add(value, std::memory_order_relaxed);
+ }
+ 
+ inline void Adjust(Gauge gauge, int64_t delta) noexcept {
+-	Detail::g_gauges[static_cast<int>(gauge)].fetch_add(static_cast<uint64_t>(delta),
++	Detail::g_gauges[static_cast<int>(gauge)].value.fetch_add(static_cast<uint64_t>(delta),
+ 	                                                    std::memory_order_relaxed);
+ }
+ 
+ [[nodiscard]] inline uint64_t Get(Counter counter) noexcept {
+-	return Detail::g_counters[static_cast<int>(counter)].load(std::memory_order_relaxed);
++	return Detail::g_counters[static_cast<int>(counter)].value.load(std::memory_order_relaxed);
+ }
+ 
+ [[nodiscard]] inline uint64_t Get(Gauge gauge) noexcept {
+-	return Detail::g_gauges[static_cast<int>(gauge)].load(std::memory_order_relaxed);
++	return Detail::g_gauges[static_cast<int>(gauge)].value.load(std::memory_order_relaxed);
+ }
+ 
+ } // namespace Common::DebugCounters
+diff --git a/src/common/lastWords.cpp b/src/common/lastWords.cpp
+index c4d241b..699f636 100644
+--- a/src/common/lastWords.cpp
++++ b/src/common/lastWords.cpp
+@@ -438,17 +438,27 @@ bool Installed() {
+ 	return g_installed.load(std::memory_order_acquire);
+ }
+ 
++thread_local bool g_guest_stack = false;
++
++void SetGuestStack(bool guest) {
++	g_guest_stack = guest;
++}
++
++bool OnGuestStack() {
++	return g_guest_stack;
++}
++
+ void ReportFirstChance(uint32_t code, uint64_t address, const uint64_t* parameters,
+                        uint32_t parameter_count, const void* context) {
+ 	if (!g_installed.load(std::memory_order_acquire)) {
+ 		return;
+ 	}
+ 	const auto* registers = static_cast<const CONTEXT*>(context);
+-	// While guest code runs, the thread's stack bounds are cleared (RunOnGuestStack): Windows
+-	// finds no handler for an exception there, and ends the process without the unhandled-
+-	// exception filter.
++	// While guest code runs (RunOnGuestStack) Windows finds no handler for an exception there and
++	// ends the process without the unhandled-exception filter. The stack bounds are either cleared
++	// (KYTY_GUEST_STACK_BOUNDS off) or name the guest stack (on), hence the flag as well.
+ 	const auto* tib         = reinterpret_cast<const NT_TIB*>(NtCurrentTeb());
+-	const bool  guest_stack = tib != nullptr && tib->StackBase == nullptr;
++	const bool  guest_stack = g_guest_stack || (tib != nullptr && tib->StackBase == nullptr);
+ 	// Exceptions the emulator never raises on purpose, on its own stacks: reported at once (a
+ 	// stack overflow may leave no stack for the unhandled-exception filter).
+ 	const bool fatal = code == StackOverflowCode || code == 0xC0000094u || code == 0xC0000095u ||
+@@ -464,6 +474,17 @@ void ReportFirstChance(uint32_t code, uint64_t address, const uint64_t* paramete
+ 
+ } // namespace Common::LastWords
+ 
++#if defined(_MSC_VER)
++// In place of the C runtime's own: an overrun stack buffer (the compiler's check at the end of a
++// function) ends the process past every handler, with 0xC0000409 and nothing in the log. The
++// report's stack names the function; the process still ends the same way.
++extern "C" __declspec(noreturn) void __cdecl __report_gsfailure(uintptr_t /*cookie*/) {
++	Common::LastWords::Speak("an overrun stack buffer (the function below this check wrote past one)",
++	                         true, 0, 0, nullptr, 0, nullptr);
++	__fastfail(2); // FAST_FAIL_STACK_COOKIE_CHECK_FAILURE
++}
++#endif
++
+ #else
+ 
+ namespace Common::LastWords {
+@@ -477,6 +498,12 @@ bool Installed() {
+ void ReportFirstChance(uint32_t /*code*/, uint64_t /*address*/, const uint64_t* /*parameters*/,
+                        uint32_t /*parameter_count*/, const void* /*context*/) {}
+ 
++void SetGuestStack(bool /*guest*/) {}
++
++bool OnGuestStack() {
++	return false;
++}
++
+ } // namespace Common::LastWords
+ 
+ #endif
+diff --git a/src/common/lastWords.h b/src/common/lastWords.h
+index 23f7a44..34481fc 100644
+--- a/src/common/lastWords.h
++++ b/src/common/lastWords.h
+@@ -17,6 +17,12 @@ void Install();
+ // Whether Install succeeded (the fault handler then leaves abort() and std::terminate to it).
+ bool Installed();
+ 
++// While guest code runs on its stack (RunOnGuestStack): with KYTY_GUEST_STACK_BOUNDS the TEB
++// stack bounds name that stack instead of being cleared, so a guest stack can no longer be told
++// by them being zero.
++void SetGuestStack(bool guest);
++bool OnGuestStack();
++
+ // From the host fault handler (first chance), with the fault's registers (a CONTEXT): an
+ // exception no handler can take on this thread is reported now, as the process will not reach
+ // the unhandled-exception filter (a thread running on a guest stack, whose stack bounds are
+diff --git a/src/graphics/frameReplay.cpp b/src/graphics/frameReplay.cpp
+index 50995c9..826cbef 100644
+--- a/src/graphics/frameReplay.cpp
++++ b/src/graphics/frameReplay.cpp
+@@ -71,6 +71,7 @@ std::atomic<uint64_t>       g_eop_matched {0};
+ std::atomic<uint64_t>       g_eop_mismatched {0};
+ std::atomic<uint64_t>       g_first_drift {UINT64_MAX};
+ std::atomic<bool>           g_gpu_waiting {false};
++std::array<std::atomic<uint64_t>, 256> g_blocked_waits {};
+ std::vector<EopRecord>      g_expected_eops;
+ // Per address, the capture's writes to it in order and how many the replay has made: queues interleave
+ // their writes differently every run, so only the order at one address is comparable.
+@@ -460,6 +461,10 @@ void Install(RenderContext* context) noexcept {
+ 	g_context.store(context, std::memory_order_release);
+ }
+ 
++void NoteBlockedWait(uint32_t queue, uint64_t address) noexcept {
++	g_blocked_waits[queue % g_blocked_waits.size()].store(address, std::memory_order_release);
++}
++
+ void SetGpuWaiting(bool waiting) noexcept {
+ 	g_gpu_waiting.store(waiting, std::memory_order_release);
+ }
+@@ -867,6 +872,51 @@ void Run(const std::filesystem::path& dir, uint32_t max_frames, uint32_t warmup_
+ 		bool stalled = false; // debug: this event went ahead before the GPU reached its recorded progress
+ 		if (eh.gpu_progress > 0) {
+ 			stalled = !WaitForGpuProgress(eh.gpu_progress, timeouts);
++			// The recording stores pages when it finds them written, later than the game wrote them:
++			// a GPU wait inside the gap blocks on a page of this very event. Writing the whole event
++			// now would change data the GPU still reads (menu recording 20261213: device loss), so
++			// only the page waited for goes early.
++			std::vector<uint64_t> early;
++			while (stalled && static_cast<EventType>(eh.type) == EventType::CpuWritePages) {
++				bool wrote = false;
++				for (auto& wait: g_blocked_waits) {
++					const auto vpage = wait.load(std::memory_order_acquire) & ~uint64_t {kPageSize - 1};
++					if (vpage == 0 || std::find(early.begin(), early.end(), vpage) != early.end()) {
++						continue;
++					}
++					early.push_back(vpage);
++					for (size_t i = 0; i < eh.payload_bytes / sizeof(CpuWritePageEntry); i++) {
++						CpuWritePageEntry e {};
++						std::memcpy(&e, payload + i * sizeof(e), sizeof(e));
++						if (e.vaddr != vpage) {
++							continue;
++						}
++						const uint8_t* ptr = kZeroPage;
++						if (e.page_id != kZeroPageId && e.page_id < page_offsets.size() &&
++						    page_offsets[e.page_id] != UINT64_MAX) {
++							ptr = page_store.GetPage(page_offsets[e.page_id], scratch);
++						}
++						if (ptr != nullptr) {
++							(void)ctx->InvalidateMemory(vpage, kPageSize);
++							LibKernel::Memory::WriteBacking(vpage, ptr, kPageSize);
++							wrote = true;
++							std::printf("frame-replay: early page seq=%" PRIu64 " 0x%" PRIx64 " eop=%" PRIu64 "\n", eh.seq,
++							            vpage, g_gpu_progress.load(std::memory_order_acquire));
++						}
++						break;
++					}
++				}
++				if (!wrote) {
++					for (uint32_t q = 0; q < g_blocked_waits.size(); q++) {
++						if (const auto at = g_blocked_waits[q].load(std::memory_order_acquire); at != 0) {
++							std::printf("frame-replay: queue %u waits at 0x%" PRIx64 ", not in seq=%" PRIu64 "\n", q, at, eh.seq);
++						}
++					}
++					break;
++				}
++				gpu.WakeBlockedForReplay();
++				stalled = !WaitForGpuProgress(eh.gpu_progress, timeouts);
++			}
+ 			if (stalled) {
+ 				std::printf("frame-replay: stall #%" PRIu64 " frame=%u seq=%" PRIu64 " type=%u target_eop=%" PRIu64
+ 				            " eop=%" PRIu64 " payload=%u\n",
+diff --git a/src/graphics/frameReplay.h b/src/graphics/frameReplay.h
+index f86061d..dd7ba60 100644
+--- a/src/graphics/frameReplay.h
++++ b/src/graphics/frameReplay.h
+@@ -26,6 +26,8 @@ void NoteEopWrite(uint64_t address, uint64_t size, uint64_t value) noexcept;
+ // this address and size (timestamps differ every run; the game may act on them), else `live`.
+ [[nodiscard]] uint64_t CapturedTimestamp(uint64_t address, uint64_t size, uint64_t live) noexcept;
+ void SetGpuWaiting(bool waiting) noexcept;
++// The memory a queue's blocked WAIT_REG_MEM reads; 0: the queue moved on.
++void NoteBlockedWait(uint32_t queue, uint64_t address) noexcept;
+ 
+ // Replays the capture in `dir` on the current thread, prints timing + determinism stats, and
+ // requests a clean SDL_EVENT_QUIT when finished. `max_frames == 0` replays all captured frames.
+diff --git a/src/graphics/guest_gpu/graphicsRun.cpp b/src/graphics/guest_gpu/graphicsRun.cpp
+index 902fd7e..6d997d2 100644
+--- a/src/graphics/guest_gpu/graphicsRun.cpp
++++ b/src/graphics/guest_gpu/graphicsRun.cpp
+@@ -1937,6 +1937,20 @@ void GuestGpu::ThreadRun(void* data) {
+ 		const bool complete = gpu->Process(submission);
+ 		// The slice stopped at a dispatch waiting for a download (KYTY_DEFER_DIRTY_READS), or not (0).
+ 		submission.read_tick = gpu->m_renderer.GetBufferCache().TakeDeferredReadTick();
++		if (FrameReplay::IsActive()) [[unlikely]] {
++			uint64_t address = 0;
++			if (!complete && submission.read_tick == 0) {
++				auto p = submission.command_execution.RemainingCommands();
++				if (p.empty()) {
++					p = submission.constant_execution.RemainingCommands();
++				}
++				const auto opcode = p.empty() ? 0u : (p[0] >> 8u) & 0xffu;
++				if (p.size() > 3 && (opcode == Pm4::IT_WAIT_REG_MEM || opcode == Pm4::IT_WAIT_REG_MEM_64)) {
++					address = (p[2] & ~3u) | (static_cast<uint64_t>(p[3] & 0x3ffffu) << 32u);
++				}
++			}
++			FrameReplay::NoteBlockedWait(submission.queue_id, address);
++		}
+ 		if (debug_queues) {
+ 			auto& stats = queue_stats[submission.queue_id];
+ 			if (complete) {
+diff --git a/src/graphics/host_gpu/renderer/cache/bufferCache.cpp b/src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+index 8ca7a86..919ad01 100644
+--- a/src/graphics/host_gpu/renderer/cache/bufferCache.cpp
++++ b/src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+@@ -1063,7 +1063,7 @@ struct BufferCache::QueuedReadback {
+ 	uint64_t                                   total_size     = 0;
+ 	uint64_t                                   wait_tick      = 0;
+ 	uint64_t                                   queue_value    = 0;
+-	bool                                       published      = false;
++	std::atomic<bool>                          published      = false; // Set by any thread.
+ 	std::mutex                                 mutex;
+ };
+ 
+@@ -1097,6 +1097,8 @@ struct GpuReadQueueStats {
+ 	uint32_t skip_inflight   = 0;
+ 	uint32_t skip_backing    = 0;
+ 	uint32_t verify_mismatch = 0;
++	uint32_t address_writes  = 0;
++	uint32_t by_address      = 0;
+ 	uint64_t queued_ns       = 0;
+ 	std::chrono::steady_clock::time_point next_print {};
+ 
+@@ -1107,9 +1109,10 @@ struct GpuReadQueueStats {
+ 		}
+ 		if (next_print != std::chrono::steady_clock::time_point {}) {
+ 			std::printf("gpu-read-queue 10 s: queued=%u (%.1f ms) fallback=%u off=%u verified=%u "
+-			            "verify-mismatch=%u verify-skipped(newer-write=%u backing=%u)\n",
++			            "verify-mismatch=%u verify-skipped(newer-write=%u backing=%u) "
++			            "address-writers=%u reads-held-for-them=%u\n",
+ 			            queued, static_cast<double>(queued_ns) / 1e6, fallback, off, verified,
+-			            verify_mismatch, skip_inflight, skip_backing);
++			            verify_mismatch, skip_inflight, skip_backing, address_writes, by_address);
+ 			std::fflush(stdout);
+ 		}
+ 		*this     = {};
+@@ -1122,7 +1125,8 @@ GpuReadQueueStats g_gpu_read_queue;
+ void BufferCache::VerifyQueuedRead(uint64_t vaddr, uint64_t size, const QueuedReadback& queued) {
+ 	const uint64_t wait_tick = queued.wait_tick;
+ 	// KYTY_VERIFY_GPU_READ_QUEUE: the published bytes against a second copy from the GPU buffer, when
+-	// nothing newer than the waited tick writes the range.
++	// nothing newer than the waited tick is known to write the range. The second copy waits for
++	// everything submitted, so a writer the log does not know shows up as a mismatch.
+ 	auto& master = m_scheduler.GetMasterSemaphore();
+ 	master.Refresh();
+ 	if (InflightWriteTick(vaddr, vaddr + size, master.KnownGpuTick()) > wait_tick) {
+@@ -1139,7 +1143,8 @@ void BufferCache::VerifyQueuedRead(uint64_t vaddr, uint64_t size, const QueuedRe
+ 	             size);
+ 	const vk::BufferCopy copy {vaddr - buffer.CpuAddress(), 0, size};
+ 	m_readback_queue->Wait(m_readback_queue->Copy(buffer.Handle(), check.Handle(), std::span(&copy, 1),
+-	                                              master.Handle(), wait_tick));
++	                                              master.Handle(),
++	                                              std::max(wait_tick, m_scheduler.CurrentTick() - 1)));
+ 	check.Invalidate(0, size);
+ 	g_gpu_read_queue.verified++;
+ 	// Only the bytes this readback downloaded: elsewhere in the range guest memory can be newer than the
+@@ -1233,6 +1238,19 @@ void BufferCache::NoteGpuWrite(uint64_t vaddr, uint64_t size) {
+ 	m_gpu_writes.push_back({vaddr, vaddr + size, 0});
+ }
+ 
++void BufferCache::NoteAddressWrites(uint64_t shader_hash) {
++	// KYTY_GPU_READ_QUEUE_ADDRESS=0: without them again (the slow ray traced menu of 1.3.4's tests).
++	static const bool enabled = [] {
++		const char* text = KYTY_GETENV("KYTY_GPU_READ_QUEUE_ADDRESS");
++		return text == nullptr || text[0] != '0';
++	}();
++	if (enabled && GpuReadQueueEnabled() && m_readback_queue != nullptr) {
++		g_gpu_read_queue.address_writes++;
++		NoteGpuWrite(0, UINT64_MAX);
++		m_gpu_writes.back().shader = shader_hash;
++	}
++}
++
+ void BufferCache::StampGpuWrites() noexcept {
+ 	if (m_gpu_writes_stamped >= m_gpu_writes.size()) {
+ 		return;
+@@ -1315,6 +1333,9 @@ uint64_t BufferCache::InFlightTick(uint64_t vaddr, uint64_t size) {
+ 	const auto end  = vaddr + size;
+ 	uint64_t   tick = 0;
+ 	for (const auto& download: m_inflight_downloads) {
++		if (IsPublished(download)) {
++			continue;
++		}
+ 		for (const auto& [address, bytes]: download.ranges) {
+ 			if (address < end && address + bytes > vaddr) {
+ 				tick = std::max(tick, download.tick);
+@@ -1500,14 +1521,22 @@ uint64_t BufferCache::InflightWriteTick(uint64_t begin, uint64_t end, uint64_t c
+ 		m_gpu_writes_stamped -= m_gpu_writes_head;
+ 		m_gpu_writes_head = 0;
+ 	}
+-	uint64_t tick = 0;
++	uint64_t tick       = 0;
++	uint64_t by_address = 0;
++	m_inflight_shader   = 0;
+ 	for (size_t i = m_gpu_writes_head; i < m_gpu_writes.size(); ++i) {
+ 		const auto& write = m_gpu_writes[i];
+ 		if (write.begin < end && begin < write.end) {
+-			tick = std::max(tick, write.tick);
++			auto& latest = write.end == UINT64_MAX ? by_address : tick; // NoteAddressWrites
++			latest       = std::max(latest, write.tick);
++			if (write.end == UINT64_MAX) {
++				m_inflight_shader = write.shader;
++			}
+ 		}
+ 	}
+-	return tick;
++	m_inflight_by_address = by_address > tick;
++	m_inflight_named      = tick;
++	return std::max(tick, by_address);
+ }
+ 
+ namespace {
+@@ -1578,6 +1607,28 @@ std::shared_ptr<BufferCache::QueuedReadback> BufferCache::QueueReadback(uint64_t
+ 		window_begin = std::max(Common::AlignDown(vaddr, TRACKER_PAGE_SIZE), buffer_begin);
+ 		window_end   = std::min(Common::AlignUp(vaddr + size, TRACKER_PAGE_SIZE), buffer_end);
+ 		producer     = InflightWriteTick(window_begin, window_end, completed);
++		// Whole pages the guest frees or overwrites: what a store by address puts there is lost
++		// anyway, so only a writer that is known to write them counts (most reads of a fight).
++		const auto reason = DrainStats::CurrentReason();
++		if (is_write && vaddr % TRACKER_PAGE_SIZE == 0 && size % TRACKER_PAGE_SIZE == 0 &&
++		    (reason == DrainStats::Reason::Unmap || reason == DrainStats::Reason::KernelInvalidate)) {
++			producer = m_inflight_named;
++		} else {
++			g_gpu_read_queue.by_address += m_inflight_by_address ? 1u : 0u;
++		}
++		// KYTY_DEBUG_READ_QUEUE=1: what each read in flight waited for (the first 3000).
++		static const bool trace = EnvOn("KYTY_DEBUG_READ_QUEUE");
++		static uint32_t   traced = 0;
++		if (trace && traced < 3000u) [[unlikely]] {
++			traced++;
++			std::printf("read-queue: t%d 0x%010" PRIx64 "+0x%" PRIx64 " w%d reason=%d site=%010" PRIx64
++			            " known=%" PRId64 " address=%" PRId64 " by %016" PRIx64 " done=%" PRId64 "\n",
++			            GuestGpu::IsGpuThread() ? 1 : 0, vaddr, size, is_write ? 1 : 0,
++			            static_cast<int>(DrainStats::CurrentReason()), t_read_site_shader,
++			            m_inflight_named == 0 ? 0 : static_cast<int64_t>(m_inflight_named - m_scheduler.CurrentTick()),
++			            m_inflight_shader == 0 ? 0 : static_cast<int64_t>(producer - m_scheduler.CurrentTick()),
++			            m_inflight_shader, static_cast<int64_t>(completed - m_scheduler.CurrentTick()));
++		}
+ 		if (producer >= m_scheduler.CurrentTick()) {
+ 			note(2);
+ 			return nullptr;
+@@ -1625,6 +1676,7 @@ std::shared_ptr<BufferCache::QueuedReadback> BufferCache::QueueReadback(uint64_t
+ 	for (const auto& copy: request->copies) {
+ 		inflight.ranges.emplace_back(buffer_begin + copy.srcOffset, copy.size);
+ 	}
++	inflight.queued = request;
+ 	m_scheduler.DeferPriorityOperation([this, request] { PublishQueuedReadback(*request); });
+ 	return request;
+ }
+@@ -4680,9 +4732,16 @@ bool BufferCache::HasGpuDirtyBytes(uint64_t vaddr, uint64_t size) {
+ 	return m_gpu_modified_ranges.Intersects(vaddr, size) || InFlightIntersects(vaddr, size);
+ }
+ 
++// Without this a strict read right after a queued one fails ("guest memory unreadable") and its
++// dispatch is skipped: the ray traced menu's tree was built with holes and slow (2026-12-14).
++bool BufferCache::IsPublished(const InFlightDownload& download) noexcept {
++	return download.queued != nullptr && download.queued->published;
++}
++
+ void BufferCache::PruneInFlight() {
+ 	while (!m_inflight_downloads.empty() &&
+-	       m_scheduler.IsPublished(m_inflight_downloads.front().tick)) {
++	       (IsPublished(m_inflight_downloads.front()) ||
++	        m_scheduler.IsPublished(m_inflight_downloads.front().tick))) {
+ 		m_inflight_downloads.pop_front();
+ 	}
+ }
+@@ -4691,6 +4750,9 @@ bool BufferCache::InFlightIntersects(uint64_t vaddr, uint64_t size) {
+ 	PruneInFlight();
+ 	const auto end = vaddr + size;
+ 	for (const auto& download: m_inflight_downloads) {
++		if (IsPublished(download)) {
++			continue;
++		}
+ 		for (const auto& [address, bytes]: download.ranges) {
+ 			if (address < end && address + bytes > vaddr) {
+ 				return true;
+diff --git a/src/graphics/host_gpu/renderer/cache/bufferCache.h b/src/graphics/host_gpu/renderer/cache/bufferCache.h
+index 583a4f0..4f82587 100644
+--- a/src/graphics/host_gpu/renderer/cache/bufferCache.h
++++ b/src/graphics/host_gpu/renderer/cache/bufferCache.h
+@@ -294,6 +294,9 @@ public:
+ 	// it they were dated only at the next readback, so every writer looked unsubmitted
+ 	// (KYTY_CP_QUEUED_READBACK, run cr2, 2026-10-31).
+ 	void StampGpuWrites() noexcept;
++	// Thread_Gpu: a program that stores by address is recorded (or deferred) now; with
++	// KYTY_GPU_READ_QUEUE it counts as a writer of every range, since nobody knows what it writes.
++	void NoteAddressWrites(uint64_t shader_hash);
+ 
+ 	// KYTY_DEFER_DIRTY_READS=1 (the title in Pro mode, 2026-10-31): an asynchronous compute dispatch whose
+ 	// program lookup faulted on GPU-written bytes before (a read site, learned per shader) has their
+@@ -577,18 +580,26 @@ private:
+ 	struct InFlightDownload {
+ 		uint64_t                                   tick = 0;
+ 		std::vector<std::pair<uint64_t, uint64_t>> ranges;
++		// The readback queue's: published on its own, often long before `tick`.
++		std::shared_ptr<QueuedReadback> queued;
+ 	};
++	[[nodiscard]] static bool    IsPublished(const InFlightDownload& download) noexcept;
+ 	std::deque<InFlightDownload> m_inflight_downloads;
+ 	struct GpuWrite {
+ 		uint64_t begin = 0;
+ 		uint64_t end   = 0;
+ 		uint64_t tick  = 0;
++		uint64_t shader = 0; // NoteAddressWrites
+ 	};
+ 	std::unique_ptr<ReadbackQueue> m_readback_queue;
+ 	std::vector<GpuWrite> m_gpu_writes;
+ 	size_t                m_gpu_writes_head    = 0;
+ 	size_t                m_gpu_writes_stamped = 0;
+ 	bool                  m_gpu_writes_on      = false;
++	// InflightWriteTick's last answer came from a store by address, not from a known range.
++	bool                  m_inflight_by_address = false;
++	uint64_t              m_inflight_named      = 0; // The last writer of a known range.
++	uint64_t              m_inflight_shader     = 0; // The last one that stores by address.
+ 	// Writes before this tick were not logged (the log started or overflowed).
+ 	uint64_t              m_gpu_writes_from    = UINT64_MAX;
+ 	// HasGpuDirtyBytes: tracker pages found clean, valid while m_gpu_dirty_generation is
+diff --git a/src/graphics/host_gpu/renderer/cache/textureCache.cpp b/src/graphics/host_gpu/renderer/cache/textureCache.cpp
+index f0a8b53..fb71217 100644
+--- a/src/graphics/host_gpu/renderer/cache/textureCache.cpp
++++ b/src/graphics/host_gpu/renderer/cache/textureCache.cpp
+@@ -522,6 +522,8 @@ TextureCache::TextureCache(GraphicContext& graphics, CommandScheduler& scheduler
+ 		    std::max<int64_t>(std::min(budget - 2 * threshold / 10, budget - GiB / 2), 3 * GiB));
+ 		m_trigger_gc_memory = static_cast<uint64_t>(std::max<int64_t>((budget - threshold) / 2, 0));
+ 	}
++	m_initial_pressure_gc_memory = m_pressure_gc_memory;
++	m_initial_critical_gc_memory = m_critical_gc_memory;
+ }
+ 
+ TextureCache::~TextureCache() {
+@@ -707,7 +709,18 @@ void TextureCache::DescribeRecentImages() const {
+ }
+ 
+ ImageId TextureCache::InsertImage(const ImageInfo& info) {
+-	const auto id = m_slot_images.insert(m_graphics, m_scheduler, info);
++	auto id = m_slot_images.insert(m_graphics, m_scheduler, info);
++	while (info.pixel_format != vk::Format::eUndefined &&
++	       m_slot_images[id].backing.image == nullptr) {
++		m_slot_images.erase(id);
++		if (!ReleaseIdleImages(info.data)) {
++			EXIT("failed to create image: extent=%ux%ux%u format=%d layers=%u levels=%u\n",
++			     info.extent.width, info.extent.height, info.extent.depth,
++			     static_cast<int>(info.pixel_format),
++			     info.IsVolume() ? 1u : info.resources.layers, info.resources.levels);
++		}
++		id = m_slot_images.insert(m_graphics, m_scheduler, info);
++	}
+ 	LogImageChurn("new", m_slot_images[id]);
+ 	NoteRecentImage(m_graphics, m_slot_images[id], false, m_scheduler.CurrentTick());
+ 	// KYTY_DEBUG_DEVICE_FAULT: a new image's VkImage must not belong to another live image (the title
+@@ -797,6 +810,66 @@ uint64_t TextureCache::RangeGeneration(GuestRange range) const noexcept {
+ 	return generation;
+ }
+ 
++bool TextureCache::ReleaseIdleImages(GuestRange requested) {
++	if (!m_scheduler.Active() || m_gc_tick == 0) {
++		return false;
++	}
++	std::vector<ImageId> candidates;
++	m_lru_cache.ForEachItemBelow(m_gc_tick - 1, [&](ImageId id) {
++		candidates.push_back(id);
++		return false;
++	});
++	std::vector<ImageId> released;
++	uint64_t             released_size = 0;
++	for (const auto id: candidates) {
++		if (released_size >= requested.size) {
++			break;
++		}
++		auto* image = m_slot_images.try_get(id);
++		if (image == nullptr || !image->registered || image->depth_id ||
++		    image->backing.image == nullptr || image->tick_accessed_last == m_gc_tick ||
++		    image->binding.is_bound || image->binding.is_target || image->usage.video_out ||
++		    image->bindless_pinned || image->Overlaps(requested.address, requested.size) ||
++		    HasPendingDownload(image->info.data.address, image->info.data.size)) {
++			continue;
++		}
++		if (image->IsGpuModified()) {
++			if (!image->SafeToDownload() || image->info.HasStencil() ||
++			    !DownloadImageMemory(id)) {
++				continue;
++			}
++		}
++		released_size += image->AccountedSize();
++		released.push_back(id);
++	}
++	if (released.empty()) {
++		return false;
++	}
++	std::vector<ImageId> retired;
++	retired.reserve(released.size());
++	for (const auto id: released) {
++		FreeImage(id, &retired);
++	}
++	const auto completion_tick = m_scheduler.CurrentTick();
++	{
++		struct ReacquireLock {
++			explicit ReacquireLock(TrackingSpinLock& mutex): mutex(mutex) { mutex.unlock(); }
++			~ReacquireLock() { mutex.lock(); }
++			TrackingSpinLock& mutex;
++		};
++		const ReacquireLock     unlocked(m_lock);
++		DrainStats::ReasonScope reason(DrainStats::Reason::TextureGc);
++		m_scheduler.Wait(completion_tick);
++		m_scheduler.WaitPriorityOperations(completion_tick);
++	}
++	for (const auto id: released) {
++		if (m_slot_images.try_get(id) != nullptr) {
++			m_slot_images.erase(id);
++		}
++	}
++	return true;
++}
++
+ void TextureCache::RegisterImage(ImageId id) {
+ 	auto& image = m_slot_images[id];
+ 	if (image.registered || image.info.data.Empty()) {
+@@ -6097,6 +6170,15 @@ bool TextureCache::CollectGarbage(bool pressure_only) {
+ 	const uint64_t   tick = m_gc_tick;
+ 	if (m_graphics.CanReportMemoryUsage()) {
+ 		m_total_used_memory = m_graphics.GetDeviceMemoryUsage();
++		// The startup thresholds never go below 1.5 and 3 GiB, which on a small card is at or
++		// above the whole budget, and the budget moves at run time with other processes: keep
++		// both thresholds within the current budget so the aggressive pass starts before
++		// allocations fail.
++		const auto         budget = m_graphics.GetTotalMemoryBudget();
++		constexpr uint64_t step   = 512ull * 1024 * 1024;
++		m_critical_gc_memory      = std::min(m_initial_critical_gc_memory, budget);
++		m_pressure_gc_memory =
++		    std::min(m_initial_pressure_gc_memory, budget > 2 * step ? budget - step : budget / 2);
+ 	}
+ 	if (m_total_used_memory < (pressure_only ? m_pressure_gc_memory : m_trigger_gc_memory)) {
+ 		return false;
+diff --git a/src/graphics/host_gpu/renderer/cache/textureCache.h b/src/graphics/host_gpu/renderer/cache/textureCache.h
+index dbaca49..b12d0e0 100644
+--- a/src/graphics/host_gpu/renderer/cache/textureCache.h
++++ b/src/graphics/host_gpu/renderer/cache/textureCache.h
+@@ -369,6 +369,7 @@ private:
+ 	}
+ 
+ 	[[nodiscard]] ImageId     InsertImage(const ImageInfo& info);
++	[[nodiscard]] bool        ReleaseIdleImages(GuestRange requested);
+ 	[[nodiscard]] ImageId     GetNullImage(const ImageDesc& desc);
+ 	void                      RegisterImage(ImageId id);
+ 	void                      UnregisterImage(ImageId id);
+@@ -620,6 +621,8 @@ private:
+ 	uint64_t                                          m_trigger_gc_memory  = 0;
+ 	uint64_t                                          m_pressure_gc_memory = 1536ull * 1024 * 1024;
+ 	uint64_t         m_critical_gc_memory     = 3ull * 1024 * 1024 * 1024;
++	uint64_t                                          m_initial_pressure_gc_memory = 0;
++	uint64_t                                          m_initial_critical_gc_memory = 0;
+ 	uint64_t         m_gc_tick                = 0;
+ 	uint64_t                                          m_last_pressure_gc_tick  = UINT64_MAX;
+ 	mutable uint32_t m_image_query_epoch      = 0;
+diff --git a/src/graphics/host_gpu/renderer/commandScheduler.cpp b/src/graphics/host_gpu/renderer/commandScheduler.cpp
+index 16eb99d..70d226e 100644
+--- a/src/graphics/host_gpu/renderer/commandScheduler.cpp
++++ b/src/graphics/host_gpu/renderer/commandScheduler.cpp
+@@ -663,7 +663,9 @@ void CommandScheduler::BeginZones() {
+ 
+ void CommandScheduler::MarkZone(DrainStats::Zone zone, uint64_t key, uint64_t pixels) {
+ 	if (!m_zone_marks.empty() && m_zone_marks.back().zone == zone &&
+-	    m_zone_marks.back().key == key) {
++	    m_zone_marks.back().key == key &&
++	    !(DrainStats::ZoneOrderEnabled() &&
++	      DrainStats::g_zone_order_break.load(std::memory_order_relaxed))) {
+ 		return;
+ 	}
+ 	// The chunk's last query closes the buffer; work past a full chunk joins the current zone.
+@@ -676,6 +678,11 @@ void CommandScheduler::MarkZone(DrainStats::Zone zone, uint64_t key, uint64_t pi
+ 	    m_zone_chunk * ZoneChunkQueries + static_cast<uint32_t>(m_zone_marks.size()));
+ 	DrainStats::NoteBarrier("timestamp gpu-zone", vk::PipelineStageFlagBits::eBottomOfPipe, 0);
+ 	m_zone_marks.push_back({zone, key, pixels});
++	if (DrainStats::ZoneOrderEnabled()) {
++		DrainStats::g_zone_order_break.store(false, std::memory_order_relaxed);
++		m_zone_marks.back().order = DrainStats::g_zone_order.fetch_add(1, std::memory_order_relaxed) + 1;
++		m_zone_marks.back().queue = DrainStats::CurrentGuestQueue();
++	}
+ }
+ 
+ void CommandScheduler::CostMapThunk(void* context, vk::CommandBuffer buffer,
+@@ -968,6 +975,13 @@ void CommandScheduler::ReadZones(uint32_t chunk, const std::vector<ZoneMark>& ma
+ 		    {marks[i].zone, marks[i].key, marks[i].pixels,
+ 		     static_cast<uint64_t>(static_cast<double>(values[i + 1] - values[i]) * period)});
+ 	}
++	if (DrainStats::ZoneOrderEnabled()) {
++		for (size_t i = 0; i < marks.size(); i++) {
++			std::printf("zo %" PRIu64 " %" PRIu64 " %u %016" PRIx64 " %u %.1f\n", frame, marks[i].order,
++			            static_cast<uint32_t>(marks[i].zone), marks[i].key, marks[i].queue,
++			            static_cast<double>(samples[i].ns) / 1000.0);
++		}
++	}
+ 	if (m_zone_sample_period != 0) {
+ 		auto& rec = FindOrAddFrameRecord(frame);
+ 		for (const auto& sample: samples) {
+diff --git a/src/graphics/host_gpu/renderer/commandScheduler.h b/src/graphics/host_gpu/renderer/commandScheduler.h
+index 3f4f282..f685693 100644
+--- a/src/graphics/host_gpu/renderer/commandScheduler.h
++++ b/src/graphics/host_gpu/renderer/commandScheduler.h
+@@ -261,6 +261,8 @@ private:
+ 		DrainStats::Zone zone;
+ 		uint64_t         key;
+ 		uint64_t         pixels; // Render area of the interval's first draw.
++		uint64_t         order = 0; // KYTY_DEBUG_ZONE_ORDER
++		uint32_t         queue = 0;
+ 	};
+ 	static void MarkZoneThunk(void* context, vk::CommandBuffer buffer, DrainStats::Zone zone,
+ 	                          uint64_t key, uint64_t pixels);
+diff --git a/src/graphics/host_gpu/renderer/drainStats.cpp b/src/graphics/host_gpu/renderer/drainStats.cpp
+index 4c21a42..9db26ea 100644
+--- a/src/graphics/host_gpu/renderer/drainStats.cpp
++++ b/src/graphics/host_gpu/renderer/drainStats.cpp
+@@ -397,7 +397,12 @@ std::string FrameTimeSummary(const Snapshot& before, const Snapshot& after) {
+ 	};
+ 	uint64_t long_frames = 0;
+ 	size_t   worst       = 0;
++	double   real_ms     = 0.0;
++	double   game_ms     = 0.0; // the pace patch moves the game's clock at most 33.3 ms a frame
+ 	for (size_t i = 0; i < FrameBuckets; i++) {
++		const double ms = static_cast<double>(i) + 0.5;
++		real_ms += static_cast<double>(counts[i]) * ms;
++		game_ms += static_cast<double>(counts[i]) * std::min(ms, 100.0 / 3.0);
+ 		if (counts[i] != 0) {
+ 			worst = i;
+ 		}
+@@ -405,9 +410,10 @@ std::string FrameTimeSummary(const Snapshot& before, const Snapshot& after) {
+ 			long_frames += counts[i];
+ 		}
+ 	}
+-	return fmt::format("  frame-times    p50={}ms p95={}ms p99={}ms max={}ms >=25ms={} of {} ({:.1f}%)\n",
++	return fmt::format("  frame-times    p50={}ms p95={}ms p99={}ms max={}ms >=25ms={} of {} ({:.1f}%) game-time<={:.0f}%\n",
+ 	                   percentile(0.5), percentile(0.95), percentile(0.99), worst, long_frames, total,
+-	                   100.0 * static_cast<double>(long_frames) / static_cast<double>(total));
++	                   100.0 * static_cast<double>(long_frames) / static_cast<double>(total),
++	                   real_ms > 0.0 ? 100.0 * game_ms / real_ms : 100.0);
+ }
+ 
+ // Steady-clock ns when the window lost focus (0 while it has it), and unfocused ns not yet reported.
+@@ -453,11 +459,25 @@ std::string WorkloadSummary(uint64_t frames) {
+ 	localtime_r(&wall, &local);
+ #endif
+ 	constexpr double MiB = 1024.0 * 1024.0;
++	// 1.3.5 diagnostics (slow motion): how far the game's clock (TSC / the frequency measured at start,
++	// pthread.cpp:145) moved against the real clock in this window; 100% when the calibration is right.
++	static uint64_t last_tsc  = 0;
++	static int64_t  last_real = 0;
++	const uint64_t  tsc_now   = Libs::LibKernel::KernelReadTsc();
++	const int64_t   real_now  = SteadyNs();
++	const uint64_t  tsc_freq  = Libs::LibKernel::KernelGetTscFrequency();
++	const double    guest_clock =
++	    last_tsc != 0 && real_now > last_real && tsc_freq != 0
++	        ? 100.0 * (static_cast<double>(tsc_now - last_tsc) / static_cast<double>(tsc_freq)) /
++	              (static_cast<double>(real_now - last_real) / 1e9)
++	        : 100.0;
++	last_tsc  = tsc_now;
++	last_real = real_now;
+ 	return fmt::format(
+ 	    "  workload       at={:02}:{:02}:{:02} draws/f={:.0f} dispatches/f={:.0f} submits/f={:.1f} "
+ 	    "write-faults/f={:.1f} upload={:.2f}MiB/f download={:.2f}MiB/f pipelines={} ({:.0f}ms) "
+ 	    "shaders={} late-vblanks={} texture-cache={} images {:.0f}MiB buffer-cache={:.0f}MiB "
+-	    "unfocused={:.1f}s\n",
++	    "unfocused={:.1f}s vblanks={} guest-clock={:.1f}%\n",
+ 	    local.tm_hour, local.tm_min, local.tm_sec, per(d(DC::Counter::Draws)),
+ 	    per(d(DC::Counter::Dispatches)), per(d(DC::Counter::QueueSubmits)),
+ 	    per(d(DC::Counter::GpuFaults)), per(d(DC::Counter::BufferUploadBytes)) / MiB,
+@@ -467,7 +487,7 @@ std::string WorkloadSummary(uint64_t frames) {
+ 	    DC::Get(DC::Gauge::TextureImages),
+ 	    static_cast<double>(DC::Get(DC::Gauge::TextureCacheBytes)) / MiB,
+ 	    static_cast<double>(DC::Get(DC::Gauge::BufferCacheBytes)) / MiB,
+-	    static_cast<double>(unfocused) / 1e9);
++	    static_cast<double>(unfocused) / 1e9, d(DC::Counter::Vblanks), guest_clock);
+ }
+ 
+ std::string OpName(uint32_t op) {
+@@ -1352,6 +1372,13 @@ uint32_t CurrentGuestQueue() noexcept {
+ void QueueSyncLine(const char* what, const std::string& text) noexcept {
+ 	const auto  queue = CurrentGuestQueue();
+ 	const auto& calls = g_queue_calls[queue % g_queue_calls.size()];
++	if (ZoneOrderEnabled()) {
++		g_zone_order_break.store(true, std::memory_order_relaxed);
++		std::printf("tl qs %s %" PRIu64 " %u %" PRIu64 " %" PRIu64 " %s @%" PRIu64 "\n", what,
++		            TimelineNow(), queue, calls[0], calls[1], text.c_str(),
++		            g_zone_order.load(std::memory_order_relaxed));
++		return;
++	}
+ 	std::printf("tl qs %s %" PRIu64 " %u %" PRIu64 " %" PRIu64 " %s\n", what, TimelineNow(), queue,
+ 	            calls[0], calls[1], text.c_str());
+ }
+diff --git a/src/graphics/host_gpu/renderer/drainStats.h b/src/graphics/host_gpu/renderer/drainStats.h
+index f8e7fae..7cc1c64 100644
+--- a/src/graphics/host_gpu/renderer/drainStats.h
++++ b/src/graphics/host_gpu/renderer/drainStats.h
+@@ -9,6 +9,11 @@
+ #include <cstdlib>
+ #include <string>
+ #include <type_traits>
++#if defined(_MSC_VER)
++#include <intrin.h>
++#else
++#include <x86intrin.h>
++#endif
+ 
+ // Opt-in accounting of host waits on the GPU (--drain-stats). Wait sites record their kind and
+ // duration under the calling thread's innermost reason scope and the PM4 packet it is executing.
+@@ -302,6 +307,13 @@ void                   TimelineWait(Kind kind, Reason reason, uint32_t pm4_op,
+ [[nodiscard]] bool     QueueSyncActive() noexcept;
+ // The guest queue Thread_Gpu processes (see above).
+ [[nodiscard]] uint32_t CurrentGuestQueue() noexcept;
++// KYTY_DEBUG_ZONE_ORDER=1: number of the last GPU zone mark, and whether a queue event followed it.
++inline std::atomic<uint64_t> g_zone_order {0};
++inline std::atomic<bool>     g_zone_order_break {false};
++[[nodiscard]] inline bool    ZoneOrderEnabled() noexcept {
++	static const bool enabled = std::getenv("KYTY_DEBUG_ZONE_ORDER") != nullptr;
++	return enabled;
++}
+ // Prints "tl qs <what> <ns> <queue> <draws> <dispatches> <text>".
+ void                   QueueSyncLine(const char* what, const std::string& text) noexcept;
+ // Thread_Gpu finished a draw or dispatch packet of the current queue.
+@@ -383,21 +395,21 @@ private:
+ };
+ 
+ // Times a lookup that is usually a cache hit and records it only when it took at least 1 ms,
+-// i.e. it compiled something. Costs one relaxed load when drain stats are off.
++// i.e. it compiled something. Costs one relaxed load when drain stats are off. It runs for every
++// draw, so it reads the CPU's counter; the system clock (10 times dearer) only converts a slow one.
+ class SlowLookupTimer final {
+ public:
+ 	explicit SlowLookupTimer(Kind kind) noexcept: m_kind(kind), m_enabled(Enabled()) {
+ 		if (m_enabled) {
+-			m_start = std::chrono::steady_clock::now();
++			(void)ClockBase();
++			m_start = __rdtsc();
+ 		}
+ 	}
+ 	~SlowLookupTimer() {
+ 		if (m_enabled) {
+-			const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+-			                    std::chrono::steady_clock::now() - m_start)
+-			                    .count();
+-			if (ns >= 1000000) {
+-				Record(m_kind, t_reason, t_pm4_op, static_cast<uint64_t>(ns));
++			// No CPU counts fewer than 500,000 in a millisecond.
++			if (const uint64_t ticks = __rdtsc() - m_start; ticks >= 500000) [[unlikely]] {
++				RecordSlow(ticks);
+ 			}
+ 		}
+ 	}
+@@ -405,9 +417,27 @@ public:
+ 	SlowLookupTimer& operator=(const SlowLookupTimer&) = delete;
+ 
+ private:
+-	std::chrono::steady_clock::time_point m_start {};
+-	Kind                                  m_kind;
+-	bool                                  m_enabled;
++	struct Base {
++		uint64_t                              ticks = __rdtsc();
++		std::chrono::steady_clock::time_point time  = std::chrono::steady_clock::now();
++	};
++	static const Base& ClockBase() {
++		static const Base base;
++		return base;
++	}
++	// The counter's rate comes from the time since the first timer, which a slow lookup is part of.
++	void RecordSlow(uint64_t ticks) const {
++		const auto& base    = ClockBase();
++		const auto  elapsed = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - base.time);
++		const auto  ns      = static_cast<double>(ticks) * elapsed.count() / static_cast<double>(__rdtsc() - base.ticks);
++		if (ns >= 1000000.0) {
++			Record(m_kind, t_reason, t_pm4_op, static_cast<uint64_t>(ns));
++		}
++	}
++
++	uint64_t m_start = 0;
++	Kind     m_kind;
++	bool     m_enabled;
+ };
+ 
+ // Times one blocking wait. Construct it only on the path that actually blocks.
+diff --git a/src/graphics/host_gpu/renderer/frameGen.cpp b/src/graphics/host_gpu/renderer/frameGen.cpp
+index e72b734..2887d3c 100644
+--- a/src/graphics/host_gpu/renderer/frameGen.cpp
++++ b/src/graphics/host_gpu/renderer/frameGen.cpp
+@@ -94,6 +94,10 @@ VkFormat        g_swapchain_format = VK_FORMAT_UNDEFINED;
+ bool            g_swapchain_hdr    = false;
+ 
+ ffxContext      g_fg_ctx           = nullptr;
++// KYTY_FRAMEGEN_RETIRE (on unless =0): a context replaced during play is destroyed some prepared frames later, when no
++// submitted or recorded command buffer can still use it (EnsureFgContextLocked).
++constexpr uint32_t                                  FG_RETIRE_FRAMES = 16;
++std::vector<std::pair<ffxContext, uint32_t>>        g_fg_retired;
+ uint32_t        g_fg_width         = 0;
+ uint32_t        g_fg_height        = 0;
+ uint32_t        g_fg_max_render_w  = 0;
+@@ -351,7 +355,20 @@ void ConfigureFgLocked(bool enable, uint64_t frame_id) {
+ 	g_fg_enabled = enable;
+ }
+ 
+-void DestroyFgContextLocked() {
++void DestroyRetiredLocked(bool all) {
++	for (auto it = g_fg_retired.begin(); it != g_fg_retired.end();) {
++		if (!all && --it->second > 0) {
++			++it;
++			continue;
++		}
++		if (g_api.destroy != nullptr) {
++			(void)g_api.destroy(&it->first, nullptr);
++		}
++		it = g_fg_retired.erase(it);
++	}
++}
++
++void DestroyFgContextLocked(bool retire = false) {
+ 	if (g_fg_ctx == nullptr) {
+ 		return;
+ 	}
+@@ -359,7 +376,12 @@ void DestroyFgContextLocked() {
+ 		ConfigureFgLocked(false, ++g_frame_id);
+ 	}
+ 	WaitForSwapchainPresentsLocked();
+-	if (g_api.destroy != nullptr) {
++	if (retire) {
++		std::printf("FG: context %ux%u replaced, the old one is kept for %u frames\n", g_fg_width, g_fg_height,
++		            FG_RETIRE_FRAMES);
++		std::fflush(stdout);
++		g_fg_retired.emplace_back(g_fg_ctx, FG_RETIRE_FRAMES);
++	} else if (g_api.destroy != nullptr) {
+ 		(void)g_api.destroy(&g_fg_ctx, nullptr);
+ 	}
+ 	g_fg_ctx           = nullptr;
+@@ -376,6 +398,7 @@ void DestroyFgContextLocked() {
+ }
+ 
+ bool EnsureFgContextLocked(const PrepareFrame& frame) {
++	DestroyRetiredLocked(false);
+ 	const uint32_t need_render_w = std::max({g_swapchain_width, frame.width, frame.output_width});
+ 	const uint32_t need_render_h = std::max({g_swapchain_height, frame.height, frame.output_height});
+ 	if (g_fg_ctx != nullptr && g_fg_width == g_swapchain_width && g_fg_height == g_swapchain_height &&
+@@ -384,7 +407,10 @@ bool EnsureFgContextLocked(const PrepareFrame& frame) {
+ 	    need_render_h <= g_fg_max_render_h) {
+ 		return true;
+ 	}
+-	DestroyFgContextLocked();
++	// On by default since 1.3.5 (AMD frame-generation crash, hole 1): KYTY_FRAMEGEN_RETIRE=0 destroys at once.
++	static const bool retire = KYTY_GETENV("KYTY_FRAMEGEN_RETIRE") == nullptr ||
++	                           KYTY_GETENV("KYTY_FRAMEGEN_RETIRE")[0] != '0';
++	DestroyFgContextLocked(retire);
+ 
+ 	const uint32_t ffx_format = VkFormatToFfxSurfaceFormat(g_swapchain_format);
+ 	if (ffx_format == FFX_API_SURFACE_FORMAT_UNKNOWN || g_swapchain_width == 0 ||
+@@ -767,6 +793,7 @@ void DestroySwapchain() {
+ 	if (g_swapchain_ctx == nullptr && g_fg_ctx == nullptr) {
+ 		return;
+ 	}
++	DestroyRetiredLocked(true); // the caller waited for the game queue (swapchain.cpp)
+ 	// Follow AMD's shutdown sequence (super-resolution-interpolation.md:504-523):
+ 	// disable FG, clear UI resource, destroy FG context, then destroy FG swapchain context.
+ 	DestroyFgContextLocked();
+diff --git a/src/graphics/host_gpu/renderer/image/image.cpp b/src/graphics/host_gpu/renderer/image/image.cpp
+index 29fd689..0fc3437 100644
+--- a/src/graphics/host_gpu/renderer/image/image.cpp
++++ b/src/graphics/host_gpu/renderer/image/image.cpp
+@@ -1288,9 +1288,9 @@ Image::Image(GraphicContext& graphics, CommandScheduler& scheduler, const ImageI
+ 	}
+ 
+ 	if (!graphics.CreateImage(create, backing)) {
+-		EXIT("failed to create image: extent=%ux%ux%u format=%d layers=%u levels=%u\n",
+-		     create.extent.width, create.extent.height, create.extent.depth,
+-		     static_cast<int>(create.format), create.arrayLayers, create.mipLevels);
++		// The caller (TextureCache::InsertImage) retries after releasing idle images; backing.image
++		// stays null so it can tell this image was not created.
++		return;
+ 	}
+ 	SetVulkanObjectNameF(
+ 	    graphics.device, backing.image,
+diff --git a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
+index 4750658..c7eca91 100644
+--- a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
++++ b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
+@@ -24,6 +24,7 @@
+ #include "graphics/host_gpu/renderer/pipeline/drawSpeculation.h"
+ #include "graphics/host_gpu/renderer/pipeline/pipelineLibrary.h"
+ #include "graphics/host_gpu/renderer/pipeline/shaderPrecompile.h"
++#include "graphics/host_gpu/renderer/pipeline/pipelinePreloadStats.h"
+ #include "graphics/host_gpu/renderer/pipeline/blendMapping.h"
+ #include "graphics/host_gpu/renderer/render.h"
+ #include "graphics/host_gpu/renderer/renderContext.h"
+@@ -48,6 +49,8 @@
+ #include <cstring>
+ #include <filesystem>
+ #include <fmt/format.h>
++#include <iterator>
++#include <fstream>
+ #include <future>
+ #include <limits>
+ #include <memory>
+@@ -71,6 +74,15 @@ namespace {
+ // descriptor indexing and --bindless asked for it.
+ bool g_bindless_images = false;
+ 
++// Stable identity of a journaled shader permutation (see ShaderProgram::journal_fp).
++uint64_t FingerprintRecord(const ShaderPrecompile::PermutationRecord& record) {
++	std::vector<uint8_t> bytes;
++	if (!ShaderPrecompile::Encode(record, bytes) || bytes.empty()) {
++		return 0;
++	}
++	return XXH3_64bits(bytes.data(), bytes.size());
++}
++
+ // Set while a look-ahead predicts a draw's or dispatch's programs: permutations it compiles are
+ // journaled only once a real draw or dispatch uses them (see Permutation::unrecorded).
+ thread_local bool t_speculative_lookup = false;
+@@ -1335,6 +1347,9 @@ struct PipelineCache::ProgramCache {
+ 		if (recording.IsOpen() && params.base_address == 0) {
+ 			auto record = ShaderPrecompile::Capture(params, options, permutation.specialization,
+ 			                                        push_data_cursor, input_info);
++			if (record.stage != ShaderType::Compute) {
++				permutation.handle.journal_fp = FingerprintRecord(record);
++			}
+ 			if (t_speculative_lookup) {
+ 				permutation.unrecorded = std::move(record);
+ 			} else {
+@@ -1981,6 +1996,111 @@ vk::PipelineCache PipelineCache::LoadDriverCacheShard(const std::filesystem::pat
+ 	return cache;
+ }
+ 
++void PipelineCache::OpenGraphicsJournal(const std::filesystem::path& shader_path) {
++	m_gfx_path = shader_path;
++	m_gfx_path.replace_extension(".gfx");
++	struct Header {
++		char     magic[8];
++		uint32_t version;
++		uint32_t record_size;
++	};
++	static constexpr char kMagic[8] = {'K', 'Y', 'T', 'Y', 'G', 'F', 'X', '1'};
++	bool                  valid     = false;
++	{
++		std::ifstream in(m_gfx_path, std::ios::binary);
++		Header        h {};
++		if (in.read(reinterpret_cast<char*>(&h), sizeof(h)) &&
++		    std::memcmp(h.magic, kMagic, 8) == 0 && h.version == 1 &&
++		    h.record_size == sizeof(GfxPipelineJournalRecord)) {
++			valid = true;
++			GfxPipelineJournalRecord rec {};
++			while (in.read(reinterpret_cast<char*>(&rec), sizeof(rec))) {
++				const auto hash = XXH3_64bits(&rec, sizeof(rec));
++				if (m_gfx_seen.insert(hash).second) {
++					m_gfx_journal.push_back(rec);
++				}
++			}
++		}
++	}
++	if (!valid) {
++		m_gfx_journal.clear();
++		m_gfx_seen.clear();
++		std::ofstream out(m_gfx_path, std::ios::binary | std::ios::trunc);
++		Header        h {};
++		std::memcpy(h.magic, kMagic, 8);
++		h.version     = 1;
++		h.record_size = sizeof(GfxPipelineJournalRecord);
++		if (out) {
++			out.write(reinterpret_cast<const char*>(&h), sizeof(h));
++		}
++	}
++	m_gfx_out.open(m_gfx_path, std::ios::binary | std::ios::app);
++	PipelinePreloadStats::gfx_journal_total.store(m_gfx_journal.size(),
++	                                              std::memory_order_relaxed);
++	PipelinePreloadStats::gfx_replayed_done.store(0, std::memory_order_relaxed);
++	PipelinePreloadStats::gfx_live_created.store(0, std::memory_order_relaxed);
++	if (!m_gfx_journal.empty()) {
++		PipelineCacheLog("Graphics pipeline journal: {} recorded pipelines from {}",
++		                 m_gfx_journal.size(), m_gfx_path.string());
++	}
++}
++
++void PipelineCache::RecordGraphicsPipeline(const GraphicsPipelineKey& key,
++                                           const GraphicsPrograms&    programs) {
++	if (!m_gfx_out.is_open() || key.rendering.color_count > RENDER_COLOR_ATTACHMENTS_MAX) {
++		return;
++	}
++	GfxPipelineJournalRecord rec {};
++	for (uint32_t i = 0; i < RENDER_COLOR_ATTACHMENTS_MAX; i++) {
++		rec.color_format[i] = static_cast<uint32_t>(key.rendering.color_formats[i]);
++	}
++	rec.depth_format   = static_cast<uint32_t>(key.rendering.depth_format);
++	rec.stencil_format = static_cast<uint32_t>(key.rendering.stencil_format);
++	rec.color_count    = key.rendering.color_count;
++	static_assert(sizeof(rec.static_params) == sizeof(key.static_params));
++	std::memcpy(rec.static_params, &key.static_params, sizeof(rec.static_params));
++	rec.binding_count   = key.vertex_input.binding_count;
++	rec.attribute_count = key.vertex_input.attribute_count;
++	if (rec.binding_count > ShaderVertexInputInfo::RES_MAX ||
++	    rec.attribute_count > ShaderVertexInputInfo::RES_MAX) {
++		return;
++	}
++	for (uint32_t i = 0; i < rec.binding_count; i++) {
++		rec.binding_stride[i]   = key.vertex_input.bindings[i].stride;
++		rec.binding_instance[i] = key.vertex_input.bindings[i].instance ? 1 : 0;
++	}
++	for (uint32_t i = 0; i < rec.attribute_count; i++) {
++		rec.attribute_offset[i]  = key.vertex_input.attributes[i].offset;
++		rec.attribute_binding[i] = key.vertex_input.attributes[i].binding;
++	}
++	for (uint32_t i = 0; i < 3; i++) {
++		rec.vertex_fp[i] =
++		    key.vertex_shader_ids[i] != 0 ? programs.vertex[i].journal_fp : 0;
++		if (key.vertex_shader_ids[i] != 0 && rec.vertex_fp[i] == 0) {
++			return;
++		}
++	}
++	rec.pixel_fp = 0;
++	if (key.ps_shader_id != 0) {
++		rec.pixel_fp = programs.pixel.journal_fp;
++		if (rec.pixel_fp == 0) {
++			return;
++		}
++	}
++	const auto hash = XXH3_64bits(&rec, sizeof(rec));
++	if (!m_gfx_seen.insert(hash).second) {
++		return;
++	}
++	m_gfx_out.write(reinterpret_cast<const char*>(&rec), sizeof(rec));
++	m_gfx_out.flush();
++	if (!m_gfx_out) {
++		return;
++	}
++	m_gfx_journal.push_back(rec);
++	PipelinePreloadStats::gfx_journal_total.store(m_gfx_journal.size(),
++	                                              std::memory_order_relaxed);
++}
++
+ void PipelineCache::InitializeShaderPrecompile() {
+ 	// Reuse the Release/source-key/driver gate: records from different recompiler or pipeline
+ 	// sources carry a different key and are discarded.
+@@ -1989,6 +2109,7 @@ void PipelineCache::InitializeShaderPrecompile() {
+ 		return;
+ 	auto path = m_driver_cache_path;
+ 	path.replace_extension(".shaders");
++	OpenGraphicsJournal(path);
+ 	auto        key = DriverCacheSignature(m_graphics.GetPhysicalDeviceProperties(),
+ 	                                       m_graphics.descriptor_buffer_enabled);
+ 	std::string app_version;
+@@ -2002,6 +2123,8 @@ void PipelineCache::InitializeShaderPrecompile() {
+ 	bool carried  = false;
+ 	bool from_map = false;
+ 	auto records  = m_program_cache->recording.Open(path, key, carry ? &carried : nullptr);
++	// Records from here on come from the shipped map; records.size() when there are none.
++	size_t map_from = records.size();
+ 	// The shipped map was recorded on NVIDIA; the replay adapts it to this GPU's subgroups. AMD's
+ 	// proprietary driver crashed on three of its shaders until their shuffle chains were hidden
+ 	// (HideShuffleChains). Others start empty and record their own journal.
+@@ -2032,7 +2155,45 @@ void PipelineCache::InitializeShaderPrecompile() {
+ 			if (!records.empty()) {
+ 				carried  = true;
+ 				from_map = true;
++				map_from = 0;
++			}
++		}
++	}
++	// KYTY_SHADER_MAP_MERGE=0 (default on): a journal that has records never got the entries of the
++	// shipped map it does not know (an RX 6700 XT waited 31 s for 20 shaders the map held). Read each
++	// map once into it: the file beside the journal names the last one merged.
++	static const bool merge = [] {
++		const char* value = KYTY_GETENV("KYTY_SHADER_MAP_MERGE");
++		return value == nullptr || std::strcmp(value, "0") != 0;
++	}();
++	std::filesystem::path merged_path = path;
++	merged_path.replace_extension(".mapmerged");
++	std::string map_digest;
++	if (const char* map_env = KYTY_GETENV("KYTY_SHADER_MAP");
++	    merge && map_vendor_ok && !records.empty() && map_env != nullptr && map_env[0] != '\0') {
++		std::ifstream     map_file(map_env, std::ios::binary);
++		const std::string map_text((std::istreambuf_iterator<char>(map_file)), {});
++		std::string       merged_digest;
++		std::ifstream(merged_path) >> merged_digest;
++		map_digest = map_text.empty()
++		                 ? std::string {}
++		                 : fmt::format("{:016x}", XXH3_64bits(map_text.data(), map_text.size()));
++		if (map_digest == merged_digest) {
++			map_digest.clear();
++		}
++		if (!map_digest.empty() && !from_map) {
++			const char* root_env  = KYTY_GETENV("KYTY_SHADER_MAP_ROOT");
++			const auto  game_root = root_env != nullptr && root_env[0] != '\0'
++			                            ? std::filesystem::path(root_env)
++			                            : std::filesystem::path(LibKernel::FileSystem::GetRealFilename("/app0"));
++			ShaderPrecompile::MapRebuildStats map_stats {};
++			auto from_shipped = ShaderPrecompile::RebuildJournalFromMap(map_env, game_root, &map_stats);
++			PipelineCacheLog("Shader map: merging {}/{} records into a journal of {}",
++			                 map_stats.rebuilt_records, map_stats.total_records, records.size());
++			if (from_shipped.empty()) {
++				map_digest.clear(); // Game files not readable now: try again at the next start.
+ 			}
++			std::ranges::move(from_shipped, std::back_inserter(records));
+ 		}
+ 	}
+ 	if (records.empty()) return;
+@@ -2042,8 +2203,13 @@ void PipelineCache::InitializeShaderPrecompile() {
+ 	                           : "");
+ 	m_precompile_done.store(false, std::memory_order_release);
+ 	m_precompile_thread =
+-	    std::jthread([this, carried, from_map, records = std::move(records)]() mutable {
+-		    ReplayPrecompiled(std::move(records), carried, from_map);
++	    std::jthread([this, carried, map_from, records = std::move(records),
++	                  merged_path = std::move(merged_path), map_digest = std::move(map_digest)]() mutable {
++		    ReplayPrecompiled(std::move(records), carried, map_from);
++		    // A failed write closed the journal: the entries are not on disk, so merge again next time.
++		    if (!map_digest.empty() && m_program_cache->recording.IsOpen()) {
++			    std::ofstream(merged_path, std::ios::trunc) << map_digest << "\n";
++		    }
+ 	    });
+ }
+ 
+@@ -2099,11 +2265,20 @@ void PipelineCache::WaitForPrecompile() {
+ 		}
+ 	}
+ 	m_precompile_done.store(true, std::memory_order_release);
++	static const bool preload_only = [] {
++		const char* value = KYTY_GETENV("KYTY_PRELOAD_ONLY");
++		return value != nullptr && value[0] == '1';
++	}();
++	if (preload_only) {
++		PipelineCacheLog("Preload only: pipelines loaded; saving driver cache and leaving");
++		Save();
++		std::_Exit(0);
++	}
+ }
+ 
+ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationRecord> records,
+                                       bool                                           carried,
+-                                      bool                                           from_map) {
++                                      size_t                                         map_from) {
+ 	KYTY_PROFILER_THREAD("ShaderPrecompile");
+ 	// The first draw waits for the replay, so it translates and compiles the records on several
+ 	// threads without the cache lock, then adds them in order under it.
+@@ -2123,12 +2298,12 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+ 		return on;
+ 	}();
+ 	static const bool adapt_gpu_env = PrecompileEnvFlag("KYTY_PRECOMPILE_ADAPT_GPU");
+-	const bool        adapt_gpu     = adapt_gpu_env || from_map;
+-	if (adapt_gpu) {
++	const size_t      adapt_from    = adapt_gpu_env ? 0 : map_from;
++	if (adapt_from < records.size()) {
+ 		const uint32_t host_sg  = m_graphics.SupportsComputeWave64() ? 64u : 32u;
+ 		const uint32_t max_lds  = m_graphics.GetPhysicalDeviceProperties().limits.maxComputeSharedMemorySize;
+ 		size_t         adapted  = 0;
+-		for (auto& record: records) {
++		for (auto& record: std::span(records).subspan(adapt_from)) {
+ 			if (auto* cs = std::get_if<ShaderComputeInputInfo>(&record.info)) {
+ 				const bool need_lds_storage = cs->lds_size_dwords * 4u > max_lds;
+ 				if (cs->host_subgroup_size != host_sg || cs->lds_storage != need_lds_storage) {
+@@ -2149,12 +2324,29 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+ 		                 adapted, host_sg, max_lds);
+ 	}
+ 
++	if (map_from != 0 && map_from < records.size()) {
++		// Merged map: keep only the entries the journal does not have, now that both fit this GPU.
++		std::unordered_set<uint64_t> known;
++		std::vector<uint8_t>         encoded;
++		size_t                       index   = 0;
++		const auto                   removed = std::erase_if(records, [&](const auto& record) {
++			const bool from_map = index++ >= map_from;
++			if (!ShaderPrecompile::Encode(record, encoded)) {
++				return from_map;
++			}
++			return !known.insert(XXH3_64bits(encoded.data(), encoded.size())).second && from_map;
++		});
++		PipelineCacheLog("Shader map: {} new records merged, {} known already",
++		                 records.size() - map_from, removed);
++	}
++
+ 	const auto options_for = ReplayOptions;
+ 	// An older build's journal goes into the new one whole, as a journal of this build keeps its
+ 	// records: the ones this mode skips (Pro-only shaders in a base run) must reach the next run.
+-	if (carried) {
++	// Records merged from the map are new to it in any case.
++	if (carried || map_from < records.size()) {
+ 		std::unique_lock append_lock(m_program_cache->programs_mutex);
+-		for (const auto& record: records) {
++		for (const auto& record: std::span(records).subspan(carried ? 0 : map_from)) {
+ 			(void)m_program_cache->recording.Append(record, !precompile_fast);
+ 		}
+ 		if (precompile_fast) {
+@@ -2242,6 +2434,7 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+ 	size_t queued   = 0;
+ 	// The program id each record's permutation got (0: skipped or known already).
+ 	std::vector<uint64_t> record_ids(records.size(), 0);
++	std::vector<const ProgramCache::Permutation*> inserted(records.size(), nullptr);
+ 	// Adds a replayed record's permutation; null when the record failed or is known already.
+ 	const auto insert = [&](size_t index) -> const ProgramCache::Permutation* {
+ 		auto& record = records[index];
+@@ -2275,6 +2468,9 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+ 		}
+ 		auto new_permutation = m_program_cache->MakePermutation(
+ 		    options, record.specialization, std::move(result.compiled));
++		if (record.stage != ShaderType::Compute) {
++			new_permutation.handle.journal_fp = FingerprintRecord(record);
++		}
+ 		if (ReplayVerifyEnabled()) [[unlikely]] {
+ 			new_permutation.replay_source =
+ 			    std::make_shared<const ShaderPrecompile::PermutationRecord>(record);
+@@ -2283,6 +2479,7 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+ 		{
+ 			std::unique_lock insert_lock(m_program_cache->programs_mutex);
+ 			entry->second.permutations.push_back(std::move(new_permutation));
++			inserted[index] = &entry->second.permutations.back();
+ 		}
+ 		++compiled;
+ 		record_ids[index] = entry->second.permutations.back().handle.id;
+@@ -2321,6 +2518,147 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+ 		for (auto index = compute_end; index != order.end(); ++index) {
+ 			(void)insert(*index);
+ 		}
++		if (!m_gfx_journal.empty()) {
++			struct ReplayStage {
++				ShaderProgram                                handle;
++				ShaderRecompiler::IR::CompiledShaderInfo     program;
++				ShaderVertexInputInfo                        vs {};
++				ShaderPixelInputInfo                         ps {};
++				bool                                         has_vs = false;
++				bool                                         has_ps = false;
++			};
++			std::unordered_map<uint64_t, ReplayStage> stages;
++			for (size_t i = 0; i < records.size(); i++) {
++				const auto* perm = inserted[i];
++				if (perm == nullptr || perm->handle.journal_fp == 0) {
++					continue;
++				}
++				const auto fp = perm->handle.journal_fp;
++				if (!std::holds_alternative<ShaderVertexInputInfo>(records[i].info) &&
++				    !std::holds_alternative<ShaderPixelInputInfo>(records[i].info)) {
++					continue;
++				}
++				auto [it, added] = stages.try_emplace(fp);
++				if (!added) {
++					continue;
++				}
++				auto& st  = it->second;
++				st.handle = perm->handle;
++				st.program = perm->program;
++				if (const auto* vs = std::get_if<ShaderVertexInputInfo>(&records[i].info)) {
++					st.vs     = *vs;
++					st.has_vs = true;
++				}
++				if (const auto* ps = std::get_if<ShaderPixelInputInfo>(&records[i].info)) {
++					st.ps     = *ps;
++					st.has_ps = true;
++				}
++			}
++			ShaderRecompiler::IR::ResourceSnapshot replay_resources;
++			for (auto& [fp, st]: stages) {
++				(void)fp;
++				if (st.has_vs) {
++					st.vs.stage = {.program = &st.program,
++					               .resources = &replay_resources};
++				}
++				if (st.has_ps) {
++					st.ps.stage = {.program = &st.program,
++					               .resources = &replay_resources};
++				}
++			}
++			size_t gfx_done    = 0;
++			size_t gfx_built   = 0;
++			size_t gfx_skipped = 0;
++			const size_t gfx_total = m_gfx_journal.size();
++			for (const auto& rec: m_gfx_journal) {
++				++gfx_done;
++				PipelinePreloadStats::gfx_replayed_done.store(gfx_done,
++				                                              std::memory_order_relaxed);
++				if (gfx_done == 1 || gfx_done == gfx_total ||
++				    gfx_done % 50 == 0) {
++					PipelineCacheLog("Graphics preload: {}/{} ({}%)", gfx_done, gfx_total,
++					                 gfx_total != 0 ? gfx_done * 100 / gfx_total : 100);
++				}
++				PipelineCache::GraphicsPrograms programs {};
++				std::array<ShaderVertexInputInfo, 3> vinfo {};
++				uint32_t vcount = 0;
++				bool     ok     = true;
++				for (uint32_t i = 0; i < 3; i++) {
++					if (rec.vertex_fp[i] == 0) {
++						break;
++					}
++					const auto it = stages.find(rec.vertex_fp[i]);
++					if (it == stages.end() || !it->second.has_vs) {
++						ok = false;
++						break;
++					}
++					programs.vertex[i] = it->second.handle;
++					vinfo[vcount++]    = it->second.vs;
++				}
++				if (vcount == 0) {
++					ok = false;
++				}
++				const ShaderPixelInputInfo* ps = nullptr;
++				if (rec.pixel_fp != 0) {
++					const auto it = stages.find(rec.pixel_fp);
++					if (it == stages.end() || !it->second.has_ps) {
++						ok = false;
++					} else {
++						programs.pixel = it->second.handle;
++						ps             = &it->second.ps;
++					}
++				}
++				if (rec.binding_count > ShaderVertexInputInfo::RES_MAX ||
++				    rec.attribute_count > ShaderVertexInputInfo::RES_MAX) {
++					ok = false;
++				}
++				if (!ok) {
++					++gfx_skipped;
++					continue;
++				}
++				PipelineCache::GraphicsPipelineKey key {};
++				for (uint32_t i = 0; i < RENDER_COLOR_ATTACHMENTS_MAX; i++) {
++					key.rendering.color_formats[i] =
++					    static_cast<vk::Format>(rec.color_format[i]);
++				}
++				key.rendering.depth_format =
++				    static_cast<vk::Format>(rec.depth_format);
++				key.rendering.stencil_format =
++				    static_cast<vk::Format>(rec.stencil_format);
++				key.rendering.color_count = rec.color_count;
++				static_assert(sizeof(key.static_params) == sizeof(rec.static_params));
++				std::memcpy(&key.static_params, rec.static_params, sizeof(rec.static_params));
++				key.vertex_input.binding_count   = rec.binding_count;
++				key.vertex_input.attribute_count = rec.attribute_count;
++				for (uint32_t i = 0; i < rec.binding_count; i++) {
++					key.vertex_input.bindings[i].stride   = rec.binding_stride[i];
++					key.vertex_input.bindings[i].instance = rec.binding_instance[i] != 0;
++				}
++				for (uint32_t i = 0; i < rec.attribute_count; i++) {
++					key.vertex_input.attributes[i].offset  = rec.attribute_offset[i];
++					key.vertex_input.attributes[i].binding = rec.attribute_binding[i];
++				}
++				for (uint32_t i = 0; i < 3; i++) {
++					key.vertex_shader_ids[i] = programs.vertex[i].id;
++				}
++				key.ps_shader_id = programs.pixel.id;
++				if (m_graphics_pipelines.contains(key)) {
++					++gfx_built;
++					continue;
++				}
++				auto pipeline = std::make_unique<Pipeline>();
++				(void)CreatePipelineInternal(
++				    m_graphics, *pipeline, key.rendering, key.vertex_input,
++				    std::span(vinfo).first(vcount), ps, programs, key.static_params,
++				    m_libraries.get(), m_driver_cache);
++				EXIT_IF(pipeline->pipeline == nullptr);
++				m_graphics_pipelines.emplace(key, std::move(pipeline));
++				++gfx_built;
++			}
++			PipelineCacheLog(
++			    "Shader precompile: graphics pipelines replayed built={} skipped={} of {}",
++			    gfx_built, gfx_skipped, m_gfx_journal.size());
++		}
+ 	}
+ 	// KYTY_DEBUG_REPLAY_DETERMINISM=1: translates every record twice more, the two copies on
+ 	// different threads at the same time, and names each shader whose SPIR-V differs between
+@@ -3739,6 +4077,8 @@ PipelineCache::Pipeline* PipelineCache::GetGraphicsPipeline(
+ 
+ 	auto [iter, inserted] = m_graphics_pipelines.emplace(std::move(key), std::move(cached));
+ 	EXIT_IF(!inserted);
++	RecordGraphicsPipeline(iter->first, programs);
++	PipelinePreloadStats::gfx_live_created.fetch_add(1, std::memory_order_relaxed);
+ 	m_last_graphics_key      = iter->first;
+ 	m_last_graphics_pipeline = iter->second.get();
+ 
+diff --git a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.h b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.h
+index 0cd6ffe..27b9b98 100644
+--- a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.h
++++ b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.h
+@@ -16,6 +16,7 @@
+ #include <condition_variable>
+ #include <cstddef>
+ #include <filesystem>
++#include <fstream>
+ #include <future>
+ #include <memory>
+ #include <mutex>
+@@ -138,14 +139,38 @@ struct PipelineVertexInputState {
+ 	bool operator==(const PipelineVertexInputState&) const = default;
+ };
+ 
++// One graphics pipeline the title created in an earlier run (or during this one), recorded so the
++// next start can build it before the first draw (like Larp's created-pipelines cache).
++#pragma pack(push, 1)
++struct GfxPipelineJournalRecord {
++	uint32_t color_format[RENDER_COLOR_ATTACHMENTS_MAX] {};
++	uint32_t depth_format   = 0;
++	uint32_t stencil_format = 0;
++	uint32_t color_count    = 0;
++	uint8_t  static_params[130] {};
++	uint32_t binding_stride[ShaderVertexInputInfo::RES_MAX] {};
++	uint8_t  binding_instance[ShaderVertexInputInfo::RES_MAX] {};
++	uint32_t attribute_offset[ShaderVertexInputInfo::RES_MAX] {};
++	uint8_t  attribute_binding[ShaderVertexInputInfo::RES_MAX] {};
++	uint8_t  binding_count   = 0;
++	uint8_t  attribute_count = 0;
++	uint64_t vertex_fp[3] {};
++	uint64_t pixel_fp = 0;
++};
++#pragma pack(pop)
++static_assert(sizeof(GfxPipelineJournalRecord) == 32 + 12 + 130 + 128 + 32 + 128 + 32 + 2 + 32);
++
+ // How a shader lookup treats a permutation not compiled yet: compile it now (Wait), or queue
+ // it on worker threads and return nothing yet, for a draw that may be skipped (Defer, ahead of
+ // other jobs) or a look-ahead prediction (Prefetch).
+ enum class ProgramWait { Wait, Defer, Prefetch };
+ 
+ struct ShaderProgram {
+-	uint64_t         id     = 0;
+-	vk::ShaderModule module = nullptr;
++	uint64_t         id         = 0;
++	vk::ShaderModule module     = nullptr;
++	// Stable hash of the journal record this program's permutation was compiled from, for the
++	// graphics pipeline journal (0: unknown).
++	uint64_t         journal_fp = 0;
+ 
+ 	explicit operator bool() const { return id != 0 && module != nullptr; }
+ };
+@@ -391,13 +416,20 @@ private:
+ 	std::atomic_bool                                        m_precompile_done {true};
+ 
+ 	void InitializeDriverCache();
++	void OpenGraphicsJournal(const std::filesystem::path& path);
++	void RecordGraphicsPipeline(const GraphicsPipelineKey& key,
++	                            const GraphicsPrograms&    programs);
++	std::ofstream                                   m_gfx_out;
++	std::filesystem::path                           m_gfx_path;
++	std::unordered_set<uint64_t>                    m_gfx_seen;
++	std::vector<GfxPipelineJournalRecord>           m_gfx_journal;
+ 	// Creates a driver cache from one shard file; `loaded` receives the bytes taken from it.
+ 	vk::PipelineCache LoadDriverCacheShard(const std::filesystem::path& path, size_t* loaded);
+ 	void InitializeShaderPrecompile();
+ 	void InstallOptimizedPipeline(Pipeline& pipeline, CommandBuffer& command);
+ 	void WaitForPrecompile();
+ 	void ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationRecord> records, bool carried,
+-	                       bool from_map = false);
++	                       size_t map_from);
+ 	// Makes the layouts of `program`'s compute pipeline and queues its compile on m_compute_queue,
+ 	// unless it is built or queued already. m_mutex must be held. Returns whether it queued one.
+ 	bool StartComputeBuild(const ShaderComputeInputInfo& input_info, const ShaderProgram& program,
+diff --git a/src/graphics/host_gpu/renderer/pipeline/pipelinePreloadStats.h b/src/graphics/host_gpu/renderer/pipeline/pipelinePreloadStats.h
+new file mode 100644
+index 0000000..b296027
+--- /dev/null
++++ b/src/graphics/host_gpu/renderer/pipeline/pipelinePreloadStats.h
+@@ -0,0 +1,15 @@
++#ifndef KYTY_GRAPHICS_HOST_GPU_RENDERER_PIPELINE_PRELOAD_STATS_H_
++#define KYTY_GRAPHICS_HOST_GPU_RENDERER_PIPELINE_PRELOAD_STATS_H_
++
++#include <atomic>
++#include <cstdint>
++
++namespace Libs::Graphics::PipelinePreloadStats {
++
++inline std::atomic<uint64_t> gfx_journal_total {0};
++inline std::atomic<uint64_t> gfx_replayed_done {0};
++inline std::atomic<uint64_t> gfx_live_created {0};
++
++} // namespace Libs::Graphics::PipelinePreloadStats
++
++#endif
+diff --git a/src/graphics/host_gpu/renderer/renderCompute.cpp b/src/graphics/host_gpu/renderer/renderCompute.cpp
+index fc7632a..74a29e6 100644
+--- a/src/graphics/host_gpu/renderer/renderCompute.cpp
++++ b/src/graphics/host_gpu/renderer/renderCompute.cpp
+@@ -53,6 +53,7 @@
+ #include <span>
+ #include <string>
+ #include <unordered_map>
++#include <unordered_set>
+ #include <vector>
+ #include <xxhash.h>
+ 
+@@ -130,6 +131,100 @@ static void PrefetchBvhs(BufferCache& buffers,
+ 		}
+ 	}
+ }
++
++// KYTY_SORT_PREFETCH=1: the PS5 Pro BVH build's large sort (blocks of 512 entries: counting step
++// 6994d87e15c11062, sort de7aec62a55e1183; blocks of 2048: fdecf3b35cc79655, 0c85ac374f9111e6)
++// writes its second list and its look-back status (256 DWORDs per block) by address. A store to a page missing from the BDA page table is dropped and the group leaves at its
++// next loop: UFC 6's four largest menu objects came out of the sort scrambled. A static object is
++// built once, so a fault pass a frame later is too late: hold the pages before the dispatch.
++static void PrefetchSort(RenderContext& context, uint64_t shader_hash,
++                         const ShaderRecompiler::IR::ResourceSnapshot& resources) {
++	const bool count_step = shader_hash == 0x6994d87e15c11062ull || shader_hash == 0xfdecf3b35cc79655ull;
++	const bool sort_step  = shader_hash == 0xde7aec62a55e1183ull || shader_hash == 0x0c85ac374f9111e6ull;
++	constexpr uint64_t EntrySize   = 16;
++	constexpr uint64_t RowSize     = 256 * sizeof(uint32_t);
++	constexpr uint64_t MaxEntries  = 1u << 22u;
++	if (!count_step && !sort_step) [[likely]] {
++		return;
++	}
++	static const bool enabled = [] {
++		const char* text = KYTY_GETENV("KYTY_SORT_PREFETCH");
++		return text != nullptr && text[0] == '1';
++	}();
++	const auto& user = resources.user_data;
++	if (!enabled || user.size() < 11u) {
++		return;
++	}
++	const auto address = [](uint32_t low, uint32_t high) {
++		return low | (uint64_t {high & 0xffffu} << 32u);
++	};
++	std::array<uint32_t, 2> status_words {};
++	if (!LibKernel::Memory::TryReadBacking(address(user[0], user[1]) + 0x20u, status_words.data(),
++	                                       sizeof(status_words))) {
++		return;
++	}
++	const uint64_t status = address(status_words[0], status_words[1]);
++	const uint64_t group  = user[10] & 0xffffu;
++	// The entry count is in GPU memory. The two lists lie back to back, so the sort gets their
++	// capacity from the distance.
++	// ponytail: the counting step only knows one list and takes 256 blocks (the menu's largest object
++	// needs 42 of 2048 entries); pass the count along if a game sorts more.
++	uint64_t entries = 256u * group;
++	uint64_t wanted  = 0;
++	uint64_t held    = 0;
++	// The sizes are upper bounds and can cover pages the guest never committed: hold every run of
++	// readable pages (asking for one unbroken mapping left the largest object out).
++	const auto hold = [&](uint64_t start, uint64_t size) {
++		constexpr uint64_t PageSize = BufferCache::CACHING_PAGESIZE;
++		const uint64_t     end      = start + size;
++		uint64_t           run      = start;
++		wanted += size;
++		const auto flush = [&](uint64_t run_end) {
++			if (run_end > run) {
++				(void)context.GetBufferCache().FindBuffer(run, run_end - run);
++				held += run_end - run;
++			}
++		};
++		for (uint64_t page = start; page < end;) {
++			const uint64_t next = std::min(end, (page & ~(PageSize - 1u)) + PageSize);
++			uint32_t       word = 0;
++			if (!LibKernel::Memory::TryReadBacking(page & ~uint64_t {3}, &word, sizeof(word))) {
++				flush(page);
++				run = next;
++			}
++			page = next;
++		}
++		flush(end);
++	};
++	uint64_t list = 0;
++	if (sort_step) {
++		const uint64_t first  = address(user[2], user[3]);
++		const uint64_t second = address(user[4], user[5]);
++		list                  = std::min(first, second);
++		const uint64_t bytes  = std::max(first, second) - list;
++		if (bytes != 0 && bytes <= MaxEntries * EntrySize) {
++			entries = bytes / EntrySize;
++			hold(list, bytes * 2u);
++		}
++	}
++	const uint64_t rows = group != 0 ? (entries + group - 1u) / group : 0;
++	if (rows != 0) {
++		hold(status, rows * RowSize);
++	}
++	static uint32_t printed = 0;
++	if (sort_step && entries > 1000u && printed < 200u) {
++		printed++;
++		std::printf("sort-prefetch: cs %016" PRIx64 " lists 0x%" PRIx64 " entries %" PRIu64
++		            " status 0x%" PRIx64 " rows %" PRIu64 " held 0x%" PRIx64 " of 0x%" PRIx64 "%s\n",
++		            shader_hash, list, entries, status, rows, held, wanted,
++		            context.IsMapped(status, std::max<uint64_t>(rows * RowSize, 1u)) &&
++		                    (list == 0 || context.IsMapped(list, entries * EntrySize * 2u))
++		                ? ""
++		                : " (not one mapping)");
++		std::fflush(stdout);
++	}
++}
++
+ // Asked per dispatch: reading the environment each time cost about 1% of the GPU thread.
+ static bool BvhCheckEnabled() {
+ 	static const bool enabled = KYTY_GETENV("KYTY_DEBUG_BVH_CHECK") != nullptr;
+@@ -776,6 +871,119 @@ static void NoteDispatchRepeat(uint64_t shader_hash, const ShaderRecompiler::IR:
+ 	}
+ }
+ 
++// KYTY_DEBUG_BVH_DUMP=1 (with KYTY_DEBUG_DISPATCH_INPUTS=5f131363b01fe111 and its _FILE window): the whole
++// ray tracing tree that dispatch reads, walked from the top as a ray would, once per window, to
++// _dispatch_dumps\bvh_<seq>.bin. Records: u64 tree base, u32 node, u32 parent, u32 bytes, bytes.
++// lab\rework\menu\bvhstat.py reads them. Drains the GPU; diagnosis only.
++static void DebugDumpBvh(RenderContext& context, const ShaderRecompiler::IR::ResourceSnapshot& snapshot, uint64_t seq) {
++	static const bool enabled = KYTY_GETENV("KYTY_DEBUG_BVH_DUMP") != nullptr;
++	if (!enabled || snapshot.flattened_srt.size() <= 101) {
++		return;
++	}
++	const auto&    srt  = snapshot.flattened_srt;
++	const uint64_t tlas = ((srt[48] | (uint64_t {srt[49]} << 32u)) + (srt[63] | (uint64_t {srt[64]} << 32u))) & 0xffffffffffffull;
++	const uint32_t root = snapshot.flattened_srt[101];
++	// The card's own bytes: shader writes by address are not in the CPU copy.
++	constexpr uint64_t                                 Page  = BufferCache::CACHING_PAGESIZE;
++	constexpr uint64_t                                 Chunk = 1u << 20u;
++	std::unordered_set<uint64_t>                       chunks;
++	std::unordered_map<uint64_t, std::vector<uint8_t>> pages;
++	const auto read = [&](uint64_t address, void* out, uint64_t size) {
++		for (uint64_t done = 0; done < size;) {
++			const uint64_t at   = address + done;
++			const uint64_t page = at & ~(Page - 1u);
++			if (chunks.insert(at & ~(Chunk - 1u)).second) {
++				const std::array<std::pair<uint64_t, uint64_t>, 1> range {{{at & ~(Chunk - 1u), Chunk}}};
++				const auto           list = context.GetBufferCache().DebugCollectMappedPages(range);
++				std::vector<uint8_t> raw;
++				context.GetBufferCache().DebugReadGuestPages(list, raw);
++				for (size_t k = 0; k < list.size() && (k + 1) * Page <= raw.size(); k++) {
++					pages.emplace(list[k], std::vector<uint8_t>(raw.begin() + static_cast<ptrdiff_t>(k * Page),
++					                                            raw.begin() + static_cast<ptrdiff_t>((k + 1) * Page)));
++				}
++			}
++			const auto found = pages.find(page);
++			if (found == pages.end()) {
++				return false;
++			}
++			const uint64_t part = std::min(size - done, page + Page - at);
++			std::memcpy(static_cast<uint8_t*>(out) + done, found->second.data() + (at - page), part);
++			done += part;
++		}
++		return true;
++	};
++	std::filesystem::create_directories("_dispatch_dumps");
++	std::FILE* file = std::fopen(fmt::format("_dispatch_dumps/bvh_{:05}.bin", seq).c_str(), "wb");
++	if (file == nullptr) {
++		return;
++	}
++	struct Item {
++		uint64_t base;
++		uint32_t node;
++		uint32_t parent;
++	};
++	std::vector<Item>                                work {{tlas, root, 0xffffffffu}};
++	std::unordered_map<uint64_t, std::unordered_set<uint32_t>> seen;
++	uint64_t                                         nodes = 0, unreadable = 0, repeated = 0;
++	constexpr uint64_t                               Limit = 8u << 20u;
++	for (size_t i = 0; i < work.size() && nodes < Limit; i++) {
++		const auto     item = work[i];
++		const uint32_t kind = item.node & 7u;
++		if (item.node == 0xffffffffu || kind == 7u) {
++			continue;
++		}
++		if (!seen[item.base].insert(item.node).second) {
++			repeated++;
++			continue;
++		}
++		const uint32_t          size = kind == 2u ? 256u : (kind == 3u || kind == 5u) ? 128u : 64u;
++		std::array<uint32_t, 64> w {};
++		if (!read(item.base + (uint64_t {item.node >> 3u} << 6u), w.data(), size)) {
++			unreadable++;
++			continue;
++		}
++		nodes++;
++		std::fwrite(&item.base, 8, 1, file);
++		std::fwrite(&item.node, 4, 1, file);
++		std::fwrite(&item.parent, 4, 1, file);
++		std::fwrite(&size, 4, 1, file);
++		std::fwrite(w.data(), 1, size, file);
++		if (kind == 6u) { // instance: the tree below it, unless its mask is empty
++			if ((w[15] >> 24u) != 0u) {
++				const uint64_t base = ((uint64_t {w[13] & 0x3fffffu} << 32u) | w[12]) << 3u;
++				work.push_back({base & 0xffffffffffffull, w[14], item.node});
++			}
++		} else if (kind == 2u || kind == 5u) {
++			for (uint32_t half = 0; half < size / 128u; half++) {
++				for (uint32_t c = 0; c < 4u; c++) {
++					work.push_back({item.base, w[half * 32u + c], item.node});
++				}
++			}
++		} else if (kind == 3u || kind == 4u) {
++			for (uint32_t half = 0; half < size / 64u; half++) {
++				const uint32_t* d    = w.data() + half * 16u;
++				const auto      bits = [d](uint32_t offset, uint32_t width) {
++					const uint64_t pair = d[offset / 32u] | (uint64_t {d[offset / 32u + 1u]} << 32u);
++					return static_cast<uint32_t>(pair >> (offset % 32u)) & ((1u << width) - 1u);
++				};
++				uint32_t next = d[0] & 0x1fffffffu;
++				for (uint32_t c = 0; c < 4u; c++) {
++					const uint32_t child = bits(29u + c * 3u, 3u);
++					const uint32_t flags = bits(41u + c * 4u, c == 3u ? 3u : 4u);
++					if (child != 2u && (flags & 3u) != 3u) {
++						work.push_back({item.base, (next << 3u) | child, item.node});
++					}
++					next += child == 3u || child == 6u ? 2u : 1u;
++				}
++			}
++		}
++	}
++	std::fclose(file);
++	std::printf("bvh-dump: seq=%" PRIu64 " top=0x%" PRIx64 " root=0x%x trees=%zu nodes=%" PRIu64 " repeated=%" PRIu64
++	            " unreadable=%" PRIu64 "\n", seq, tlas, root, seen.size(), nodes, repeated, unreadable);
++	std::fflush(stdout);
++}
++
+ static void DebugDumpDispatchInputs(RenderContext& context, const ShaderStageRuntime& stage) {
+ 	// Several hashes may be given, separated by commas; each has its own count.
+ 	static const std::vector<uint64_t> hashes = [] {
+@@ -840,6 +1048,9 @@ static void DebugDumpDispatchInputs(RenderContext& context, const ShaderStageRun
+ 	if (!all && window_flag == nullptr && index >= 40 && index % 200 != 0) {
+ 		return;
+ 	}
++	if (hash == 0x5f131363b01fe111ull && window_flag != nullptr && index % 12 == 0) {
++		DebugDumpBvh(context, *stage.resources, seq);
++	}
+ 	const auto& snapshot = *stage.resources;
+ 	const auto& info     = stage.program->info;
+ 	std::string text     = fmt::format("dispatch-inputs: cs {:016x} #{} buffers={} flattened={} queue={} "
+@@ -2818,6 +3029,9 @@ bool RenderExecutor::DispatchDirect(uint64_t submit_id, CommandBuffer& buffer,
+ 	auto              vk_buffer        = chain ? buffer.ChainHandle() : buffer.Handle();
+ 	PreparedBindings* descriptor_stage = &bindings;
+ 	t_transit_in_chain = chain && buffer.ComputeChainPending(); // Image::Transit, KYTY_CHAIN_IMAGE_SKIP
++	if (program.has_address_writes) {
++		m_context.GetBufferCache().NoteAddressWrites(program.shader_hash);
++	}
+ 	CommitBindings(buffer, vk::PipelineBindPoint::eCompute, pipeline,
+ 	               std::span {&descriptor_stage, 1u}, chain);
+ 	t_transit_in_chain = false;
+@@ -3054,6 +3268,7 @@ bool RenderExecutor::DispatchIndirect(uint64_t submit_id, CommandBuffer& buffer,
+ 	}
+ 	if (program.info.uses_dma) {
+ 		PrefetchBvhs(m_context.GetBufferCache(), *input_info.stage.resources);
++		PrefetchSort(m_context, program.shader_hash, *input_info.stage.resources);
+ 		m_context.PrepareBda();
+ 		NoteBdaShader(program.shader_hash);
+ 	}
+@@ -3210,6 +3425,9 @@ bool RenderExecutor::DispatchIndirect(uint64_t submit_id, CommandBuffer& buffer,
+ 	auto& dispatch_buf = bda_capture.active ? m_context.GetCommandScheduler().Current() : buffer;
+ 	ChainDeps(dispatch_buf, input_info.stage, bindings, args_addr);
+ 	const bool chain = !bda_capture.active && ComputeChainEnabled() && bindings.shared_memory.buffer == nullptr;
++	if (program.has_address_writes) {
++		m_context.GetBufferCache().NoteAddressWrites(program.shader_hash);
++	}
+ 	// KYTY_THREADCOUNT_BATCH: record this dispatch later, together with the chain's other
+ 	// thread-count dispatches (FlushDeferredThreadCountDispatches; Handle() flushes first).
+ 	if (can_defer && chain) {
+diff --git a/src/graphics/host_gpu/renderer/renderContext.cpp b/src/graphics/host_gpu/renderer/renderContext.cpp
+index e641bc7..702c4f4 100644
+--- a/src/graphics/host_gpu/renderer/renderContext.cpp
++++ b/src/graphics/host_gpu/renderer/renderContext.cpp
+@@ -588,6 +588,7 @@ void RenderContext::ReportMipStats(void* dst, uint32_t size, bool reset) {
+ }
+ 
+ void RenderContext::TickFrame() {
++	m_flip_since_fault_scan = true;
+ 	PassCensus::NoteFlip();
+ 	HitStats::Flip();
+ 	DebugUnmapTest();
+@@ -603,10 +604,21 @@ void RenderContext::RunGarbageCollector(bool on_flip) {
+ 		const char* text = KYTY_GETENV("KYTY_FAULT_SCAN_ON_FLIP");
+ 		return text == nullptr || text[0] != '0';
+ 	}();
++	// KYTY_FAULT_SCAN_GPU_FLIP=1: "on a flip" also means one the guest put in its command buffers
++	// (CommandProcessor::Flip). on_flip is only set for flips submitted by the CPU; UFC 6 makes none,
++	// so its missing pages were never collected.
++	static const bool gpu_flips = [] {
++		const char* text = KYTY_GETENV("KYTY_FAULT_SCAN_GPU_FLIP");
++		return text != nullptr && text[0] == '1';
++	}();
++	if (gpu_flips) {
++		on_flip = m_flip_since_fault_scan;
++	}
+ 	static const bool ab = AbSelected("faultflip");
+ 	const bool        coalesce = scan_on_flip && !(ab && AbFeatureOff());
+ 	if (m_fault_process_pending && (!coalesce || on_flip)) {
+ 		m_fault_process_pending = false;
++		m_flip_since_fault_scan = false;
+ 		m_buffer_cache.ProcessFaultBuffer();
+ 	} else {
+ 		m_command_scheduler.PopPendingOperations(false);
+diff --git a/src/graphics/host_gpu/renderer/renderContext.h b/src/graphics/host_gpu/renderer/renderContext.h
+index 1a86a5f..e4052af 100644
+--- a/src/graphics/host_gpu/renderer/renderContext.h
++++ b/src/graphics/host_gpu/renderer/renderContext.h
+@@ -122,6 +122,7 @@ private:
+ 	std::unique_ptr<GuestGpu> m_gpu;
+ 	VideoOut::VideoOutDriver* m_video_out = nullptr;
+ 	bool                      m_fault_process_pending = false;
++	bool                      m_flip_since_fault_scan = false;
+ 	// PrepareBda's current epoch and the epoch of its last synchronization (Thread_Gpu only).
+ 	std::atomic<uint64_t>     m_bda_epoch {1};
+ 	uint64_t                  m_bda_synced_epoch = 0;
+diff --git a/src/graphics/host_gpu/renderer/renderDraw.cpp b/src/graphics/host_gpu/renderer/renderDraw.cpp
+index e9c8ee6..b8eb2b8 100644
+--- a/src/graphics/host_gpu/renderer/renderDraw.cpp
++++ b/src/graphics/host_gpu/renderer/renderDraw.cpp
+@@ -4067,6 +4067,31 @@ bool RenderExecutor::PrepareDrawRenderState(CommandBuffer& buffer, const DrawCal
+ 	if (state.ps_active && !state.programs.pixel) {
+ 		return false;
+ 	}
++	// KYTY_SKIP_EMPTY_SCISSOR=1: an empty screen scissor rasterizes nothing in any viewport; only
++	// what the vertex stages write to buffers would remain (KytyPS5 b727a1fa).
++	static const bool skip_empty_scissor = [] {
++		const char* text = KYTY_GETENV("KYTY_SKIP_EMPTY_SCISSOR");
++		return text != nullptr && text[0] == '1';
++	}();
++	if (skip_empty_scissor) {
++		const auto& vp = buffer.GetRegisters().GetScreenViewport();
++		if (vp.screen_scissor_right <= vp.screen_scissor_left ||
++		    vp.screen_scissor_bottom <= vp.screen_scissor_top) [[unlikely]] {
++			bool writes = false;
++			for (uint32_t stage = 0; stage < state.programs.VertexStageCount(); stage++) {
++				writes |= HasShaderBufferWrites(state.VertexInfo(stage).stage) ||
++				          state.VertexInfo(stage).stage.program->has_address_writes;
++			}
++			static std::atomic<uint64_t> skipped {0};
++			if (!writes) {
++				if (const auto n = skipped.fetch_add(1, std::memory_order_relaxed) + 1;
++				    n == 1 || n % 10000 == 0) {
++					std::printf("skip-empty-scissor: %llu draws\n", static_cast<unsigned long long>(n));
++				}
++				return false;
++			}
++		}
++	}
+ 	if (DebugSkipShader(state.ps_active ? state.PsInputInfo().stage.program->shader_hash : 0,
+ 	                    DebugShaderKind::Pixel, draw.index_count > 6 || draw.indirect_args != 0) ||
+ 	    DebugSkipShader(state.VertexInfo(0).stage.program->shader_hash, DebugShaderKind::Vertex))
+@@ -6802,6 +6827,11 @@ void RenderExecutor::ExecutePreparedDraw(uint64_t submit_id, CommandBuffer& buff
+ 	if (state.ps_active && !draw.IsIndexed()) {
+ 		SetDrawDebugPhase(buffer, submit_id, draw, 0x300u);
+ 	}
++	for (const auto* stage: stages) {
++		if (stage->runtime->program->has_address_writes) {
++			m_context.GetBufferCache().NoteAddressWrites(stage->runtime->program->shader_hash);
++		}
++	}
+ 	CommitBindings(buffer, vk::PipelineBindPoint::eGraphics, pipeline, stages);
+ 	if (!mesh_active) {
+ 		CommitIndexBuffer(buffer, vk_buffer, index_binding);
+diff --git a/src/graphics/presentation/performanceOverlay.cpp b/src/graphics/presentation/performanceOverlay.cpp
+index 3c549af..a0ae9fc 100644
+--- a/src/graphics/presentation/performanceOverlay.cpp
++++ b/src/graphics/presentation/performanceOverlay.cpp
+@@ -9,6 +9,7 @@
+ #include "graphics/host_gpu/renderer/cache/dirtyRefresh.h"
+ #include "graphics/host_gpu/renderer/debug.h"
+ #include "graphics/host_gpu/renderer/dlss.h"
++#include "graphics/host_gpu/renderer/pipeline/pipelinePreloadStats.h"
+ #include "imgui.h"
+ #include "kernel/memory.h"
+ #include "loader/gamePatch.h"
+@@ -664,6 +665,26 @@ void DrawRender(const Snapshot& shown) {
+ 			                       static_cast<uint32_t>(shown.render_size)));
+ 		}
+ 	}
++	const auto gfx_total  = PipelinePreloadStats::gfx_journal_total.load(std::memory_order_relaxed);
++	const auto gfx_done   = PipelinePreloadStats::gfx_replayed_done.load(std::memory_order_relaxed);
++	const auto gfx_live   = PipelinePreloadStats::gfx_live_created.load(std::memory_order_relaxed);
++	const auto gfx_loaded = std::min(gfx_total, gfx_done + gfx_live);
++	const auto gfx_left   = gfx_total > gfx_loaded ? gfx_total - gfx_loaded : 0;
++	if (gfx_total != 0 || gfx_live != 0) {
++		const bool pt = Portuguese();
++		Row("Pipelines",
++		    pt ? Fmt("carregadas %llu / %llu  |  faltam %llu  |  novas %llu",
++		             static_cast<unsigned long long>(gfx_loaded),
++		             static_cast<unsigned long long>(gfx_total),
++		             static_cast<unsigned long long>(gfx_left),
++		             static_cast<unsigned long long>(gfx_live))
++		       : Fmt("loaded %llu / %llu  |  left %llu  |  new %llu",
++		             static_cast<unsigned long long>(gfx_loaded),
++		             static_cast<unsigned long long>(gfx_total),
++		             static_cast<unsigned long long>(gfx_left),
++		             static_cast<unsigned long long>(gfx_live)),
++		    gfx_left == 0 ? GOOD : MEDIUM);
++	}
+ 	ImGui::EndTable();
+ }
+ 
+diff --git a/src/graphics/presentation/videoOut.cpp b/src/graphics/presentation/videoOut.cpp
+index 830a641..3dffacb 100644
+--- a/src/graphics/presentation/videoOut.cpp
++++ b/src/graphics/presentation/videoOut.cpp
+@@ -1007,6 +1007,7 @@ void VideoOutDriver::Impl::PresentThread(std::stop_token token) {
+ 			}
+ 		}
+ 		VblankEnd();
++		Common::DebugCounters::Add(Common::DebugCounters::Counter::Vblanks);
+ 
+ 		const auto frame_end = Common::Timer::QueryPerformanceCounter();
+ 		total_wait += static_cast<int64_t>(period) - static_cast<int64_t>(frame_end - frame_begin);
+diff --git a/src/graphics/presentation/window/swapchain.cpp b/src/graphics/presentation/window/swapchain.cpp
+index c802742..1bbc670 100644
+--- a/src/graphics/presentation/window/swapchain.cpp
++++ b/src/graphics/presentation/window/swapchain.cpp
+@@ -1083,7 +1083,6 @@ void Swapchain::Destroy() {
+ 	m_overlay_descriptors = nullptr;
+ 	m_overlay_sampler     = nullptr;
+ 	m_filter.Release(graphics.device);
+-	ReleaseFgUiImage();
+ 	ReleaseShotBuffer();
+ 	m_transfer_src = false;
+ 
+@@ -1111,6 +1110,9 @@ void Swapchain::Destroy() {
+ 			graphics.device.destroySwapchainKHR(m_handle, nullptr);
+ 		}
+ 	}
++	// After FrameGen::DestroySwapchain, which waits for AMD's presents on their own queue: they read
++	// this UI image (1.3.5, AMD frame-generation crash, hole 2: it was freed before that wait).
++	ReleaseFgUiImage();
+ 
+ 	m_fg_active          = false;
+ 	m_dlssg_active       = false;
+diff --git a/src/graphics/shader/recompiler/ShaderRecompiler.cpp b/src/graphics/shader/recompiler/ShaderRecompiler.cpp
+index bf2b24e..98c988c 100644
+--- a/src/graphics/shader/recompiler/ShaderRecompiler.cpp
++++ b/src/graphics/shader/recompiler/ShaderRecompiler.cpp
+@@ -597,6 +597,15 @@ bool ScalarClampOnly(uint64_t shader_hash, ShaderType stage) {
+ 	return ShaderSwitchSelects(text, shader_hash, stage);
+ }
+ 
++bool RelaxedFloat(uint64_t shader_hash, ShaderType stage) {
++	static const std::string text = [] {
++		auto value = ShaderSwitchText("KYTY_RELAXED_FLOAT");
++		std::printf("shader-recompiler: KYTY_RELAXED_FLOAT=%s\n", value.empty() ? "0" : value.c_str());
++		return value;
++	}();
++	return ShaderSwitchSelects(text, shader_hash, stage);
++}
++
+ bool UniformScalars(uint64_t shader_hash, ShaderType stage) {
+ 	static const std::string text = [] {
+ 		auto v = ShaderSwitchText("KYTY_UNIFORM_SCALARS");
+@@ -1168,6 +1177,10 @@ CompileResult CompileProgram(TranslateResult translated, const CompileOptions& o
+ 	                               .count()));
+ 	const bool replaced = ApplyShaderReplacement(ir, options.input_info, spirv);
+ 	if (!replaced) {
++		if (RelaxedFloat(ir.shader_hash, ir.stage)) {
++			// Only now: the lookup above goes by the exact translation.
++			spirv = Spirv::EmitProgram(ir, options.input_info, true);
++		}
+ 		RunLightweightSpirvOpt(spirv, GetSpirvOptMode());
+ 	}
+ 	// LocalSize of the module that will run (a replacement may change it); see shaders.cpp.
+diff --git a/src/graphics/shader/recompiler/ShaderRecompiler.h b/src/graphics/shader/recompiler/ShaderRecompiler.h
+index 267c3f2..feb123a 100644
+--- a/src/graphics/shader/recompiler/ShaderRecompiler.h
++++ b/src/graphics/shader/recompiler/ShaderRecompiler.h
+@@ -92,6 +92,11 @@ void SetDenormFlushF32(bool enabled);
+ // cannot prove them uniform, so it may keep them in uniform registers (spirvEmitterProgram.cpp,
+ // SelectUniformPins).
+ [[nodiscard]] bool UniformScalars(uint64_t shader_hash, ShaderType stage);
++// KYTY_RELAXED_FLOAT (off by default; values as KYTY_SCALAR_CLAMP): float min, max and med3 run as
++// the host's own instructions and 32-bit denormal inputs are not flushed. NaN results stay the
++// guest's; the sign of a zero and results from denormals may differ. Shader replacements are
++// looked up by the exact translation first, so they keep matching (KytyPS5 8dbee863).
++[[nodiscard]] bool RelaxedFloat(uint64_t shader_hash, ShaderType stage);
+ 
+ // A float bound for a 16-bit float format (half-float render targets, written storage images of
+ // 16-bit float formats) is clamped to the half range first, as the guest GPU's conversion (D3D's,
+diff --git a/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.cpp b/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.cpp
+index 7b5a0f9..d446c8e 100644
+--- a/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.cpp
++++ b/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.cpp
+@@ -540,8 +540,8 @@ Emitter::SpirvRequirements Emitter::AnalyzeProgramRequirements(const IR::Program
+ 	return requirements;
+ }
+ 
+-std::vector<uint32_t> EmitProgram(const IR::Program& program,
+-                                  ShaderStageInputInfo input_info) {
++std::vector<uint32_t> EmitProgram(const IR::Program& program, ShaderStageInputInfo input_info,
++                                  bool relaxed_float) {
+ 	using namespace Emitter;
+ 
+ 	if (program.stage != ShaderType::Compute && program.stage != ShaderType::Vertex &&
+@@ -558,6 +558,7 @@ std::vector<uint32_t> EmitProgram(const IR::Program& program,
+ 	                                   input_info.compute != nullptr && input_info.compute->lds_storage);
+ 	IR::ValidateProgram(program, true);
+ 	EmitterState state(program, input_info);
++	state.relaxed_float = relaxed_float;
+ 	const auto* workgroup = ShaderWorkgroupInput(program.stage, input_info);
+ 	const bool narrow_host =
+ 	    workgroup != nullptr && program.wave_size == 64u && workgroup->host_subgroup_size == 32u;
+@@ -874,6 +875,7 @@ std::vector<uint32_t> EmitProgram(const IR::Program& program,
+ 		std::unordered_set<const IR::Block*> sync_blocks;
+ 		{
+ 			EmitterState probe(program, input_info);
++			probe.relaxed_float    = relaxed_float;
+ 			probe.split_wave       = true;
+ 			probe.lane_count       = 1;
+ 			// The probe places every barrier the final emission will: waterfall reads follow the
+diff --git a/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.h b/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.h
+index b70dbb6..b449ace 100644
+--- a/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.h
++++ b/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.h
+@@ -17,8 +17,9 @@ public:
+ 	using std::runtime_error::runtime_error;
+ };
+ 
+-std::vector<uint32_t> EmitProgram(const IR::Program& program,
+-                                  ShaderStageInputInfo input_info);
++// relaxed_float: see ShaderRecompiler::RelaxedFloat.
++std::vector<uint32_t> EmitProgram(const IR::Program& program, ShaderStageInputInfo input_info,
++                                  bool relaxed_float = false);
+ 
+ // Set once at device creation: the device enabled VK_KHR_shader_maximal_reconvergence
+ // (KYTY_MAX_RECONVERGENCE). Guest waves leave scalar loops (V_READFIRSTLANE waterfalls,
+diff --git a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAlu.cpp b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAlu.cpp
+index 43cc7ff..b007aaf 100644
+--- a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAlu.cpp
++++ b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAlu.cpp
+@@ -1,6 +1,9 @@
+ #include "graphics/shader/recompiler/backend/spirv/spirvEmitterInstructions.h"
+ 
++#include <algorithm>
+ #include <array>
++#include <bit>
++#include <cmath>
+ 
+ namespace Libs::Graphics::ShaderRecompiler::Spirv::Emitter {
+ namespace {
+@@ -213,7 +216,34 @@ uint32_t EmitFPMad32(EmitterState& state, uint32_t a, uint32_t b, uint32_t c) {
+ 	return sum;
+ }
+ 
+-uint32_t EmitFPMedTri32(EmitterState& state, uint32_t a, uint32_t b, uint32_t c) {
++uint32_t EmitFPMedTri32(ValueEmitContext& ctx, const IR::Inst& inst) {
++	auto&      state = ctx.state;
++	const auto a     = ctx.Arg(inst, 0);
++	const auto b     = ctx.Arg(inst, 1);
++	const auto c     = ctx.Arg(inst, 2);
++	if (state.relaxed_float) {
++		// Between two constants: a clamp. A NaN value gives the lower one, as the guest's minimum
++		// of the other two does.
++		for (size_t value = 0; value < 3; value++) {
++			const auto x = inst.Arg((value + 1) % 3);
++			const auto y = inst.Arg((value + 2) % 3);
++			if (!x.IsImmediate() || !y.IsImmediate() || std::isnan(x.F32Value()) ||
++			    std::isnan(y.F32Value())) {
++				continue;
++			}
++			const auto low  = std::bit_cast<uint32_t>(std::min(x.F32Value(), y.F32Value()));
++			const auto high = std::bit_cast<uint32_t>(std::max(x.F32Value(), y.F32Value()));
++			const auto id   = value == 0 ? a : value == 1 ? b : c;
++			return EmitMinMaxF32Value(state,
++			                          EmitMinMaxF32Value(state, id, ConstantF32(state, low), true),
++			                          ConstantF32(state, high), false);
++		}
++		// The smallest of the pairs' maxima; a NaN gives the minimum of the other two.
++		const auto ab = EmitMinMaxF32Value(state, a, b, true);
++		const auto bc = EmitMinMaxF32Value(state, b, c, true);
++		const auto ac = EmitMinMaxF32Value(state, a, c, true);
++		return EmitMinMaxF32Value(state, EmitMinMaxF32Value(state, ab, bc, false), ac, false);
++	}
+ 	const auto min_ab   = EmitMinMaxF32Value(state, a, b, false);
+ 	const auto min3     = EmitMinMaxF32Value(state, min_ab, c, false);
+ 	const auto max_ab   = EmitMinMaxF32Value(state, a, b, true);
+@@ -442,6 +472,11 @@ uint32_t EmitFPSaturateF16x2(EmitterState& state, uint32_t value) {
+ 
+ uint32_t EmitFPSaturate32(EmitterState& state, uint32_t arg0) {
+ 	const auto zero = ConstantF32(state, 0);
++	if (state.relaxed_float) {
++		// NClamp gives 0 for NaN.
++		return EmitExt(state, TypeF32(state), GLSLstd450NClamp,
++		               {arg0, zero, ConstantF32(state, 0x3f800000u)});
++	}
+ 	const auto clamped = EmitExt(state, TypeF32(state), GLSLstd450FClamp,
+ 	                             {arg0, zero, ConstantF32(state, 0x3f800000u)});
+ 	// The accepted VS/PS register contract requires DX10_CLAMP=1 (shader.cpp).
+diff --git a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAluHelpers.cpp b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAluHelpers.cpp
+index 2097359..3a7d212 100644
+--- a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAluHelpers.cpp
++++ b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAluHelpers.cpp
+@@ -198,6 +198,9 @@ uint32_t EmitMinMaxF32Value(EmitterState& state, uint32_t lhs, uint32_t rhs, boo
+ 	const auto native = state.builder.AllocateId();
+ 	state.builder.AddFunction(spv::OpExtInst, TypeF32(state), native, GlslStd450(state),
+ 	                          max_value ? GLSLstd450NMax : GLSLstd450NMin, lhs, rhs);
++	if (state.relaxed_float) {
++		return native;
++	}
+ 	const auto lhs_bits  = EmitBitcastF32ToU32(state, lhs);
+ 	const auto rhs_bits  = EmitBitcastF32ToU32(state, rhs);
+ 	const auto both_zero = EmitCompareU32Constant(
+@@ -210,6 +213,9 @@ uint32_t EmitMinMaxF32Value(EmitterState& state, uint32_t lhs, uint32_t rhs, boo
+ }
+ 
+ uint32_t EmitFlushF32DenormToSignedZero(EmitterState& state, uint32_t value) {
++	if (state.relaxed_float) {
++		return value;
++	}
+ 	// A zero exponent field means a zero or a denormal. Keeping only the sign bit gives the same
+ 	// zero for a zero and flushes a denormal to the zero of its sign, so no zero test is needed.
+ 	const auto bits          = Unary(state, spv::OpBitcast, TypeU32(state), value);
+@@ -226,7 +232,7 @@ uint32_t EmitTrigCycleF32(EmitterState& state, uint32_t src, bool preserve_signe
+ 	const auto reduced = state.builder.AllocateId();
+ 	state.builder.AddFunction(spv::OpExtInst, TypeF32(state), reduced, GlslStd450(state),
+ 	                          GLSLstd450Fract, src);
+-	if (!preserve_signed_zero) {
++	if (!preserve_signed_zero || state.relaxed_float) {
+ 		return reduced;
+ 	}
+ 	const auto bits = Unary(state, spv::OpBitcast, TypeU32(state), src);
+diff --git a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInstructions.h b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInstructions.h
+index d90cc36..8c385a6 100644
+--- a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInstructions.h
++++ b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInstructions.h
+@@ -253,7 +253,7 @@ uint32_t EmitFPMin64(EmitterState& state, uint32_t arg0, uint32_t arg1);
+ uint32_t EmitFPMax64(EmitterState& state, uint32_t arg0, uint32_t arg1);
+ uint32_t EmitFPMinTri32(EmitterState& state, uint32_t arg0, uint32_t arg1, uint32_t arg2);
+ uint32_t EmitFPMaxTri32(EmitterState& state, uint32_t arg0, uint32_t arg1, uint32_t arg2);
+-uint32_t EmitFPMedTri32(EmitterState& state, uint32_t arg0, uint32_t arg1, uint32_t arg2);
++uint32_t EmitFPMedTri32(ValueEmitContext& ctx, const IR::Inst& inst);
+ uint32_t EmitFPRecip32(EmitterState& state, uint32_t arg0);
+ uint32_t EmitFPRecipIFlag32(EmitterState& state, uint32_t arg0);
+ uint32_t EmitFPRecipSqrt32(EmitterState& state, uint32_t arg0);
+diff --git a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInternal.h b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInternal.h
+index b6179e3..c09d305 100644
+--- a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInternal.h
++++ b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInternal.h
+@@ -125,6 +125,7 @@ struct EmitterState {
+ 	uint32_t                                         tess_patch_base     = 0;
+ 
+ 	const SpirvRequirements                          requirements;
++	bool                                             relaxed_float           = false;
+ 	uint32_t                                         lane_count              = 1;
+ 	uint32_t                                         lane_half               = 0;
+ 	// lane_count == 2: values equal in both wave halves, emitted once in half 0.
+diff --git a/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp b/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp
+index 916d2f1..15b5c85 100644
+--- a/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp
++++ b/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp
+@@ -8,6 +8,7 @@
+ #include "graphics/shader/recompiler/ir/ShaderIR.h"
+ #include "graphics/shader/recompiler/ir/passes/BindingLayout.h"
+ #include "graphics/shader/shaderBindings.h"
++#include "kernel/memory.h"
+ 
+ #include <algorithm>
+ #include <cstdio>
+@@ -249,9 +250,15 @@ bool ReadScalarTable(uint64_t base, uint64_t size, uint64_t dynamic_offset,
+ 	}
+ 	const auto address = base + offset;
+ 	const auto prefix = words.first(count);
+-	return prefix.size_bytes() - 1u <= AddressMask - address &&
+-	       runtime.read_specialization_memory != nullptr &&
+-	       runtime.read_specialization_memory(SpecializationUserdata(runtime), address, prefix);
++	if (prefix.size_bytes() - 1u > AddressMask - address) {
++		return false;
++	}
++	if (runtime.read_specialization_memory != nullptr &&
++	    runtime.read_specialization_memory(SpecializationUserdata(runtime), address, prefix)) {
++		return true;
++	}
++	Libs::LibKernel::Memory::ReadGuestOnGpuThread(address, prefix.data(), prefix.size_bytes());
++	return true;
+ }
+ 
+ // Plan roots for the Value-based SrtWalker and the node-based SrtEvaluator.
+@@ -1391,7 +1398,12 @@ private:
+ 	};
+ 
+ 	bool Exact(uint64_t address, std::span<uint32_t> values) const {
+-		return m_source.read_specialization_memory(SpecializationUserdata(m_source), address, values);
++		if (m_source.read_specialization_memory != nullptr &&
++		    m_source.read_specialization_memory(SpecializationUserdata(m_source), address, values)) {
++			return true;
++		}
++		Libs::LibKernel::Memory::ReadGuestOnGpuThread(address, values.data(), values.size_bytes());
++		return true;
+ 	}
+ 
+ 	bool Read(uint64_t address, std::span<uint32_t> values) {
+@@ -1467,7 +1479,11 @@ private:
+ 	};
+ 
+ 	bool Exact(uint64_t address, std::span<uint32_t> values) const {
+-		return m_source.read_memory(m_source.userdata, address, values);
++		if (m_source.read_memory != nullptr && m_source.read_memory(m_source.userdata, address, values)) {
++			return true;
++		}
++		Libs::LibKernel::Memory::ReadGuestOnGpuThread(address, values.data(), values.size_bytes());
++		return true;
+ 	}
+ 
+ 	bool Read(uint64_t address, std::span<uint32_t> values) {
+diff --git a/src/kernel/memoryAddressSpace.inc b/src/kernel/memoryAddressSpace.inc
+index f10370c..3b97c09 100644
+--- a/src/kernel/memoryAddressSpace.inc
++++ b/src/kernel/memoryAddressSpace.inc
+@@ -1248,6 +1248,7 @@ private:
+ #if KYTY_PLATFORM == KYTY_PLATFORM_WINDOWS
+ 		constexpr uint64_t MinimumRegionSize = 0x1000000;
+ 		const auto         process           = GetCurrentProcess();
++		uint32_t           retries           = 0;
+ 		for (const auto& [guest_start, guest_end]: regions) {
+ 			auto next_addr = guest_start;
+ 			while (next_addr < guest_end) {
+@@ -1268,6 +1269,14 @@ private:
+ 					auto* ptr = VirtualAlloc2(
+ 					    process, reinterpret_cast<void*>(reserve_start), reserve_end - reserve_start,
+ 					    MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS, nullptr, 0);
++					if (ptr == nullptr && retries < 100) {
++						// Another thread (an overlay, a driver) took a piece after the look: look again
++						// and reserve around it, as around anything that was there before.
++						retries++;
++						std::printf("guest address space changed at 0x%016" PRIx64 ", looking again (%u)\n",
++						            reserve_start, retries);
++						continue;
++					}
+ 					if (reinterpret_cast<uint64_t>(ptr) != reserve_start) {
+ 						EXIT("failed to reserve guest address space at 0x%016" PRIx64
+ 						     ", size 0x%016" PRIx64 "\n",
+diff --git a/src/kernel/pthread.cpp b/src/kernel/pthread.cpp
+index 789341e..af2854f 100644
+--- a/src/kernel/pthread.cpp
++++ b/src/kernel/pthread.cpp
+@@ -6,10 +6,12 @@
+ #include "common/debugCounters.h"
+ #include "common/emulatorConfig.h"
+ #include "common/hostException.h"
++#include "common/lastWords.h"
+ #include "common/logging/log.h"
+ #include "common/profiler.h"
+ #include "common/singleton.h"
+ #include "common/stringUtils.h"
++#include "common/switches.h"
+ #include "common/threads.h"
+ #include "common/timer.h"
+ #include "kernel/memory.h"
+@@ -813,14 +815,41 @@ bool TestGuestStackOwnerLifecycle(uint64_t* first_address, uint64_t* second_addr
+ }
+ #endif
+ 
+-static KYTY_SYSV_ABI void* RunOnGuestStack(void* arg, pthread_entry_func_t func, void* stack_top) {
++static KYTY_SYSV_ABI void* RunOnGuestStack(void* arg, pthread_entry_func_t func, void* stack_top,
++                                           uintptr_t stack_limit) {
+ #if defined(__x86_64__) || defined(_M_X64)
++	// KYTY_GUEST_STACK_BOUNDS (default on, 0 = off): while guest code runs, the TEB stack bounds
++	// name the guest stack. Windows 11 26H2 fails a context restore outside them (0xC0000409).
++	static const bool guest_stack_bounds = [] {
++		const char* text = KYTY_GETENV("KYTY_GUEST_STACK_BOUNDS");
++		return text == nullptr || text[0] != '0';
++	}();
++	static const bool verify_guest_stack_bounds = [] {
++		const char* text = KYTY_GETENV("KYTY_VERIFY_GUEST_STACK_BOUNDS");
++		return text != nullptr && text[0] == '1';
++	}();
+ 	void*      ret = nullptr;
+ 	const auto aligned_stack_top =
+ 	    reinterpret_cast<uintptr_t>(stack_top) & ~static_cast<uintptr_t>(0x0f);
+ 	const auto guest_rsp = aligned_stack_top - 2u * sizeof(uintptr_t);
+ 	const auto guest_rbp = guest_rsp;
+ 
++	// StackBase (gs:0x08) is the high end, StackLimit (gs:0x10) the low end of the guest stack.
++	const bool set_bounds = guest_stack_bounds && stack_limit != 0;
++	uintptr_t  guest_gs8  = 0;
++	uintptr_t  guest_gs10 = 0;
++	if (set_bounds) {
++		guest_gs8  = aligned_stack_top;
++		guest_gs10 = stack_limit;
++		if (verify_guest_stack_bounds &&
++		    (guest_gs8 <= guest_gs10 || guest_rsp < guest_gs10 || guest_rsp >= guest_gs8)) {
++			LOGF("guest-stack-bounds: verify wrong: base = 0x%016" PRIx64
++			     ", limit = 0x%016" PRIx64 ", rsp = 0x%016" PRIx64 "\n",
++			     static_cast<uint64_t>(guest_gs8), static_cast<uint64_t>(guest_gs10),
++			     static_cast<uint64_t>(guest_rsp));
++		}
++	}
++
+ 	auto* guest_root_frame = reinterpret_cast<uintptr_t*>(guest_rbp);
+ 	guest_root_frame[0]    = 0;
+ 	guest_root_frame[1]    = 0;
+@@ -859,6 +888,9 @@ static KYTY_SYSV_ABI void* RunOnGuestStack(void* arg, pthread_entry_func_t func,
+ 	}
+ 
+ 	// The guest ABI expects the entry argument in rdi and a 16-byte aligned stack before call.
++#if KYTY_PLATFORM == KYTY_PLATFORM_WINDOWS
++	Common::LastWords::SetGuestStack(set_bounds);
++#endif
+ #if defined(__APPLE__)
+ 	// Keep inputs out of r12/r13.
+ 	register uintptr_t guest_rsp_reg asm("r14") = guest_rsp;
+@@ -881,21 +913,28 @@ static KYTY_SYSV_ABI void* RunOnGuestStack(void* arg, pthread_entry_func_t func,
+ 	               "xmm12", "xmm13", "xmm14", "xmm15");
+ #else
+ 	// PthreadExit resumes at this frame, so all four saved registers stay on the host stack.
+-	asm volatile("pushq %%r12\n\t"
++	// All inputs are read first, into clobbered registers: r12-r15 are only saved by the pushes
++	// (on Windows never clobbered), so the compiler may put an input there.
++	asm volatile("movq %[guest_rsp], %%r8\n\t"
++	             "movq %[guest_rbp], %%r9\n\t"
++#if KYTY_PLATFORM == KYTY_PLATFORM_WINDOWS
++	             "movq %[guest_gs8], %%rcx\n\t"
++	             "movq %[guest_gs10], %%rdx\n\t"
++#endif
++	             "pushq %%r12\n\t"
+ 	             "pushq %%r13\n\t"
+ 	             "pushq %%r14\n\t"
+ 	             "pushq %%r15\n\t"
+ #if KYTY_PLATFORM == KYTY_PLATFORM_WINDOWS
+ 	             "movq %%gs:0x08, %%r14\n\t"
+ 	             "movq %%gs:0x10, %%r15\n\t"
+-	             "xorq %%rcx, %%rcx\n\t"
+ 	             "movq %%rcx, %%gs:0x08\n\t"
+-	             "movq %%rcx, %%gs:0x10\n\t"
++	             "movq %%rdx, %%gs:0x10\n\t"
+ #endif
+ 	             "movq %%rsp, %%r12\n\t"
+ 	             "movq %%rbp, %%r13\n\t"
+-	             "movq %[guest_rsp], %%rsp\n\t"
+-	             "movq %[guest_rbp], %%rbp\n\t"
++	             "movq %%r8, %%rsp\n\t"
++	             "movq %%r9, %%rbp\n\t"
+ 	             "callq *%%rsi\n\t"
+ 	             "movq %%r13, %%rbp\n\t"
+ 	             "movq %%r12, %%rsp\n\t"
+@@ -910,6 +949,7 @@ static KYTY_SYSV_ABI void* RunOnGuestStack(void* arg, pthread_entry_func_t func,
+ 	             : "=a"(ret), "+D"(arg), "+S"(func)
+ 	             : [guest_rsp] "r"(guest_rsp), [guest_rbp] "r"(guest_rbp)
+ #if KYTY_PLATFORM == KYTY_PLATFORM_WINDOWS
++	               , [guest_gs8] "r"(guest_gs8), [guest_gs10] "r"(guest_gs10)
+ 	             : "cc", "memory", "rcx", "rdx", "r8", "r9", "r10", "r11", "xmm0", "xmm1", "xmm2",
+ 	               "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11",
+ 	               "xmm12", "xmm13", "xmm14", "xmm15");
+@@ -918,6 +958,9 @@ static KYTY_SYSV_ABI void* RunOnGuestStack(void* arg, pthread_entry_func_t func,
+ 	               "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10",
+ 	               "xmm11", "xmm12", "xmm13", "xmm14", "xmm15");
+ #endif
++#endif
++#if KYTY_PLATFORM == KYTY_PLATFORM_WINDOWS
++	Common::LastWords::SetGuestStack(false);
+ #endif
+ 
+ 	g_guest_entry_return_rsp = 0;
+@@ -3233,7 +3276,8 @@ static void* RunThread(void* arg) {
+ 	auto* stack_top = reinterpret_cast<void*>(
+ 	    (reinterpret_cast<uintptr_t>(thread->attr->stack_addr) + thread->attr->stack_size) &
+ 	    ~static_cast<uintptr_t>(0x0f));
+-	ret = RunOnGuestStack(thread->arg, thread->entry, stack_top);
++	ret = RunOnGuestStack(thread->arg, thread->entry, stack_top,
++	                      reinterpret_cast<uintptr_t>(thread->attr->stack_addr));
+ 
+ 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
+ 	pthread_cleanup_pop(1);
+diff --git a/src/main.cpp b/src/main.cpp
+index c457c84..1aab822 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -333,6 +333,12 @@ static void ApplyTitleProfile(RunOptions& options, const std::string& title_id)
+ 		// The title (2026-10-18). Job threads keep a pointer in the red zone that the emulator's fault
+ 		// handling overwrites: null write at 0x900e7170d after the first cutscene without protection.
+ 		options.config.red_zone_protection_enabled = true;
++		// AMD/Intel (non-NVIDIA): portability.cpp gates the barrier switches the profile and the
++		// launch scripts set (GLOBAL_BARRIER_LITE, SHADER_BARRIER_NARROW, UPLOAD/FILL_BATCH_NARROW,
++		// TILER/UPSCALER_BARRIER_NARROW) off by default (portability: gated=[...]); the "safe" tier
++		// enables the ones portability.cpp marks spec-correct on AMD/Intel. KYTY_PORTABILITY_TIER=default
++		// restores the gated behaviour for an A/B.
++		KYTY_SET_DEFAULT_SWITCH("KYTY_PORTABILITY_TIER", "safe");
+ 		// The timestamp scale stays at its configured value (100 by default).
+ 		// The interim 200 of 2026-10-18 kept the dynamic resolution on one step.
+ 		// A frame of ~29 ms waited for the second vblank (fixed 30 fps): show it when ready
+diff --git a/ufc6/launcher/launch.c b/ufc6/launcher/launch.c
+index 5a30c6f..cdd5341 100644
+--- a/ufc6/launcher/launch.c
++++ b/ufc6/launcher/launch.c
+@@ -198,6 +198,9 @@ const LaunchOpt LOPTS[NLOPTS] = {
+     { "diag", L"Diagnostics log",
+       L"Log 30-second GPU drain stats and nvidia-smi clocks/temps to _Logs.",
+       NULL, LTAB_ADVANCED, LK_TOGGLE, 1, 1, 0, 1, 1, 0, { 0 } },
++    { "crash_report", L"Crash report mode",
++      L"If the game crashes, the log names the exact GPU step. Costs about 13% FPS: turn it on only to send us a crash log.",
++      NULL, LTAB_ADVANCED, LK_TOGGLE, 1, 0, 0, 1, 1, 0, { 0 } },
+     { "async_pipe", L"Async pipelines",
+       L"Skip draws whose pipeline is still compiling instead of stalling.",
+       L"Performance: High", LTAB_ADVANCED, LK_TOGGLE, 0, 1, 0, 1, 1, 0, { 0 } },
+@@ -370,7 +373,7 @@ void LaunchDetectDefaultPaths(LaunchConfig *cfg, int overwriteExisting)
+         TrimTrailingSlash(cfg->runDir);
+     }
+     if (overwriteExisting || !cfg->gameDir[0]) {
+-        if (DirExists(L"<game>")) lstrcpynW(cfg->gameDir, L"<game>", MAX_PATH);
++        if (DirExists(L"E:\\Games\\ufc 6 (2)")) lstrcpynW(cfg->gameDir, L"E:\\Games\\ufc 6 (2)", MAX_PATH);
+         else _snwprintf(cfg->gameDir, MAX_PATH, L"%s\\Games\\UFC 6", home);
+         cfg->gameDir[MAX_PATH - 1] = 0;
+         TrimTrailingSlash(cfg->gameDir);
+@@ -1167,14 +1170,31 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
+         { L"KYTY_DETILE_DIRECT", L"1" }, { L"KYTY_DESC_POOL_PREALLOC", L"1" }, { L"KYTY_LATE_UPLOAD_JOIN", L"1" },
+         { L"KYTY_PM4_FAST_REGS", L"2" }, { L"KYTY_DRAW_LEAN", L"2" }, { L"KYTY_COMPUTE_ADOPT_FAST", L"2" },
+         { L"KYTY_BIND_PLAN", L"2" }, { L"KYTY_GPU_MARK_SKIP", L"2" }, { L"KYTY_REBIND_TIGHT", L"1" },
+-        { L"KYTY_IMAGE_REFRESH_NARROW", L"1" }, { L"KYTY_UNMAP_DRAIN_NEEDED", L"3" }, { L"KYTY_GPU_READ_QUEUE", L"0" },
+-        /* read queue off: every slow ray-traced menu had it on (8 starts), none of ~85 with it off; it does not know of writes by address */
++        { L"KYTY_IMAGE_REFRESH_NARROW", L"1" }, { L"KYTY_UNMAP_DRAIN_NEEDED", L"3" }, { L"KYTY_GPU_READ_QUEUE", L"1" },
++        /* 1.3.5: read queue on again. The slow ray-traced menu it caused is repaired (engine 4577a8fe writers by address,
++           5b10e66c published reads no longer in flight); fights 20261215_224225: 57.2-57.7 fps, p99 22.5-23.0 ms
++           against 49-52 fps, p99 26-34 ms with it off. Untested on AMD. */
+         { L"KYTY_CORE_KEEP_OTHERS", L"1" },
+         /* full graphics cards (8 GB): the buffer cleanup waits for the GPU once in 30 frames, not in every frame */
+-        { L"KYTY_GC_DIRTY_INTERVAL", L"30" } };
++        { L"KYTY_GC_DIRTY_INTERVAL", L"30" },
++        /* 1.3.5: the Pro ray-tracing sort holds its pages before it runs, so no sort waits up to 0.5 s for a lost result
++           (the user's two test sessions 2026-12-15, 28 + 13 min: 0 freezes over 150 ms; 25 of 29 older logs had them) */
++        { L"KYTY_SORT_PREFETCH", L"1" } };
+     for (int i = 0; i < (int)(sizeof SET / sizeof SET[0]); i++) Env(SET[i][0], SET[i][1]);
+     Env(L"KYTY_FSR_VERSION", v[LO_PRO] == 2 && v[LO_FSRVER] ? L"3" : NULL);
+ 
++    /* 1.3.5 AMD diagnostics (the user 2026-12-16: slow motion, flashing and the frame-generation crash on AMD cards). Replays
++       on our card: no FPS cost (42.2 / 42.4 against 41.7 / 40.4 fps). Pacing every 120 flips, latency stages and stalled GPU
++       queues every 5 s, AMD's own error checks in FSR and frame generation, the address of a lost device. */
++    LaunchPc pc;
++    LaunchDetectPc(v, cfg, &pc);
++    static const wchar_t *const AMD_DIAG[] = { L"KYTY_DEBUG_PACING", L"KYTY_DEBUG_LATENCY", L"KYTY_DEBUG_QUEUES", L"KYTY_FSR_LOG",
++                                               L"KYTY_FRAMEGEN_LOG", L"KYTY_DEBUG_DEVICE_FAULT_LITE" };
++    for (int i = 0; i < (int)(sizeof AMD_DIAG / sizeof AMD_DIAG[0]); i++) Env(AMD_DIAG[i], pc.vendor == 0x1002 ? L"1" : NULL);
++    /* Crash report mode (any card): the lost device names its draw or dispatch; a marker per draw, about 13% FPS in replays
++       (34.8 / 36.7 against 41.7 / 40.4 fps). */
++    Env(L"KYTY_DEBUG_GPU_CHECKPOINTS", v[LO_CRASHREP] ? L"1" : NULL);
++
+     /* Test hook for switch bisects: <runDir>\launcher-env.txt, one KYTY_NAME=value per line (# = comment,
+        empty value = unset), applied after everything above. */
+     wchar_t envFile[MAX_PATH];
+@@ -1928,7 +1948,7 @@ int LaunchSelfTest(void)
+ 
+     /* 4. Command-line builder verifies all new emulator flags */
+     LaunchConfig cfg; ZeroMemory(&cfg, sizeof cfg);
+-    wcscpy(cfg.runDir, L"C:\\kyty\\run"); wcscpy(cfg.gameDir, L"<games>\\UFC6");
++    wcscpy(cfg.runDir, L"C:\\kyty\\run"); wcscpy(cfg.gameDir, L"E:\\Games\\UFC6");
+     wcscpy(cfg.userName, L"Champ01");
+     for (int i = 0; i < NLOPTS; i++) tv[i] = LOPTS[i].def;
+     tv[LO_WINDOW] = 1; tv[LO_WINSIZE] = 3; tv[LO_PRESENT] = 1; tv[LO_HDR] = 1; tv[LO_GPU] = 2;
+@@ -1965,6 +1985,7 @@ int LaunchSelfTest(void)
+     if (strcmp(LOPTS[LO_ONLINE].id, "online") || LOPTS[LO_ONLINE].def != 0) return 9040;   /* Online mode starts off */
+     if (strcmp(LOPTS[LO_TWO_PLAYERS].id, "two_players") || LOPTS[LO_TWO_PLAYERS].def != 0 || LOPTS[LO_TWO_PLAYERS].tab != LTAB_CONTROLS) return 9046;
+     if (strcmp(LOPTS[LO_FSRVER].id, "fsr_ver") || LOPTS[LO_FSRVER].def != 0 || LOPTS[LO_FSRVER].nvals != 2) return 9047;
++    if (strcmp(LOPTS[LO_CRASHREP].id, "crash_report") || LOPTS[LO_CRASHREP].def != 0 || LOPTS[LO_CRASHREP].tab != LTAB_ADVANCED) return 9048;   /* costs FPS: off */
+     {   /* a crashed engine's CPU sets are taken back, others stay; this process plays the other program */
+         wchar_t tmp[MAX_PATH], file[MAX_PATH]; ULONG sz = 0, ids[2], got[8], cnt = 0;
+         GetSystemCpuSetInformation(NULL, 0, &sz, GetCurrentProcess(), 0);
+@@ -1987,9 +2008,13 @@ int LaunchSelfTest(void)
+         LaunchConfig xcfg; ZeroMemory(&xcfg, sizeof xcfg);
+         wcscpy(xcfg.runDir, L"C:\\Users\\Demo\\kyty-ufc6\\run");
+         LaunchDetectDefaultPaths(&xcfg, 0);
++#ifdef UFC6_PUBLIC
++        if (xcfg.x20Dir[0]) return 9017;   /* the public build has no X20 support: the folder stays empty (LaunchDetectDefaultPaths) */
++#else
+         if (wcscmp(xcfg.x20Dir, L"C:\\Users\\Demo\\kyty-ufc6")) return 9017;
++#endif
+         wchar_t xcmd[1024];
+-        BuildX20CommandLine(xcfg.x20Dir, L"Local\\UFC6-Cheats-x20-stop-1", xcmd, 1024);
++        BuildX20CommandLine(L"C:\\Users\\Demo\\kyty-ufc6", L"Local\\UFC6-Cheats-x20-stop-1", xcmd, 1024);
+         if (!wcsstr(xcmd, L"\"C:\\Users\\Demo\\kyty-ufc6\\.venv\\Scripts\\python.exe\" -m x20_daemon --config \"C:\\Users\\Demo\\kyty-ufc6\\config.json\" --stop-event Local\\UFC6-Cheats-x20-stop-1"))
+             return 9018;
+     }
+diff --git a/ufc6/launcher/launch.h b/ufc6/launcher/launch.h
+index 2cbdbfc..ce2b257 100644
+--- a/ufc6/launcher/launch.h
++++ b/ufc6/launcher/launch.h
+@@ -86,6 +86,7 @@ enum {
+     LO_ENGINE,
+     LO_OVERLAY,
+     LO_DIAG,
++    LO_CRASHREP,
+     LO_ASYNC_PIPE,
+     LO_SHADER_PRE,
+     LO_X20,
+diff --git a/ufc6/launcher/make_release.py b/ufc6/launcher/make_release.py
+index ac0a033..b9dd5c3 100644
+--- a/ufc6/launcher/make_release.py
++++ b/ufc6/launcher/make_release.py
+@@ -86,6 +86,13 @@ the frames shown and the real ones, or that frame generation is not running.
+ AMD GPUS
+ The optimized shaders now load on AMD GPUs too (tested in replay on RDNA2 integrated graphics only).
+ On Radeon RX 6000 cards one of them, which crashed AMD's shader compiler in the intro videos, is left out.
++MORE LOGGING ON AMD CARDS (new in 1.3.5): on AMD graphics cards this version writes much more to the play log than
++earlier versions: how evenly frames reach the screen, how long each step of a frame takes, GPU work that gets stuck,
++and AMD's own error checks in FSR and frame generation. We need it to find and fix the slow-motion fights, the
++flashing and the frame generation crash on AMD cards. It did not lower the frame rate in our tests, but it is heavier
++than before and may cost some FPS on your PC. Please leave it on and send your log with "Report a problem".
++New setting, any card: Settings > Advanced > Crash report mode (off by default). If the game crashes, turn it on, play
++until it crashes and send the log: it then names the exact GPU step. It costs about 13% FPS, so turn it off after.
+ {amd_note}
+ PARSECTAGON ONLINE (overlay by thyaguster)
+ The Parsectagon overlay is included: Casual, Ranked and Championship online lobbies, blood presets, rulesets
+@@ -125,6 +132,9 @@ Screen tearing with the Mailbox setting should be gone: on AMD it uses VSync (Fi
+ Fixed since v1.3.3 (it was already in the AMD testing builds): the crash in AMD's driver (amdvlk64.dll) while shaders are built, in the intro videos or
+ while loading the main menu; and two problems that could make the game freeze while loading the first 3D scene.
+ Also fixed, new in this build: a second crash in the same AMD driver file, while the game copies images.
++New in 1.3.5: two places that could crash with AMD FSR frame generation are fixed (when the picture size changes
++during play, and when the window closes or changes size). We are not sure yet that these were the crash players saw:
++if it still crashes, turn on Crash report mode and send the log.
+ Known problem: on an RX 6700 XT the graphics card can still stop responding now and then, which closes the game.
+ The cause is not known yet. This build writes more about it to the log, so please send a report if it happens.
+ If it crashes or freezes, use "Report a problem" in the launcher and tell us your card and how far you got.
+diff --git a/ufc6/launcher/ui.cpp b/ufc6/launcher/ui.cpp
+index b0b1890..bd3890e 100644
+--- a/ufc6/launcher/ui.cpp
++++ b/ufc6/launcher/ui.cpp
+@@ -1825,7 +1825,7 @@ static void DemoData(void)
+     LaunchApplyPreset(LPRE_HIGH, g_lv, 0);
+     g_lv[LO_PRO] = 1; g_lv[LO_FG] = 2;   /* demo shows the NVIDIA frame generation setup */
+     wcscpy(g_cfg.runDir, L"C:\\Users\\Demo\\kyty-ufc6\\run");
+-    wcscpy(g_cfg.gameDir, L"<games>\\UFC 6");
++    wcscpy(g_cfg.gameDir, L"E:\\Games\\UFC 6");
+     wcscpy(g_cfg.dlssDir, L"C:\\Users\\Demo\\PORTHEON-5.1.1\\games\\UFC6\\novo\\dlss");
+     wcscpy(g_cfg.shaderDir, L"C:\\Users\\Demo\\kyty-ufc6\\lab\\study5\\replace");
+     wcscpy(g_cfg.x20Dir, L"C:\\Users\\Demo\\kyty-ufc6");
