@@ -167,3 +167,6 @@ hardcoded local paths in the launcher patch.
 - Rewrote `source/build.ps1`: imports `vcvars64.bat`, requires Ninja, builds emulator with `-DKYTY_BUILD_LAUNCHER=OFF` by default, optional `-WithLauncher -QtRoot`, `-LlvmBin`, `-DryRun`. Verified with `-DryRun` on this machine after import.
 - Shipped release `kyty_emulator.exe` embedded build paths were sanitized to generic equal-length `C:\CI\build\agent...` prefixes (strings only, binary size unchanged; no personal path remains in shipped binaries).
 - Hardcoded `E:\Games\...` / `C:\Users\Demo...` are launcher defaults from the fork patch; not used by `jogar.ps1` and contain no real user identity. A future source commit can replace them with generic placeholders.
+
+## Launcher native integration (2026-12-21)
+-  now applies the AMD RDNA1 profile env vars and uses  as  when present (built  513,024 B; source patch refreshed).

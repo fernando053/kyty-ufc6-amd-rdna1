@@ -2391,7 +2391,7 @@ index c457c84..1aab822 100644
  		// The interim 200 of 2026-10-18 kept the dynamic resolution on one step.
  		// A frame of ~29 ms waited for the second vblank (fixed 30 fps): show it when ready
 diff --git a/ufc6/launcher/launch.c b/ufc6/launcher/launch.c
-index 5a30c6f..cdd5341 100644
+index 5a30c6f..f6376eb 100644
 --- a/ufc6/launcher/launch.c
 +++ b/ufc6/launcher/launch.c
 @@ -198,6 +198,9 @@ const LaunchOpt LOPTS[NLOPTS] = {
@@ -2448,7 +2448,35 @@ index 5a30c6f..cdd5341 100644
      /* Test hook for switch bisects: <runDir>\launcher-env.txt, one KYTY_NAME=value per line (# = comment,
         empty value = unset), applied after everything above. */
      wchar_t envFile[MAX_PATH];
-@@ -1928,7 +1948,7 @@ int LaunchSelfTest(void)
+@@ -1205,7 +1225,26 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
+     if (out == INVALID_HANDLE_VALUE) { _snwprintf(msg, n, L"Could not create the log %s", log); return 6; }
+ 
+     static wchar_t cmd[4096];
+-    BuildCommandLine(v, cfg, exePath, outPatch, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), cmd, 4096);
++    /* AMD RDNA1 package defaults: apply the tuned profile and 01.004 visual patch when shipped beside the launcher. */
++    Env(L"KYTY_TRINITY_MODE", L"0");
++    Env(L"KYTY_PORTABILITY_TIER", L"default");
++    Env(L"KYTY_PORTABILITY_FORCE", L"1");
++    Env(L"KYTY_DCE_PLAN_ROOTS", L"1");
++    Env(L"KYTY_DCE_PLAN_ROOTS_HASHES", L"47e9336dc80f381f,a8faef16ddd2db27");
++    Env(L"KYTY_PRO_SKIP_SHADERS", L"939730bf775eaf46,4136896e866848ff");
++    Env(L"KYTY_DEBUG_SKIP_SHADERS", NULL);
++    Env(L"KYTY_SHADOW_INTERVAL", L"0");
++    Env(L"KYTY_FSR_SHARPNESS", L"1.0");
++    Env(L"KYTY_FSR_VERSION", L"3");
++    if (PathExists(fsrDir)) Env(L"KYTY_FSR_DIR", fsrDir);
++    static const wchar_t *const OFF[] = { L"KYTY_GLOBAL_BARRIER_LITE", L"KYTY_SHADER_BARRIER_NARROW", L"KYTY_UPLOAD_BATCH_NARROW",
++                                          L"KYTY_FILL_BATCH_NARROW", L"KYTY_TILER_BARRIER_NARROW", L"KYTY_UPSCALER_BARRIER_NARROW" };
++    for (int i = 0; i < (int)(sizeof OFF / sizeof OFF[0]); i++) Env(OFF[i], L"0");
++    Env(L"KYTY_DEBUG_FRAME_LIMIT_MS", NULL);
++    wchar_t visualPatch[MAX_PATH];
++    JoinPath(visualPatch, MAX_PATH, cfg->runDir, L"ufc6-visual-01.004.json");
++    const wchar_t *patchArg = PathExists(visualPatch) ? visualPatch : outPatch;
++    BuildCommandLine(v, cfg, exePath, patchArg, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), cmd, 4096);
+     HANDLE game;
+     BOOL ok = Spawn(cmd, cfg->runDir, out, CREATE_NO_WINDOW, &game);
+     CloseHandle(out);
+@@ -1928,7 +1967,7 @@ int LaunchSelfTest(void)
  
      /* 4. Command-line builder verifies all new emulator flags */
      LaunchConfig cfg; ZeroMemory(&cfg, sizeof cfg);
@@ -2457,7 +2485,7 @@ index 5a30c6f..cdd5341 100644
      wcscpy(cfg.userName, L"Champ01");
      for (int i = 0; i < NLOPTS; i++) tv[i] = LOPTS[i].def;
      tv[LO_WINDOW] = 1; tv[LO_WINSIZE] = 3; tv[LO_PRESENT] = 1; tv[LO_HDR] = 1; tv[LO_GPU] = 2;
-@@ -1965,6 +1985,7 @@ int LaunchSelfTest(void)
+@@ -1965,6 +2004,7 @@ int LaunchSelfTest(void)
      if (strcmp(LOPTS[LO_ONLINE].id, "online") || LOPTS[LO_ONLINE].def != 0) return 9040;   /* Online mode starts off */
      if (strcmp(LOPTS[LO_TWO_PLAYERS].id, "two_players") || LOPTS[LO_TWO_PLAYERS].def != 0 || LOPTS[LO_TWO_PLAYERS].tab != LTAB_CONTROLS) return 9046;
      if (strcmp(LOPTS[LO_FSRVER].id, "fsr_ver") || LOPTS[LO_FSRVER].def != 0 || LOPTS[LO_FSRVER].nvals != 2) return 9047;
@@ -2465,7 +2493,7 @@ index 5a30c6f..cdd5341 100644
      {   /* a crashed engine's CPU sets are taken back, others stay; this process plays the other program */
          wchar_t tmp[MAX_PATH], file[MAX_PATH]; ULONG sz = 0, ids[2], got[8], cnt = 0;
          GetSystemCpuSetInformation(NULL, 0, &sz, GetCurrentProcess(), 0);
-@@ -1987,9 +2008,13 @@ int LaunchSelfTest(void)
+@@ -1987,9 +2027,13 @@ int LaunchSelfTest(void)
          LaunchConfig xcfg; ZeroMemory(&xcfg, sizeof xcfg);
          wcscpy(xcfg.runDir, L"C:\\Users\\Demo\\kyty-ufc6\\run");
          LaunchDetectDefaultPaths(&xcfg, 0);

@@ -5,7 +5,7 @@ public Womack1127/KytyPS5-UFC6 `test-1.3.5` snapshot used as the base.
 
 - Upstream base: `https://github.com/Womack1127/KytyPS5-UFC6` commit
   `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e` (v1.3.5-testing3 base).
-- Patched tree commit: `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d` (42 files, ~1287 insertions).
+- Patched tree commit: `b5a48ca16b43087abcf6b7a3b8fa0ecf25f48d10` (42 files; includes launcher AMD profile integration).
 
 The patch includes:
 - image release/idle texture cache changes ported from upstream PRs #2551/#1395;
