@@ -45,8 +45,8 @@ Tested on **Radeon RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600, 16
 | Scene | FPS (typical) | Notes |
 |---|---:|---|
 | Menus / title | **60.0** | 60 Hz cap, FXAA off |
-| Intro cinematic | **~43–57** | Depends on scene and host GPU load; CPU gap is the remaining limit |
-| Tutorial / fight | **~43–52** | Raw tutorial replay after warm-up; no `Error/Fatal/materialize-failed` |
+| Intro cinematic | **~56** | CPU gpu-gap (~4–5 ms) is the remaining limit; extra intro skips freeze title (not used) |
+| Tutorial / fight | **~59.5 median / 60 mean** | With default `KYTY_PORTABILITY_FORCE=1` (A/B: 43.8 → 59.5 fps, gpu-busy 21.35 → 15.45 ms); p95 35 → 19 ms, 0 errors |
 
 Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets closer to 60 fps in fights with a softer image; `0.7` is the sharper default. Host GPU load and cold pipeline cache can move the numbers a few percent.
 
@@ -79,7 +79,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 - Verify patch offsets against your own 01.004 `eboot.bin` before playing: `python tools/verify-patches.py <game-folder>` (warns on mismatches; `--strict` fails).
 - Double-click entry for non-technical users: `Iniciar-UFC6-AMD.cmd` (prompts 0.7/0.5 and forwards optional game path; see `docs/UX-GUIDE.md`).
 - Issue forms: `.github/ISSUE_TEMPLATE/` bug and performance reports; CI `.github/workflows/validate.yml` checks JSON, PowerShell syntax and the benchmark helper on pushes/PRs.
-- Docs: [UX guide](docs/UX-GUIDE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [FAQ](docs/FAQ.md) · [Performance next steps](docs/PERFORMANCE-NEXT.md) · [Roadmap](docs/ROADMAP.md) · [Legal audit](docs/LEGAL-AUDIT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Community posts](docs/COMMUNITY_POSTS.md) · [Changelog](CHANGELOG.md).
+- Docs: [Performance A/B results](docs/PERF-AB-RESULTS.md) · [UX guide](docs/UX-GUIDE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [FAQ](docs/FAQ.md) · [Performance next steps](docs/PERFORMANCE-NEXT.md) · [Roadmap](docs/ROADMAP.md) · [Legal audit](docs/LEGAL-AUDIT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Community posts](docs/COMMUNITY_POSTS.md) · [Changelog](CHANGELOG.md).
 
 ## Requirements
 

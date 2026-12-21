@@ -130,6 +130,8 @@ if (Test-Path $shaderMap) {
 $env:KYTY_TRINITY_MODE = '0'
 # Flicker/texturas no combate: desliga o tier safe (barrier narrowing) como opt-out
 $env:KYTY_PORTABILITY_TIER = 'default'
+# A/B validado (docs/PERF-AB-RESULTS.md): mantem compute chain/indirect-in-chain ativos em AMD (+44% fps na luta)
+$env:KYTY_PORTABILITY_FORCE = '1'
 # Shaders 47e9336d/a8faef16: manter vivos os valores usados no plano SRT (corrige cabelo/texturas em vez de Void->0)
 $env:KYTY_DCE_PLAN_ROOTS = '1'
 $env:KYTY_DCE_PLAN_ROOTS_HASHES = '47e9336dc80f381f,a8faef16ddd2db27'

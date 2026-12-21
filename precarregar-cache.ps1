@@ -102,6 +102,7 @@ if (Test-Path $shaderMap) {
 }
 $env:KYTY_TRINITY_MODE = '0'
 $env:KYTY_PORTABILITY_TIER = 'default'
+$env:KYTY_PORTABILITY_FORCE = '1'
 $env:KYTY_DCE_PLAN_ROOTS = '1'
 $env:KYTY_DCE_PLAN_ROOTS_HASHES = '47e9336dc80f381f,a8faef16ddd2db27'
 $env:KYTY_VIDEO_OUT_FHD = '1'

@@ -3,9 +3,9 @@
 - **Intro cinematic is CPU-bound on this setup.** On RX 5700 XT the cinematic usually sits around
   43–57 fps depending on scene/host load; menus stay at 60. Extra compute skips tested for the intro
   froze the transition to the title screen and were reverted. Do not add them.
-- **Fight fps depends on render scale.** The shipped 0.7 scale + FSR 3.1.6 sharpness 1.0 gives the
-  sharpest configuration tested, ~43–52 fps in the tutorial/fight under mixed host load. Use
-  `jogar.ps1 -Quality 0.5` for a softer but faster image.
+- **Fight fps depends on render scale.** With `KYTY_PORTABILITY_FORCE=1` (default in `jogar.ps1`)
+  and 0.7 scale + FSR 3.1.6 sharpness 1.0, tutorial median is ~59.5 fps (from 43.8 without FORCE);
+  mixed host load/scenes can still vary. `jogar.ps1 -Quality 0.5` is softer/faster.
 - **Tested on one GPU/driver family:** RX 5700 XT, amdvlk 26.12.1 (Windows). RX 5600/5700/5700 XT
   reports with logs are welcome; NVIDIA instructions belong to the upstream Womack build.
 - **Only game update 01.004.000 RVAs are patched** in `ufc6-visual-01.004.json` and the perf/cheat
