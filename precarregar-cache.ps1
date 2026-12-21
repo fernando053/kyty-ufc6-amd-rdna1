@@ -2,62 +2,125 @@ param(
     [string]$Game = "",
     [int]$ReplayThreads = 8,
     [int]$TimeoutSeconds = 300,
+    [ValidateSet('0.5','0.7')][string]$Quality = '0.7',
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Continue'
 $root = $PSScriptRoot
-if (-not $Game) {
-    $f = Join-Path $root 'game-dir.txt'
-    if (Test-Path $f) { $Game = (Get-Content $f -TotalCount 1).Trim() }
+
+function Get-GameDirFromFile {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+    try {
+        $line = Get-Content -LiteralPath $Path -TotalCount 1 -ErrorAction Stop
+        if ($null -eq $line) { return $null }
+        $line = $line.Trim() -replace '^["'']|["'']$', ''
+        if ($line) { return $line }
+    } catch { }
+    return $null
 }
-if (-not $Game) {
-    try { $Game = (Get-ItemProperty 'HKCU:\Software\UFC6-Kyty-Launcher' -Name 'launch.path_game').'launch.path_game' } catch {}
+function Test-GameFolder {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+    return (Test-Path -LiteralPath $Path -PathType Container)
 }
-if (-not $Game -or -not (Test-Path -LiteralPath (Join-Path $Game 'eboot.bin'))) {
-    Write-Host "Pasta do jogo nao encontrada (eboot.bin). Usa: precarregar-cache.cmd <pasta do jogo>"
+function Test-GameEboot {
+    param([string]$Path)
+    if (-not (Test-GameFolder $Path)) { return $false }
+    return (Test-Path -LiteralPath (Join-Path $Path 'eboot.bin') -PathType Leaf)
+}
+
+# Same game-folder resolution as jogar.ps1: -Game, game-dir.txt, launcher registry,
+# then a nearby PPSA23566-app0 folder. Prewarm still requires eboot.bin.
+$candidates = New-Object System.Collections.Generic.List[string]
+if ($Game) {
+    $candidates.Add($Game)
+} else {
+    $fromFile = Get-GameDirFromFile (Join-Path $root 'game-dir.txt')
+    if ($fromFile) { $candidates.Add($fromFile) }
+    try {
+        $reg = Get-ItemProperty -Path 'HKCU:\Software\UFC6-Kyty-Launcher' -Name 'launch.path_game' -ErrorAction Stop
+        $regPath = [string]$reg.'launch.path_game'
+        if ($regPath) { $candidates.Add(($regPath.Trim() -replace '^["'']|["'']$', '')) }
+    } catch { }
+    $parent = Split-Path -Parent $root
+    if ($parent) {
+        foreach ($p in @(
+            (Join-Path $root 'PPSA23566-app0'),
+            (Join-Path $root 'Games\PPSA23566-app0'),
+            (Join-Path $root 'Jogos\PPSA23566-app0'),
+            (Join-Path $parent 'PPSA23566-app0'),
+            (Join-Path $parent 'Games\PPSA23566-app0'),
+            (Join-Path $parent 'Jogos\PPSA23566-app0')
+        )) { $candidates.Add($p) }
+    }
+}
+$picked = $null
+foreach ($cand in $candidates) {
+    if ([string]::IsNullOrWhiteSpace($cand)) { continue }
+    $c = $cand.Trim() -replace '^["'']|["'']$', ''
+    if (Test-GameEboot $c) { $picked = $c; break }
+}
+if (-not $picked) {
+    Write-Host "Pasta do jogo nao encontrada (eboot.bin). Usa: precarregar-cache.cmd -Game <pasta do jogo>"
     exit 1
 }
-$Game = (Resolve-Path -LiteralPath $Game).Path
-foreach ($need in @('kyty_emulator.exe','shaders','fsr','shader_map.json')) {
+$Game = (Resolve-Path -LiteralPath $picked).Path
+foreach ($need in @('kyty_emulator.exe','rdna1/ufc6_barycentric_layer.json','shaders','fsr','shader_map.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $root $need))) {
         Write-Host "Falta $need na pasta. Descarrega o ZIP da release."
         exit 1
     }
 }
-if (@(Get-Process kyty_emulator -ErrorAction SilentlyContinue).Count -gt 0) {
-    Write-Host 'Fecha o kyty_emulator.exe antes de precarregar o cache.'
-    exit 2
+$visualPatch = Join-Path $root $(if ($Quality -eq '0.5') { 'ufc6-visual-01.004.performance.json' } else { 'ufc6-visual-01.004.json' })
+if (-not (Test-Path -LiteralPath $visualPatch)) { Write-Host "Patch visual em falta: $visualPatch"; exit 1 }
+try {
+    $preset = Get-Content -LiteralPath $visualPatch -Raw -Encoding UTF8 | ConvertFrom-Json
+    $expectedName = if ($Quality -eq '0.5') { 'Render scale constant 0.5 (performance)' } else { 'Render scale constant 0.7' }
+    $scale = @(@($preset.mods) | Where-Object { $_.name -eq $expectedName -and $_.enabled })
+    if ($scale.Count -eq 0) { Write-Host "AVISO: mod '$expectedName' nao encontrado/ativo em $visualPatch." }
+} catch {
+    Write-Host "Patch visual invalido (JSON): $visualPatch - $($_.Exception.Message)"
+    exit 1
 }
+
+# Runtime env mirrors jogar.ps1 so prewarm warms the same shader/pipeline cache as gameplay.
+# Keep KYTY_TRINITY_MODE=0: PS5 Pro mode (=1) changes the title-profile switches and shader
+# translation hashes, so prewarming with it would fill the cache with different shaders.
 $env:VK_LAYER_PATH = Join-Path $root 'rdna1'
 $env:KYTY_SHADER_REPLACE = Join-Path $root 'shaders'
 $fsrDir = Join-Path $root 'fsr'
 if (Test-Path $fsrDir) {
     $env:KYTY_FSR_DIR = $fsrDir
     $env:KYTY_FSR_VERSION = '3'
+    $env:KYTY_FSR_SHARPNESS = '1.0'
 }
 $shaderMap = Join-Path $root 'shader_map.json'
 if (Test-Path $shaderMap) {
     $env:KYTY_SHADER_MAP = $shaderMap
     $env:KYTY_SHADER_MAP_ROOT = $Game
 }
-$env:KYTY_TRINITY_MODE = '1'
+$env:KYTY_TRINITY_MODE = '0'
+$env:KYTY_PORTABILITY_TIER = 'default'
+$env:KYTY_DCE_PLAN_ROOTS = '1'
+$env:KYTY_DCE_PLAN_ROOTS_HASHES = '47e9336dc80f381f,a8faef16ddd2db27'
 $env:KYTY_VIDEO_OUT_FHD = '1'
 $env:KYTY_BDA_ZERO_PAGE = '0'
+Remove-Item Env:\KYTY_DEBUG_SKIP_SHADERS -ErrorAction SilentlyContinue
+$env:KYTY_PRO_SKIP_SHADERS = '939730bf775eaf46,4136896e866848ff'
 $env:KYTY_SUBMIT_MIN_INTERVAL_US = '1000'
 $env:KYTY_UNMAP_DRAIN_NEEDED = '3'
-$env:KYTY_SHADOW_INTERVAL = '1'
+$env:KYTY_SHADOW_INTERVAL = '0'
 $env:KYTY_GC_DIRTY_INTERVAL = '30'
 $on = @(
     'KYTY_READBACK_QUEUE','KYTY_UNMAP_SKIP_DRAIN','KYTY_STAGING_DEVICE',
-    'KYTY_GLOBAL_BARRIER_LITE','KYTY_COMPUTE_CHAIN','KYTY_CHAIN_IMAGE_SKIP','KYTY_SAMPLE_GENERAL',
+    'KYTY_COMPUTE_CHAIN','KYTY_CHAIN_IMAGE_SKIP','KYTY_SAMPLE_GENERAL',
     'KYTY_INDIRECT_IN_CHAIN','KYTY_LATER_ACCESS','KYTY_GPU_WRITE_RANGES','KYTY_DEFER_DIRTY_READS',
     'KYTY_GPU_DIRTY_TRACK','KYTY_LABEL_JOIN_UPLOADS','KYTY_INDIRECT_THREADS_GPU','KYTY_WRITE_DATA_BACKED',
     'KYTY_UNIFORM_BUFFERS','KYTY_WAVE64_PROJECTION','KYTY_HALF_UNIFORM',
     'KYTY_VB_IB_CACHE','KYTY_DYNAMIC_STATE_CHAIN','KYTY_WRITE_DATA_SPLIT',
     'KYTY_FILL_BATCH','KYTY_THREADCOUNT_MERGE','KYTY_THREADCOUNT_CPU',
     'KYTY_BVH8_WIDE_LOAD','KYTY_BVH8_FAST_SORT','KYTY_BVH8_FAST_STACK',
-    'KYTY_UPSCALER_BARRIER_NARROW','KYTY_UPLOAD_BATCH_NARROW','KYTY_FILL_BATCH_NARROW',
-    'KYTY_TILER_BARRIER_NARROW','KYTY_SHADER_BARRIER_NARROW',
     'KYTY_THREADCOUNT_BATCH','KYTY_THREADCOUNT_BATCH_TRUST_CHAIN','KYTY_CROSS_BUFFER_CACHE',
     'KYTY_REFRESH_FAST','KYTY_SAMPLER_GROUP','KYTY_STAGE_RECORD_FAST',
     'KYTY_CROSS_BUFFER_CACHE_V2','KYTY_VB_IB_CACHE_V2','KYTY_STATS_THROTTLE',
@@ -68,8 +131,11 @@ $on = @(
     'KYTY_GPU_READ_QUEUE','KYTY_CORE_KEEP_OTHERS','KYTY_SORT_PREFETCH'
 )
 foreach ($v in $on) { Set-Item -Path "env:$v" -Value '1' }
+# Same barrier-narrowing opt-out as jogar.ps1 (AMD stale-resource/flicker fix).
+foreach ($v in 'KYTY_GLOBAL_BARRIER_LITE','KYTY_SHADER_BARRIER_NARROW','KYTY_UPLOAD_BATCH_NARROW','KYTY_FILL_BATCH_NARROW','KYTY_TILER_BARRIER_NARROW','KYTY_UPSCALER_BARRIER_NARROW') { Set-Item -Path "env:$v" -Value '0' }
 $set = @{ KYTY_PM4_FAST_REGS = '2'; KYTY_DRAW_LEAN = '2'; KYTY_COMPUTE_ADOPT_FAST = '2'; KYTY_BIND_PLAN = '2'; KYTY_GPU_MARK_SKIP = '2' }
 foreach ($k in $set.Keys) { Set-Item -Path "env:$k" -Value $set[$k] }
+# Preload-only + faster precompile flags (not used during normal gameplay)
 $env:KYTY_PRELOAD_ONLY = '1'
 $env:KYTY_PRECOMPILE_PROGRESS = '1'
 $env:KYTY_PRECOMPILE_FAST = '1'
@@ -78,7 +144,6 @@ $env:KYTY_PIPELINE_SAVE_MINUTES = '1'
 Remove-Item Env:\KYTY_DEBUG_PAD_REPLAY -ErrorAction SilentlyContinue
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $logs = Join-Path $root '_Logs'
-New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $log = Join-Path $logs "precarregar_$stamp.log"
 $argList = @(
     '--game', ('"' + $Game + '"'),
@@ -87,16 +152,26 @@ $argList = @(
     '--pipeline-compile-threads', '0',
     '--pipeline-compile-threads-replay', "$ReplayThreads",
     '--skip-notice-screen', 'true',
-    '--game-patch', ('"' + (Join-Path $root 'ufc6-perf-01.004.json') + '"')
+    '--game-patch', ('"' + $visualPatch + '"')
 )
 if ($DryRun) {
-    Write-Host "DRY RUN: game=$Game log=$log"
+    Write-Host "DRY RUN: game=$Game qualidade=$Quality patch=$visualPatch log=$log"
+    Write-Host "  env:    VK_LAYER_PATH=$env:VK_LAYER_PATH"
+    Write-Host "  env:    KYTY_SHADER_REPLACE=$env:KYTY_SHADER_REPLACE"
+    if ($env:KYTY_FSR_DIR) { Write-Host "  env:    KYTY_FSR_DIR=$env:KYTY_FSR_DIR" }
+    if ($env:KYTY_SHADER_MAP) { Write-Host "  env:    KYTY_SHADER_MAP=$env:KYTY_SHADER_MAP" }
     Write-Host ("Comando: kyty_emulator.exe " + ($argList -join ' '))
     exit 0
 }
-Write-Host "Pre-carregando shaders + pipelines do jogo (sem jogar)..." 
-Write-Host "  game: $Game"
-Write-Host "  log:  $log"
+if (@(Get-Process kyty_emulator -ErrorAction SilentlyContinue).Count -gt 0) {
+    Write-Host 'Fecha o kyty_emulator.exe antes de precarregar o cache.'
+    exit 2
+}
+New-Item -ItemType Directory -Force -Path $logs | Out-Null
+Write-Host "Pre-carregando shaders + pipelines do jogo (sem jogar)..."
+Write-Host "  game:  $Game"
+Write-Host "  patch: $visualPatch"
+Write-Host "  log:   $log"
 $proc = Start-Process -FilePath (Join-Path $root 'kyty_emulator.exe') -ArgumentList $argList -WorkingDirectory $root -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
 function Read-Log {
     $sb = New-Object System.Text.StringBuilder
@@ -112,9 +187,15 @@ function Read-Log {
 }
 $start = Get-Date
 $last = ""
+$timedOut = $false
 while (-not $proc.HasExited) {
     Start-Sleep -Milliseconds 500
-    if (((Get-Date) - $start).TotalSeconds -gt $TimeoutSeconds) { Write-Host "`nTimeout; a terminar..."; try { $proc.Kill() } catch { }; break }
+    if (((Get-Date) - $start).TotalSeconds -gt $TimeoutSeconds) {
+        Write-Host "`nTimeout; a terminar..."
+        $timedOut = $true
+        try { $proc.Kill() } catch { }
+        break
+    }
     $t = Read-Log
     $shTotal = 0; $shDone = 0; $gTotal = 0; $gDone = 0
     if ($t -match 'Shader precompile: replaying (\d+)') { $shTotal = [int]$Matches[1] }
@@ -135,7 +216,11 @@ $g = [regex]::Matches($t, 'Graphics preload: (\d+)/(\d+)')
 $gd = 0; $gt = 0
 if ($g.Count -gt 0) { $gd = [int]$g[$g.Count-1].Groups[1].Value; $gt = [int]$g[$g.Count-1].Groups[2].Value }
 $pctDone = if ($gt -gt 0) { [int](100 * $gd / $gt) } else { 100 }
-Write-Host "`nPronto: pipelines pre-carregadas $gd/$gt ($pctDone%)  exit=$($proc.ExitCode)"
+$exitCode = 0
+try { $exitCode = $proc.ExitCode } catch { $exitCode = 1 }
+Write-Host "`nPronto: pipelines pre-carregadas $gd/$gt ($pctDone%)  exit=$exitCode"
 $saved = [regex]::Match($t, 'Vulkan pipeline cache: saved (\d+) bytes')
 if ($saved.Success) { Write-Host "Cache Vulkan guardada: $($saved.Groups[1].Value) bytes" }
+if ($timedOut) { Write-Host 'Timeout: pre-carregamento incompleto.'; exit 1 }
+if ($exitCode -ne 0) { exit $exitCode }
 exit 0

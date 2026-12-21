@@ -12,6 +12,8 @@
 - Clean patch verification: upstream base + patch reproduces the exact patched tree and builds cleanly with clang-cl/Ninja/Qt-less launcher disabled; launcher Qt build optional.
 - Sanitized 214 embedded build-path strings in `kyty_emulator.exe`; removed stale `docs/RDNA1-ADAPTATION.diff`; removed `ufc6_pthread_original.dll` from release payload to match third-party notices.
 - Release ZIP/sha256 refreshed with the new files.
+- `precarregar-cache.ps1` now mirrors the tuned gameplay profile (`TRINITY_MODE=0`, FSR 3.1.6, safe skips, DCE roots, quality presets); `jogar.ps1` auto-resolves the game folder and validates presets; `Iniciar-UFC6-AMD.cmd` supports named/positional options and `-Help`.
+- Added hermetic launcher/smoke tests (29 checks) and CI steps; added `source/REBUILD-REPORT.md` (clean rebuild artifact + hash), SPDX header in the layer, and `THIRD_PARTY_NOTICES-Additional.md`.
 
 ## v1.3.5-AMD-RDNA1 (2026-12-21)
 

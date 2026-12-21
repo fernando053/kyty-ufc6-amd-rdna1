@@ -6,18 +6,69 @@ param(
 )
 $ErrorActionPreference = 'Continue'
 $root = $PSScriptRoot
-if (-not $Game) {
-    $f = Join-Path $root 'game-dir.txt'
-    if (Test-Path $f) { $Game = (Get-Content $f -TotalCount 1).Trim() }
+
+function Get-GameDirFromFile {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+    try {
+        $line = Get-Content -LiteralPath $Path -TotalCount 1 -ErrorAction Stop
+        if ($null -eq $line) { return $null }
+        $line = $line.Trim() -replace '^["'']|["'']$', ''
+        if ($line) { return $line }
+    } catch { }
+    return $null
 }
-if (-not $Game) {
-    try { $Game = (Get-ItemProperty 'HKCU:\Software\UFC6-Kyty-Launcher' -Name 'launch.path_game').'launch.path_game' } catch {}
+function Test-GameFolder {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+    return (Test-Path -LiteralPath $Path -PathType Container)
 }
-if (-not $Game -or -not (Test-Path -LiteralPath $Game)) {
-    Write-Host 'Pasta do jogo nao encontrada. Poe o caminho em game-dir.txt ou passa como argumento (-Game).'
+function Test-GameEboot {
+    param([string]$Path)
+    if (-not (Test-GameFolder $Path)) { return $false }
+    return (Test-Path -LiteralPath (Join-Path $Path 'eboot.bin') -PathType Leaf)
+}
+
+# -Game wins. Otherwise try game-dir.txt, then the launcher registry value, then a nearby
+# PPSA23566-app0 folder (package folder or its parent), so a missing game-dir.txt does not block.
+$candidates = New-Object System.Collections.Generic.List[string]
+if ($Game) {
+    $candidates.Add($Game)
+} else {
+    $fromFile = Get-GameDirFromFile (Join-Path $root 'game-dir.txt')
+    if ($fromFile) { $candidates.Add($fromFile) }
+    try {
+        $reg = Get-ItemProperty -Path 'HKCU:\Software\UFC6-Kyty-Launcher' -Name 'launch.path_game' -ErrorAction Stop
+        $regPath = [string]$reg.'launch.path_game'
+        if ($regPath) { $candidates.Add(($regPath.Trim() -replace '^["'']|["'']$', '')) }
+    } catch { }
+    $parent = Split-Path -Parent $root
+    if ($parent) {
+        foreach ($p in @(
+            (Join-Path $root 'PPSA23566-app0'),
+            (Join-Path $root 'Games\PPSA23566-app0'),
+            (Join-Path $root 'Jogos\PPSA23566-app0'),
+            (Join-Path $parent 'PPSA23566-app0'),
+            (Join-Path $parent 'Games\PPSA23566-app0'),
+            (Join-Path $parent 'Jogos\PPSA23566-app0')
+        )) { $candidates.Add($p) }
+    }
+}
+$picked = $null
+$existing = $null
+foreach ($cand in $candidates) {
+    if ([string]::IsNullOrWhiteSpace($cand)) { continue }
+    $c = $cand.Trim() -replace '^["'']|["'']$', ''
+    if (-not (Test-GameFolder $c)) { continue }
+    if (-not $existing) { $existing = $c }
+    if (Test-GameEboot $c) { $picked = $c; break }
+}
+if (-not $picked) { $picked = $existing }
+if (-not $picked) {
+    Write-Host 'Pasta do jogo nao encontrada. Poe o caminho em game-dir.txt, escolhe no launcher, usa -Game <pasta> ou coloca PPSA23566-app0 ao lado do pacote.'
     exit 1
 }
-$Game = (Resolve-Path -LiteralPath $Game).Path
+$Game = (Resolve-Path -LiteralPath $picked).Path
 if (-not (Test-Path -LiteralPath (Join-Path $Game 'eboot.bin'))) {
     Write-Host "AVISO: nao encontrei eboot.bin em '$Game'. Usa a pasta PPSA23566-app0 que contem eboot.bin."
 }
@@ -27,16 +78,42 @@ if ($missing.Count -gt 0) {
     Write-Host ('Faltam ficheiros de runtime: ' + ($missing -join ', ') + '. Descarrega o ZIP da release (o Git so tem scripts/configs/source).')
     exit 1
 }
-$procs = @(Get-Process kyty_emulator -ErrorAction SilentlyContinue)
-if ($procs.Count -gt 0) {
-    if ($ForceClose) { $procs | Stop-Process -Force; Start-Sleep -Milliseconds 800 }
-    else {
-        Write-Host 'Ja existe um kyty_emulator.exe aberto. Fecha-o primeiro ou usa -ForceClose (fecha apenas o emulador).'
-        exit 2
-    }
-}
 $visualPatch = Join-Path $root $(if ($Quality -eq '0.5') { 'ufc6-visual-01.004.performance.json' } else { 'ufc6-visual-01.004.json' })
 if (-not (Test-Path -LiteralPath $visualPatch)) { Write-Host "Patch visual em falta: $visualPatch"; exit 1 }
+function Test-VisualPreset {
+    param([string]$Path, [string]$Q)
+    try {
+        $json = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    } catch {
+        Write-Host "Patch visual invalido (JSON): $Path - $($_.Exception.Message)"
+        return $false
+    }
+    if ($json.id -and $json.id -ne 'PPSA23566') {
+        Write-Host "AVISO: patch visual $Path tem id '$($json.id)' (esperado PPSA23566)."
+    }
+    $expectedName = if ($Q -eq '0.5') { 'Render scale constant 0.5 (performance)' } else { 'Render scale constant 0.7' }
+    $expectedOn = if ($Q -eq '0.5') { '0000003F' } else { '3333333F' }
+    $mods = @($json.mods)
+    $scale = @($mods | Where-Object { $_.name -eq $expectedName })
+    if ($scale.Count -eq 0) {
+        Write-Host "AVISO: mod '$expectedName' nao encontrado em $Path."
+        return $true
+    }
+    $mod = $scale[0]
+    if (-not $mod.enabled) {
+        Write-Host "AVISO: mod '$expectedName' esta desligado em $Path."
+    }
+    $mem = @($mod.memory)
+    $on = ''
+    if ($mem.Count -gt 0) { $on = [string]$mem[0].on }
+    if ($on -and $on.ToUpperInvariant() -ne $expectedOn) {
+        Write-Host "AVISO: mod '$expectedName' tem valor '$on' (esperado $expectedOn) em $Path."
+    }
+    return $true
+}
+if (-not (Test-VisualPreset $visualPatch $Quality)) { exit 1 }
+
+# Runtime env: keep in sync with precarregar-cache.ps1 so prewarm warms the same cache.
 $env:VK_LAYER_PATH = Join-Path $root 'rdna1'
 $env:KYTY_SHADER_REPLACE = Join-Path $root 'shaders'
 $fsrDir = Join-Path $root 'fsr'
@@ -58,9 +135,8 @@ $env:KYTY_DCE_PLAN_ROOTS = '1'
 $env:KYTY_DCE_PLAN_ROOTS_HASHES = '47e9336dc80f381f,a8faef16ddd2db27'
 $env:KYTY_VIDEO_OUT_FHD = '1'
 $env:KYTY_BDA_ZERO_PAGE = '0'
-# frame limit off (test headroom)
-$env:KYTY_DEBUG_SKIP_SHADERS = 'f09e3f823e353e6f'
-# Compute stages de pós-processamento já desligado (sem efeito visual; -12ms GPU)
+# Unico skip de shaders permitido: par seguro de pos-processamento (nao adicionar outros)
+Remove-Item Env:\KYTY_DEBUG_SKIP_SHADERS -ErrorAction SilentlyContinue
 $env:KYTY_PRO_SKIP_SHADERS = '939730bf775eaf46,4136896e866848ff'
 $env:KYTY_SUBMIT_MIN_INTERVAL_US = '1000'
 $env:KYTY_UNMAP_DRAIN_NEEDED = '3'
@@ -95,7 +171,6 @@ $set = @{
 foreach ($k in $set.Keys) { Set-Item -Path "env:$k" -Value $set[$k] }
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $logDir = Join-Path $root '_Logs'
-if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 $log = Join-Path $logDir "jogar_$stamp.log"
 $argList = @(
     '--game', $Game,
@@ -108,9 +183,34 @@ $argList = @(
     '--game-patch', $visualPatch
 )
 if ($DryRun) {
-    Write-Host "DRY RUN: qualidade=$Quality patch=$visualPatch"
-    Write-Host ("Comando: kyty_emulator.exe " + ($argList -join ' '))
+    Write-Host "DRY RUN: qualidade=$Quality"
+    Write-Host "  jogo:   $Game"
+    Write-Host "  patch:  $visualPatch"
+    Write-Host "  log:    $log"
+    Write-Host "  env:    VK_LAYER_PATH=$env:VK_LAYER_PATH"
+    Write-Host "  env:    KYTY_SHADER_REPLACE=$env:KYTY_SHADER_REPLACE"
+    if ($env:KYTY_FSR_DIR) { Write-Host "  env:    KYTY_FSR_DIR=$env:KYTY_FSR_DIR" }
+    if ($env:KYTY_SHADER_MAP) { Write-Host "  env:    KYTY_SHADER_MAP=$env:KYTY_SHADER_MAP" }
+    $cmdText = ($argList | ForEach-Object { if ("$_" -match '\s') { '"' + $_ + '"' } else { "$_" } }) -join ' '
+    Write-Host ("Comando: kyty_emulator.exe " + $cmdText)
     exit 0
 }
+$procs = @(Get-Process kyty_emulator -ErrorAction SilentlyContinue)
+if ($procs.Count -gt 0) {
+    if ($ForceClose) { $procs | Stop-Process -Force; Start-Sleep -Milliseconds 800 }
+    else {
+        Write-Host 'Ja existe um kyty_emulator.exe aberto. Fecha-o primeiro ou usa -ForceClose (fecha apenas o emulador).'
+        exit 2
+    }
+}
+if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 Write-Host "A iniciar KytyPS5 (qualidade $Quality, log: $log)..."
+$global:LASTEXITCODE = 0
 & (Join-Path $root 'kyty_emulator.exe') @argList 2>&1 | ForEach-Object { "$_" } | Out-File -FilePath $log -Encoding utf8
+$code = $LASTEXITCODE
+if ($null -eq $code) { $code = 0 }
+if ($code -ne 0) {
+    Write-Host "KytyPS5 terminou com codigo $code. Log: $log"
+    exit $code
+}
+exit 0

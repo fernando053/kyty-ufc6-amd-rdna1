@@ -1,3 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//
+// UFC 6 KytyPS5 AMD RDNA1 package - RDNA1 barycentric Vulkan layer.
+// Part of this repository's RDNA1 adaptation work; licensed under the GNU General Public
+// License, version 2 only (see LICENSE.txt at the repository root). No warranty.
+// Third-party build dependencies (e.g. Khronos Vulkan-Headers) are covered by their own
+// terms; see THIRD_PARTY_NOTICES-Additional.md.
+//
 // Vulkan implicit layer that advertises fragment shader barycentrics on AMD RDNA1 drivers.
 //
 // The RX 5700 XT's proprietary driver exposes VK_AMD_shader_explicit_vertex_parameter but not

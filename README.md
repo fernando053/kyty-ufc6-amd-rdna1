@@ -69,11 +69,12 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 - **Emulator changes:** `source/kytyps5-ufc6-rdna1.patch` is the full 42-file / ~1287-line delta of `kyty_emulator.exe` against public upstream `Womack1127/KytyPS5-UFC6` commit `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e`; patched tree commit `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d`. Build instructions and helper script: `source/README.md`, `source/build.ps1`.
 - **Vulkan layer:** full source in `rdna1/ufc6_barycentric_layer.cpp` (+ manifest/def).
 - **Parsectagon overlay:** upstream project `thyaguster/ufc6-parsectagon-overlay` (v0.9.97); this repo ships the diff/notices and compiled overlay helpers, not the full overlay source tree.
-- **License:** project code GPL-2.0 (`LICENSE.txt`); Parsectagon overlay notices and AMD FidelityFX license are included. Runtime files in the Release ZIP correspond to tracked configs/scripts in this repo plus the source patch above.
+- **License:** project code GPL-2.0 (`LICENSE.txt`); Parsectagon overlay notices and AMD FidelityFX license are included; additional component notes are in `THIRD_PARTY_NOTICES-Additional.md`. Runtime files in the Release ZIP correspond to tracked configs/scripts in this repo plus the source patch above.
 
 ## Diagnostics, benchmarks and contributing
 
 - Summarize any launch log: `python tools/bench.py _Logs/jogar_YYYYMMDD_HHMMSS.log` (prints fps, busy/gap, p50/p95, game-time; `--selftest` for CI).
+- Run local invariant/launcher tests: `python tools/smoke_check.py` and `python tools/test_launchers.py` (hermetic dry-run tests, 24 checks, no game launch).
 - Collect GPU/driver/env/logs into a zip: `powershell -File tools/diagnose.ps1`; review before sharing (no game files/keys).
 - Verify patch offsets against your own 01.004 `eboot.bin` before playing: `python tools/verify-patches.py <game-folder>` (warns on mismatches; `--strict` fails).
 - Double-click entry for non-technical users: `Iniciar-UFC6-AMD.cmd` (prompts 0.7/0.5 and forwards optional game path; see `docs/UX-GUIDE.md`).

@@ -14,7 +14,7 @@ concurrency:
 jobs:
   repo-checks:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,6 +31,15 @@ jobs:
           python tools/validate_repo.py
           if ($LASTEXITCODE -ne 0) {
             throw "validate_repo.py failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Smoke check repository invariants
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python tools/smoke_check.py
+          if ($LASTEXITCODE -ne 0) {
+            throw "smoke_check.py failed with exit code $LASTEXITCODE"
           }
 
       - name: Verify-patches CLI help and selftest
@@ -91,4 +100,13 @@ jobs:
           python tools/bench.py --selftest
           if ($LASTEXITCODE -ne 0) {
             throw "bench.py --selftest failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Launcher dry-run and safety tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python tools/test_launchers.py
+          if ($LASTEXITCODE -ne 0) {
+            throw "test_launchers.py failed with exit code $LASTEXITCODE"
           }

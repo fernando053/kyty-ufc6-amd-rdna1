@@ -21,11 +21,11 @@ Status legend: **OK (present)** · **GAP** (missing/unclear) · **CONTRADICTION*
 |---|---|---|
 | GPL-2.0 emulator source | OK + VERIFY | Full 42-file patch tracked (`source/kytyps5-ufc6-rdna1.patch`), base/patched commit hashes documented; base/patched trees and submodule pins not hosted here |
 | Release binary cleanliness | CONTRADICTION | `kyty_emulator.exe` embeds 214 source-path strings with a local user profile (`C:\Users\<local-user>\...`), while CHANGELOG says no personal/local paths are included |
-| RDNA1 Vulkan layer source | OK + GAP | Complete `rdna1/ufc6_barycentric_layer.cpp` + `.def` + `.json` tracked; no license/SPDX header in the `.cpp`; Khronos Vulkan headers not in repo although notice references `vendor/vulkan-headers` |
+| RDNA1 Vulkan layer source | OK (partly resolved) | Complete `rdna1/ufc6_barycentric_layer.cpp` + `.def` + `.json` tracked; SPDX GPL-2.0-only header added (see §8); Khronos Vulkan headers not in repo although notice references `vendor/vulkan-headers` — see `THIRD_PARTY_NOTICES-Additional.md` §3 |
 | Parsectagon overlay | GAP + CONTRADICTION | GPL-2.0 notice + 7-file patch tracked, but overlay full source is not in this repo or the release PAYLOAD; notice claims source is supplied here; binary `version.dll` (0.9.97) and helper binaries are in PAYLOAD |
 | AMD FidelityFX | VERIFY | Three AMD DLLs in `fsr/`; license file names loader 1.0.2 + upscaler 4.1.2 only (not framegeneration); README/CHANGELOG version labels differ |
-| Winpthreads | CONTRADICTION + GAP | Notice says original winpthreads DLL "is not distributed", yet `ufc6_pthread_original.dll` is in the release PAYLOAD; no winpthreads/mingw-w64 license text in repo |
-| MSVC runtime DLLs | VERIFY | `msvcp140*.dll` / `vcruntime140*.dll` in PAYLOAD; no Microsoft redistribution notice in repo |
+| Winpthreads | RESOLVED (payload) + VERIFY | `ufc6_pthread_original.dll` removed from PAYLOAD (local gitignored copy only); `libwinpthread-1.dll` stays; no winpthreads/mingw-w64 license text in repo — see `THIRD_PARTY_NOTICES-Additional.md` §1 |
+| MSVC runtime DLLs | VERIFY | `msvcp140*.dll` / `vcruntime140*.dll` in PAYLOAD; no Microsoft redistribution notice in repo — see `THIRD_PARTY_NOTICES-Additional.md` §2 |
 | PORTHEON / game patches | GAP + VERIFY | `portheon-patch.json` + 4 memory-patch JSONs tracked with PORTHEON/REA/Kyty credits; no PORTHEON license or permission file in repo |
 | Optimized shaders / shader map | VERIFY | 44 `.spv` + 44 `.meta` (gitignored, in PAYLOAD) describe rewritten PS5 shaders; no shader build sources/scripts tracked; `shader_map.json` has CAS paths/offsets/hashes + base64 metadata |
 | Game files / DLSS absence | OK (local) | No `eboot.bin`, `.pkg`, `.cas`, firmware, keys, `nvngx_dlss.dll`, `nvngx_dlssg.dll`, Streamline or MFGUnlocker found; `dlss/` is placeholder-only |
@@ -74,7 +74,7 @@ Flags:
 - The release payload binary `kyty_emulator.exe` (35,173,376 bytes, gitignored, included via
   `tools/build-release.py` PAYLOAD) contains **214** strings with the absolute build path
   `C:\Users\<local-user>\Desktop\ufc6rel\...` (e.g.
-  `C:\Users\<local-user>\Desktop\ufc6rel\src\KytyPS5-UFC6-v135\src\graphics\...` and
+  `<build-root>\src\graphics\...` and
   `...\build\kyty-v135\_deps\opus-src\...`). This embeds a real local user name/path in the
   distributed binary.
 - `CHANGELOG.md` v1.3.5 says "Distribution cleanup: removed ... local machine paths" and
@@ -96,11 +96,13 @@ Flags:
 - The `.cpp` header contains a build command referencing external Vulkan headers
   (`-I<vulkan-headers>/include`), and the file includes `<vulkan/vulkan.h>` and
   `<vulkan/vk_layer.h>`. The Khronos Vulkan-Headers themselves are not in this repo.
-- **GAP**: the `.cpp` has no SPDX/license/copyright header; no separate notice for Khronos
+- ~~**GAP**: the `.cpp` has no SPDX/license/copyright header~~ — resolved in §8 (`SPDX-License-Identifier:
+  GPL-2.0-only` + neutral project note added). No separate notice for Khronos
   Vulkan-Headers is in this repo even though `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`
   describes `vendor/vulkan-headers` (Apache-2.0/MIT, header revision 368) — that directory is
   absent here. Verify whether the compiled DLL or its source distribution triggers a notice
-  obligation for the Vulkan headers, and add the notice if applicable.
+  obligation for the Vulkan headers, and add the notice if applicable (tracked in
+  `THIRD_PARTY_NOTICES-Additional.md` §3 and §8).
 - Layer manifest `rdna1/ufc6_barycentric_layer.json` (layer name `VK_LAYER_UFC6_barycentric`) is
   tracked; the DLL is loaded via `VK_LAYER_PATH` set by `jogar.ps1`/`precarregar-cache.ps1`.
 
@@ -335,4 +337,77 @@ After publication:
 - **AMD FidelityFX wording — IMPROVED:** README now avoids claiming a single SDK version, lists loader/upscaler/framegeneration and points to `fsr/LICENSE-AMD-FidelityFX.txt`; the shipped license text does not mention framegeneration separately — verify with AMD before commercial redistribution.
 - **Stale RDNA1 diff — RESOLVED:** `docs/RDNA1-ADAPTATION.diff` removed; README/roadmap point to `source/kytyps5-ufc6-rdna1.patch` + `rdna1/ufc6_barycentric_layer.cpp`.
 - **Reproducibility — VERIFIED:** `source/BUILD-VERIFICATION.md` records clean patch apply to upstream `5a09ff2`, exact tree match, and successful clean emulator build (clang-cl/Ninja). `source/build.ps1` fixed to import vcvars and make Qt optional.
-- **Still pending:** Parsectagon overlay full source is upstream `thyaguster/ufc6-parsectagon-overlay` (linked in README) not mirrored here; compiled helper binaries notices; PORTHEON/community patch licensing/permission; Vulkan-Headers/Microsoft runtime notices; SPIR-V build scripts for `shaders/`; launcher fork `E:\Games` defaults (non-personal) and Qt launcher rebuild.
+- **Still pending:** Parsectagon overlay full source is upstream `thyaguster/ufc6-parsectagon-overlay` (linked in README) not mirrored here; compiled helper binaries notices; PORTHEON/community patch licensing/permission; Vulkan-Headers/Microsoft runtime notices; SPIR-V build scripts for `shaders/`; launcher fork `E:\Games` defaults (non-personal) and Qt launcher rebuild. (Superseded/extended by §8 below.)
+
+## 8. Resolved / remaining (updated 2026-12-21, notices pass)
+
+This section supersedes the "Still pending" line of the follow-up above where they differ and
+points to the new root notice file `THIRD_PARTY_NOTICES-Additional.md`.
+
+### Resolved / verified in this pass
+
+- **Sanitized release binary:** `kyty_emulator.exe` (35,173,376 bytes, same size after the
+  in-place overwrite) now has **0** `C:\Users\` strings; the former build paths read
+  `C:\CI\build\agent____________\...` (generic CI-style path). Re-check after any rebuild:
+  source builds can re-embed builder paths unless stripped.
+- **Winpthreads payload contradiction:** `ufc6_pthread_original.dll` is no longer in
+  `tools/build-release.py` `PAYLOAD` (so it is not in the rebuilt Release ZIP), matching the
+  "not distributed" notice wording. `libwinpthread-1.dll` remains as the shipped MinGW-w64
+  runtime dependency (referenced by `kyty_emulator.exe` and `ufc6_menu_config.exe`). The old
+  gitignored `ufc6_pthread_original.dll` file still exists in this working folder only; it is
+  untracked and not part of the payload list.
+- **GPL source reproducibility:** `source/BUILD-VERIFICATION.md` records a clean
+  `git apply` of `source/kytyps5-ufc6-rdna1.patch` on public upstream
+  `Womack1127/KytyPS5-UFC6` commit `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e`, producing a tree
+  identical to patched commit `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d`, plus a successful
+  clean `kyty_emulator` build with clang-cl/Ninja (launcher disabled). `ufc6/launcher` built
+  separately with MSVC `cl`; the Qt launcher target was not built (Qt 6.8 not installed).
+- **Stale diff removed:** `docs/RDNA1-ADAPTATION.diff` deleted; README/roadmap/source docs now
+  point to `source/kytyps5-ufc6-rdna1.patch` + `rdna1/ufc6_barycentric_layer.cpp`.
+- **Layer license header:** `rdna1/ufc6_barycentric_layer.cpp` now starts with
+  `// SPDX-License-Identifier: GPL-2.0-only` and a short ownership-neutral project note
+  (comment-only change, no code change).
+- **Additional notices file created:** root `THIRD_PARTY_NOTICES-Additional.md` covers the
+  shipped MinGW-w64 winpthreads DLL (`libwinpthread-1.dll`; notes `ufc6_pthread_original.dll`
+  is no longer distributed), the Microsoft Visual C++ runtime DLLs (`msvcp140*.dll`,
+  `vcruntime140*.dll`, subject to Microsoft's redistributable terms), the Khronos
+  Vulkan-Headers used to compile the layer (Apache-2.0/MIT; headers not bundled), the
+  Parsectagon upstream repository link with the note that the full overlay source is not
+  mirrored here, and the statement that game files and DLSS binaries are not included. It
+  links to upstream/Microsoft terms and states what still must be verified/added; it does not
+  fabricate license text.
+
+### Remaining items (not resolved by this pass)
+
+- **License/notice text to verify and add:**
+  - MinGW-w64 winpthreads (`libwinpthread-1.dll`): confirm the applicable upstream license
+    and add the required license/notice text (`THIRD_PARTY_NOTICES-Additional.md` §1).
+  - Microsoft Visual C++ runtime DLLs: verify redistribution under Microsoft's terms and add
+    the required Microsoft notice/license text (`THIRD_PARTY_NOTICES-Additional.md` §2).
+  - Khronos Vulkan-Headers: confirm whether a notice is required for the compiled layer DLL;
+    if so, add the upstream Apache-2.0/MIT text and record the header revision
+    (`THIRD_PARTY_NOTICES-Additional.md` §3).
+- **AMD FidelityFX (`fsr/`):** `fsr/LICENSE-AMD-FidelityFX.txt` names only loader 1.0.2 and
+  upscaler 4.1.2 while `amd_fidelityfx_framegeneration_vk.dll` is also shipped (documented
+  as disabled/not used). Confirm the MIT text covers the framegeneration DLL, decide whether
+  it should ship, and align version labels across README/CHANGELOG/license header.
+- **Parsectagon overlay:** full source remains upstream only
+  (`https://github.com/thyaguster/ufc6-parsectagon-overlay`), not mirrored in this repo or the
+  ZIP; the upstream commit/tag for 0.9.97 is not pinned; the upstream-copied notice references
+  paths absent here (`LICENSE`, `vendor/...`, `runtime-licenses/`); source/license coverage
+  for the compiled helper binaries (`version.dll`, `winmm.dll`, `ufc6_menu_layer.dll`,
+  `ufc6_menu_config.exe`, `ufc6_menu_icons.exe`, `ufc6_menu_restart.exe`) is unverified;
+  artwork permission for `parsectagon.png` is unverified.
+- **PORTHEON / community patch data:** permission/license for `portheon-patch.json` and the
+  derived 01.004 memory-patch JSONs; provenance/rights and rebuild scripts for `shaders/`
+  SPIR-V; review of `shader_map.json`, `ufc6-cheats-01.004.json`, screenshots and use of
+  "EA SPORTS UFC 6"/PORTHEON names.
+- **Launcher/build gaps:** `E:\Games\...` defaults introduced by the launcher patch, Qt 6.8
+  launcher target not rebuilt/verified, and `README.txt` still describes upstream features not
+  present in this package.
+- **Release mechanics:** `THIRD_PARTY_NOTICES-Additional.md` and the edits to
+  `docs/LEGAL-AUDIT.md` / `rdna1/ufc6_barycentric_layer.cpp` are uncommitted working-tree
+  changes; because `tools/build-release.py` uses `git ls-files`, the new notices file enters
+  the Release ZIP only after commit. Then rebuild the ZIP, refresh `SHA256SUMS.txt` and
+  release notes, and verify the published asset (no game files/DLSS, no personal paths,
+  notice files present).
