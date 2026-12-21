@@ -8,7 +8,7 @@ import hashlib, os, subprocess, sys, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAYLOAD = [
     'UFC6-Launcher.exe', 'kyty_emulator.exe', 'ufc6_menu_config.exe', 'ufc6_menu_icons.exe',
-    'ufc6_menu_restart.exe', 'ufc6_menu_layer.dll', 'ufc6_menu_layer.json', 'ufc6_pthread_original.dll',
+    'ufc6_menu_restart.exe', 'ufc6_menu_layer.dll', 'ufc6_menu_layer.json',
     'version.dll', 'winmm.dll', 'libwinpthread-1.dll', 'msvcp140.dll', 'msvcp140_atomic_wait.dll',
     'msvcp140_codecvt_ids.dll', 'vcruntime140.dll', 'vcruntime140_1.dll',
     'parsectagon-overlay-kyty-changes.patch', 'parsectagon.png',

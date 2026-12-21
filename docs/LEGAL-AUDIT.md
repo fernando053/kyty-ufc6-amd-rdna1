@@ -1,0 +1,338 @@
+# Legal / compliance audit — UFC 6 KytyPS5 AMD RDNA1 package
+
+Scope: factual inventory of the repository and the local extracted runtime payload against the
+project's own licensing/notice statements. This document lists what is present, missing,
+contradictory or still to verify; it draws no legal conclusions.
+
+- Audited repository state: Git HEAD `4753a57` ("ci: initialize PowerShell parser error variable"),
+  44 tracked files before the new wrapper/docs, version `v1.3.5-AMD-RDNA1` (`version.txt`).
+- Audited runtime payload: the gitignored files present in the working folder, which match the
+  `PAYLOAD` list in `tools/build-release.py`.
+- Not independently audited: the published GitHub Release ZIP asset (not downloaded or hashed in
+  this pass), binary code-signature validity, or upstream GitHub availability/reproducibility
+  (no network verification done here).
+
+Status legend: **OK (present)** · **GAP** (missing/unclear) · **CONTRADICTION** (statements conflict)
+· **VERIFY** (fact to check before/after publication).
+
+## 1. Summary
+
+| Area | Status | Key fact |
+|---|---|---|
+| GPL-2.0 emulator source | OK + VERIFY | Full 42-file patch tracked (`source/kytyps5-ufc6-rdna1.patch`), base/patched commit hashes documented; base/patched trees and submodule pins not hosted here |
+| Release binary cleanliness | CONTRADICTION | `kyty_emulator.exe` embeds 214 source-path strings with a local user profile (`C:\Users\<local-user>\...`), while CHANGELOG says no personal/local paths are included |
+| RDNA1 Vulkan layer source | OK + GAP | Complete `rdna1/ufc6_barycentric_layer.cpp` + `.def` + `.json` tracked; no license/SPDX header in the `.cpp`; Khronos Vulkan headers not in repo although notice references `vendor/vulkan-headers` |
+| Parsectagon overlay | GAP + CONTRADICTION | GPL-2.0 notice + 7-file patch tracked, but overlay full source is not in this repo or the release PAYLOAD; notice claims source is supplied here; binary `version.dll` (0.9.97) and helper binaries are in PAYLOAD |
+| AMD FidelityFX | VERIFY | Three AMD DLLs in `fsr/`; license file names loader 1.0.2 + upscaler 4.1.2 only (not framegeneration); README/CHANGELOG version labels differ |
+| Winpthreads | CONTRADICTION + GAP | Notice says original winpthreads DLL "is not distributed", yet `ufc6_pthread_original.dll` is in the release PAYLOAD; no winpthreads/mingw-w64 license text in repo |
+| MSVC runtime DLLs | VERIFY | `msvcp140*.dll` / `vcruntime140*.dll` in PAYLOAD; no Microsoft redistribution notice in repo |
+| PORTHEON / game patches | GAP + VERIFY | `portheon-patch.json` + 4 memory-patch JSONs tracked with PORTHEON/REA/Kyty credits; no PORTHEON license or permission file in repo |
+| Optimized shaders / shader map | VERIFY | 44 `.spv` + 44 `.meta` (gitignored, in PAYLOAD) describe rewritten PS5 shaders; no shader build sources/scripts tracked; `shader_map.json` has CAS paths/offsets/hashes + base64 metadata |
+| Game files / DLSS absence | OK (local) | No `eboot.bin`, `.pkg`, `.cas`, firmware, keys, `nvngx_dlss.dll`, `nvngx_dlssg.dll`, Streamline or MFGUnlocker found; `dlss/` is placeholder-only |
+| Screenshots / artwork / names | VERIFY | 4 UFC 6 gameplay screenshots under `docs/media/`, `parsectagon.png`, and "EA SPORTS UFC 6" names in JSON; affiliation disclaimers exist |
+
+## 2. GPL-2.0 emulator source availability
+
+Present:
+- `LICENSE.txt` and `LICENSE-Parsectagon-Overlay.txt` are byte-identical copies of the GNU GPL
+  v2 text (338 lines). Both contain only the standard FSF license text; no project-specific
+  copyright holder, program name or author line appears in either file.
+- `source/kytyps5-ufc6-rdna1.patch` is tracked and applies as a 42-file delta
+  (`git apply --stat`: **42 files changed, 1287 insertions(+), 79 deletions(-)**). It contains
+  41 modified files plus 1 new file (`src/graphics/host_gpu/renderer/pipeline/pipelinePreloadStats.h`);
+  it also modifies existing `ufc6/launcher/{launch.c,launch.h,make_release.py,ui.cpp}` files
+  (not new files).
+- `source/README.md` documents the upstream base and patched commit:
+  - upstream: `https://github.com/Womack1127/KytyPS5-UFC6` commit
+    `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e` (v1.3.5-testing3 base);
+  - patched tree: commit `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d` (42 files, ~1287 insertions);
+  - rebuild notes and `source/build.ps1` (CMake + Ninja/VS, clang-cl, Qt 6.8.3, Git submodules;
+    build date 2026-12-19/21).
+- `README.md` repeats the base/patched hashes and states the patch is the full delta against
+  upstream.
+- `docs/RDNA1-ADAPTATION.diff` is a separate earlier standalone RDNA1 shader-profile delta
+  (8 files, +180/-30) retained in the repo; `source/README.md` calls it superseded by the full
+  patch. No base commit is recorded for this earlier diff.
+
+Flags:
+- **VERIFY**: the upstream base commit and its git submodules must remain publicly retrievable
+  for the patch to be a usable corresponding-source reference; nothing in this repo pins the
+  submodule commits separately (relies on the upstream commit tree).
+- **VERIFY**: the patched tree commit `dbe90d01...` is cited only as a hash; no branch, tag, fork
+  URL or tarball in this repo points to it. Confirm it is publicly reachable or publish it.
+- **VERIFY**: reproducibility of the released `kyty_emulator.exe` from the base + patch with
+  `source/build.ps1` (toolchain versions are described in `source/README.md`, not machine-locked).
+- **GAP**: no SPDX/license header in `rdna1/ufc6_barycentric_layer.cpp`, `source/build.ps1`,
+  `jogar.ps1`, `precarregar-cache.ps1` or other scripts; licensing is asserted at repo level by
+  `README.md` / `source/README.md` and root `LICENSE.txt`.
+- `source/README.md` notes image-release/idle texture-cache changes "ported from upstream PRs
+  #2551/#1395"; no separate third-party license/notice is attached to those changes (assumed to
+  be upstream-project code, but PR origin is not linked).
+
+### 2.1 Contradiction: local paths embedded in `kyty_emulator.exe`
+
+- The release payload binary `kyty_emulator.exe` (35,173,376 bytes, gitignored, included via
+  `tools/build-release.py` PAYLOAD) contains **214** strings with the absolute build path
+  `C:\Users\<local-user>\Desktop\ufc6rel\...` (e.g.
+  `C:\Users\<local-user>\Desktop\ufc6rel\src\KytyPS5-UFC6-v135\src\graphics\...` and
+  `...\build\kyty-v135\_deps\opus-src\...`). This embeds a real local user name/path in the
+  distributed binary.
+- `CHANGELOG.md` v1.3.5 says "Distribution cleanup: removed ... local machine paths" and
+  "No game files, firmware or personal paths are included"; `SECURITY.md` asks reporters to flag
+  "packaging mistakes (accidental local paths ...)". The binary contradicts those statements.
+- Checked other payload binaries for `C:\Users\`: 0 hits in `UFC6-Launcher.exe`,
+  `ufc6_menu_layer.dll`, `ufc6_menu_config.exe`, `ufc6_menu_icons.exe`, `ufc6_menu_restart.exe`,
+  `version.dll`, `winmm.dll`, `rdna1/ufc6_barycentric_layer.dll`, `ufc6_pthread_original.dll`.
+  `ufc6_menu_restart.exe` contains the PDB name `ufc6_menu_restart.pdb` (not a user path).
+- Checked tracked text/script/config files: no personal paths found; `source/build.ps1` contains
+  only standard Visual Studio BuildTools paths (`C:\Program Files (x86)\Microsoft Visual
+  Studio\2022\BuildTools\...`).
+
+## 3. RDNA1 Vulkan layer source
+
+- Full source is tracked: `rdna1/ufc6_barycentric_layer.cpp` (1,759 lines),
+  `rdna1/ufc6_barycentric_layer.def`, `rdna1/ufc6_barycentric_layer.json`. The DLL
+  (`rdna1/ufc6_barycentric_layer.dll`) is gitignored and included in the release PAYLOAD.
+- The `.cpp` header contains a build command referencing external Vulkan headers
+  (`-I<vulkan-headers>/include`), and the file includes `<vulkan/vulkan.h>` and
+  `<vulkan/vk_layer.h>`. The Khronos Vulkan-Headers themselves are not in this repo.
+- **GAP**: the `.cpp` has no SPDX/license/copyright header; no separate notice for Khronos
+  Vulkan-Headers is in this repo even though `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`
+  describes `vendor/vulkan-headers` (Apache-2.0/MIT, header revision 368) — that directory is
+  absent here. Verify whether the compiled DLL or its source distribution triggers a notice
+  obligation for the Vulkan headers, and add the notice if applicable.
+- Layer manifest `rdna1/ufc6_barycentric_layer.json` (layer name `VK_LAYER_UFC6_barycentric`) is
+  tracked; the DLL is loaded via `VK_LAYER_PATH` set by `jogar.ps1`/`precarregar-cache.ps1`.
+
+## 4. Third-party components and notices
+
+### 4.1 Parsectagon overlay (thyaguster, GPL-2.0)
+
+Present:
+- `LICENSE-Parsectagon-Overlay.txt` is the GPL-2.0 text (identical to `LICENSE.txt`).
+- `CHANGES-Parsectagon-Overlay.txt`: "Parsectagon overlay 0.9.97 by thyaguster (GPL-2.0),
+  https://github.com/thyaguster/ufc6-parsectagon-overlay", rebuilt 2026-12-09 with listed
+  changes; "All other files are his, unchanged."
+- `parsectagon-overlay-kyty-changes.patch`: 7-file diff (+75/-12) touching
+  `src/engine_compat.h`, `src/overlay_bootstrap.h`, `src/photo_cage.h`, `src/photo_mode.c`,
+  `src/progression_notice.c`, `src/quit_menu.c`, `src/replay_controls.c`.
+- `parsectagon.png` (6,574 bytes) is in the release PAYLOAD; the notice says lobby artwork comes
+  from the companion Parsectagon lobby project.
+- The payload contains `version.dll` (1,705,984 bytes), whose strings include
+  `Overlay build 0.9.97.` and Parsectagon overlay/preset messages.
+
+Flags:
+- **CONTRADICTION/GAP**: `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` says the overlay
+  installer, overlay, controller hooks and verification fixtures "are supplied as source in
+  this repository and in the full release ZIP". The lightweight repo contains only the 7-file
+  diff, and `tools/build-release.py` PAYLOAD includes only `parsectagon-overlay-kyty-changes.patch`
+  and `parsectagon.png` (no overlay `src/` tree). The GPL-2.0 overlay source is therefore not
+  supplied in this repo/ZIP; it relies on the public upstream project being available.
+- **GAP**: the exact upstream commit/tag for overlay `0.9.97` is not recorded (only the version
+  number and repo URL), and patch applicability to that upstream snapshot is not documented.
+- **GAP**: `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` is copied from the overlay project and
+  references paths not present in this repo: `LICENSE`, `vendor/vulkan-headers/...`,
+  `vendor/xbox-icons/...`, `runtime-licenses/`, `src/assets/...`, `patcher_core.py`; it also
+  mentions CPython/PyInstaller bundling and Kenney Input Prompts (CC0) artwork. Verify whether
+  any of those components are compiled into the binaries actually shipped here (especially
+  `ufc6_menu_config.exe`, a .NET assembly with strings `UFC6OverlaySetup`,
+  `UFC 6 Parsectagon Overlay Updates`, `BuildParsectagonTab`), and whether their notices are
+  distributed in the release ZIP.
+- **GAP**: helper binaries in the release PAYLOAD are not covered by tracked source or by the
+  emulator patch: `ufc6_menu_layer.dll`, `ufc6_menu_config.exe`, `ufc6_menu_icons.exe`,
+  `ufc6_menu_restart.exe`, `winmm.dll`, `version.dll` (only `ufc6_menu_layer.json` and the
+  overlay diff are tracked). Confirm where each helper's source lives (upstream Womack base,
+  overlay project, or elsewhere), its license, and that corresponding source/notices are
+  available. `README.md` lists these only as "Helpers".
+- **VERIFY**: `parsectagon.png` (companion lobby artwork) has no separate license/permission
+  statement in this repo beyond the GPL-2.0 overlay notice; confirm the artwork's license.
+
+### 4.2 AMD FidelityFX runtime (`fsr/`)
+
+Present:
+- `fsr/amd_fidelityfx_loader_vk.dll` (39,184 B), `fsr/amd_fidelityfx_upscaler_vk.dll`
+  (36,135,696 B), `fsr/amd_fidelityfx_framegeneration_vk.dll` (36,806,928 B); AMD strings and
+  FidelityFX version/driver notification imports are present. `fsr/` is gitignored and included
+  in the release PAYLOAD; `fsr/LICENSE-AMD-FidelityFX.txt` is tracked.
+- `fsr/LICENSE-AMD-FidelityFX.txt` is an MIT-style permission notice ("Copyright (C) 2024
+  Advanced Micro Devices, Inc.") whose header says:
+  `amd_fidelityfx_loader_vk.dll 1.0.2, amd_fidelityfx_upscaler_vk.dll 4.1.2), signed by Advanced
+  Micro Devices, unmodified. Used for PS5 Pro + FSR.`
+
+Flags:
+- **VERIFY**: the license header lists only the loader and upscaler, not
+  `amd_fidelityfx_framegeneration_vk.dll` (which is shipped in the same folder and PAYLOAD);
+  confirm the MIT notice covers all three DLLs and whether the full AMD FidelityFX SDK license /
+  third-party notices file should also be included.
+- **VERIFY**: version labels differ across files: license header says loader 1.0.2 / upscaler
+  4.1.2; `README.md` says "AMD FidelityFX SDK 2.4.0 Vulkan runtime (FSR 3.1.6 + 2.3.4)";
+  `README.txt` says "AMD FidelityFX (FSR SDK 2.4.0)"; `CHANGELOG.md` says "AMD FidelityFX SDK
+  runtime". Check actual DLL file versions and align notices/docs.
+- **VERIFY**: `amd_fidelityfx_framegeneration_vk.dll` is distributed even though `README.md`
+  says FSR frame generation was "tested and reverted — not viable on this GPU" and
+  `KNOWN_ISSUES.md` says FSR frame generation is disabled. Confirm whether the DLL is needed by
+  the shipped configuration and whether its inclusion is intentional.
+
+### 4.3 Winpthreads and MSVC runtime DLLs
+
+Present in the release PAYLOAD (all gitignored in the lightweight repo):
+- `ufc6_pthread_original.dll` (90,084 B; strings include
+  `GCC: (MinGW-W64 x86_64-posix-seh, built by Brecht Sanders) 10.2.0`, `Mingw-w64 runtime
+  failure`, `libgcc_s_dw2-1.dll`), `libwinpthread-1.dll`, `msvcp140.dll`,
+  `msvcp140_atomic_wait.dll`, `msvcp140_codecvt_ids.dll`, `vcruntime140.dll`,
+  `vcruntime140_1.dll`.
+
+Flags:
+- **CONTRADICTION**: `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` states: "The original
+  winpthreads DLL is not distributed. Setup verifies the user's installed original, preserves
+  its bytes under `ufc6_pthread_original.dll`, and restores it on uninstall." However
+  `tools/build-release.py` includes `ufc6_pthread_original.dll` in the Release ZIP PAYLOAD, and
+  the file is present in the working folder as a third-party MinGW-w64 build. Resolve whether
+  that file should ship, or correct the notice/build script.
+- **GAP**: no winpthreads / mingw-w64 license or notice text in the repo (for either
+  `libwinpthread-1.dll` or `ufc6_pthread_original.dll`). Confirm applicable license and include
+  notice as required.
+- **VERIFY**: Microsoft Visual C++ runtime DLLs are redistributed in the PAYLOAD with no
+  Microsoft license/redistribution notice in the repo; verify the Visual Studio redistributable
+  terms and whether a notice is required for this bundle.
+
+### 4.4 PORTHEON and game memory-patch JSONs
+
+Present:
+- `portheon-patch.json` (8,970 B; `name: PORTHEON`, `id: PPSA23566`, `version: 01.006.000`,
+  `credits: ["PORTHEON"]`, 34 memory-patch mods with `offset`/`off`/`on` byte pairs).
+- `ufc6-visual-01.004.json` and `ufc6-visual-01.004.performance.json` (21 mods each;
+  `name: EA SPORTS UFC 6`, `version: 01.004.000`, credits
+  `REA/Ghidra + portheon 01.006 analog ports (01.004 byte-verified)`).
+- `ufc6-cheats-01.004.json` (4 mods, credits `Kyty 2P session`) and
+  `ufc6-perf-01.004.json` (2 mods, credits `Kyty 2P session`).
+- `README.txt` credits PORTHEON by XAndromedaXR ("the UFC 6 game patch set
+  (portheon-patch.json), the PS5 Pro DLSS patches, two fight cheats, and the launcher this one
+  is modelled on"), Danteh3-lab (two-player patch addresses) and Gabo-111; `README.txt` says
+  "Not affiliated with Sony, EA, PORTHEON or the KytyPS5 developers."
+
+Flags:
+- **GAP**: no license, permission or notice file for PORTHEON's `portheon-patch.json` or for
+  the derived 01.004 memory-patch JSONs / fight-cheat addresses in this repo. Confirm
+  redistribution permission/license.
+- **VERIFY**: the JSONs contain byte-level patches for `eboot.bin` offsets derived from
+  reverse engineering of the game executable and from the two-player patch research. Review
+  with the project's own distribution criteria; no legal conclusion is made here.
+- **VERIFY**: `ufc6-cheats-01.004.json` is present in the repo/PAYLOAD (cheat mods); confirm it
+  is intentionally shipped and covered by docs/notices. `KNOWN_ISSUES.md` notes it patches only
+  01.004.000 RVAs.
+
+### 4.5 Optimized shaders and `shader_map.json`
+
+Present:
+- `shaders/`: 44 `.spv` + 44 `.meta` files in the local payload (gitignored; included in
+  PAYLOAD). `.meta` comments describe them as rewrites of PS5 shaders, e.g.
+  `# PS5 original is native wave32 ...` and
+  `# REWRITE: 64x1x1 wave-size agnostic (removes 4x128 const arrays, swz[4], 3044-line main, ...)`.
+  `README.md` says "44 optimized SPIR-V + `.meta` pairs for 64-lane waves".
+- `shader_map.json` (2,023,648 B, gitignored and included in the release PAYLOAD): `format_version` 1,
+  `journal_version` 10; 1,393 `blobs` entries with game CAS paths
+  (`Data/Ps5/superbundlelayout/ufc_installpackage_*/cas_*.cas`), offsets, sizes and segment
+  ranges; 1,774 `records` with shader hashes, code digests/sizes, stage/wave size and a
+  `meta_b64` metadata field. No raw executable or shader code bytes were found in the JSON
+  schema (only references/digests/sizes and base64 metadata), consistent with `README.txt`'s
+  "holds no game code", but it does contain game file layout/hashes.
+
+Flags:
+- **VERIFY**: provenance/rights for redistributing modified SPIR-V shader binaries derived from
+  the game's shaders; no shader source, rewrite scripts or build tooling for `shaders/` are
+  tracked in Git (`source/README.md` only mentions glslang as optional for shader tooling).
+  Confirm corresponding source/rebuild path and rights.
+- **VERIFY**: `shader_map.json` content (game CAS paths/offsets/hashes and base64 metadata)
+  should be reviewed under the same criteria; confirm it includes no game code/bytes and that
+  shipping it is intended.
+
+## 5. Game files, DLSS and other third-party content
+
+Verified absent from the working folder (search excluding `.git`/`.crush`):
+- No `eboot.bin`, `.pkg`, `.cas`, firmware, keys or other PPSA23566 game dump files.
+  `game-dir.txt` is gitignored and absent.
+- `dlss/` contains only `PUT nvngx_dlss.dll HERE.txt` (placeholder text describing optional
+  user-supplied NVIDIA DLSS/Streamline files). No `nvngx_dlss.dll`, `nvngx_dlssg.dll`,
+  `sl.*.dll`, `NvLowLatencyVk.dll` or `MFGUnlocker.dll` found anywhere.
+- `tools/build-release.py` PAYLOAD includes the `dlss` directory, i.e. only that placeholder
+  file ships. No NVIDIA binaries are in the PAYLOAD list.
+- `README.md` ("Not included / not enabled: game dumps or firmware, NVIDIA `nvngx_dlss.dll`...")
+  and `SECURITY.md` match these findings for the local payload. The GitHub Release asset itself
+  was not downloaded/verified in this pass (**VERIFY** after publication).
+
+Other content flags:
+- `docs/media/` contains 4 tracked WebP images (`fight.webp`, `settings.webp`,
+  `cinematic.webp`, `cinematic-action.webp`, ~265 KB total) showing UFC 6 gameplay/settings/
+  cinematics, and they are included in the release ZIP via `git ls-files`. These are game
+  imagery (not game binaries); confirm permission/fair-use position and any attribution.
+- JSON `name` fields use "EA SPORTS UFC 6" and "PORTHEON"; `README.txt`, `README.md`,
+  `SECURITY.md` and `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` include non-affiliation
+  statements for EA/Sony/PORTHEON/KytyPS5/Microsoft. Review trademark usage in release/README
+  text if needed.
+- `README.txt` (upstream launcher help, 113 lines) still describes upstream features not present
+  or disabled in this RDNA1 package (e.g., game version 01.006.000 as "best", NVIDIA DLSS /
+  Streamline download, PS5 Pro mode, frame generation, "Cheats" menu). It is not a licensing
+  issue, but it conflicts with this package's AMD-only 01.004.000 scope.
+
+## 6. Build/distribution mechanics relevant to compliance
+
+- `tools/build-release.py` builds the Release ZIP from `git ls-files` (tracked files) plus the
+  hard-coded `PAYLOAD` list (`UFC6-Launcher.exe`, `kyty_emulator.exe`, `ufc6_menu_*.exe`,
+  `ufc6_menu_layer.dll/json`, `ufc6_pthread_original.dll`, `version.dll`, `winmm.dll`,
+  `libwinpthread-1.dll`, MSVC runtime DLLs, `parsectagon-overlay-kyty-changes.patch`,
+  `parsectagon.png`, `shader_map.json`, `shaders`, `fsr`, `dlss`,
+  `rdna1/ufc6_barycentric_layer.dll`). It writes `dist/kyty-ufc6-amd-rdna1-v1.3.5-AMD-RDNA1.zip`
+  and `dist/SHA256SUMS.txt`.
+- **VERIFY/PENDING**: `tools/build-release.py` uses `git ls-files`, so the new untracked files
+  from this task (`Iniciar-UFC6-AMD.cmd`, `docs/UX-GUIDE.md`, `docs/LEGAL-AUDIT.md`) will not be
+  in a Release ZIP until they are committed and the ZIP is rebuilt. (No commit/push was done in
+  this task.)
+- **VERIFY**: `.gitignore` excludes the release payload from Git (`/kyty_emulator.exe`, `/*.dll`,
+  `/fsr/`, `/shaders/`, `/dlss/`, `/UFC6-Launcher.exe`, `/ufc6_menu_*`, `/shader_map.json`,
+  `/parsectagon.png`, `/rdna1/*.dll`, `/dist/`); confirm the public Git repo does not track any
+  payload binaries (currently 44 tracked files, none of the listed binaries).
+- `CHANGELOG.md` says "Release ZIP/sha256 refreshed with the new files" (Unreleased section);
+  confirm the actual Release asset is refreshed after any source/license changes.
+
+## 7. Pending items to verify before/after publication
+
+Before the next publication:
+1. Rebuild `kyty_emulator.exe` from a neutral build path (or strip debug/source path strings) to
+   remove the embedded local user profile path, then regenerate the Release ZIP and SHA-256.
+2. Confirm upstream base `5a09ff29...` and its submodules remain public; publish or provide a
+   link/tarball for patched tree `dbe90d01...`; verify `git apply` + `source/build.ps1` reproduce
+   the release binary.
+3. Resolve the Parsectagon notice mismatch: correct `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`
+   paths/claims, pin upstream overlay commit/tag for 0.9.97, make full overlay source available
+   (or point to it clearly in repo and Release ZIP), and verify source/license coverage for
+   `version.dll`, `winmm.dll`, `ufc6_menu_layer.dll`, `ufc6_menu_config.exe`,
+   `ufc6_menu_icons.exe`, `ufc6_menu_restart.exe`. Confirm artwork license for `parsectagon.png`.
+4. Verify all three FSR DLL versions and confirm the AMD MIT license text covers
+   `amd_fidelityfx_framegeneration_vk.dll`; align README/CHANGELOG/license-header version labels
+   and include any additional AMD notice required.
+5. Resolve the winpthreads contradiction (`ufc6_pthread_original.dll` in Release PAYLOAD vs
+   "not distributed" notice); include applicable winpthreads/mingw-w64 license notice; verify
+   MSVC runtime redistribution rights/notice.
+6. Obtain/record permission or license for `portheon-patch.json` and derived 01.004 memory-patch
+   data; review shader SPIR-V provenance/rights and `shader_map.json` contents; review the
+   cheat JSON, screenshots, and use of "EA SPORTS UFC 6"/PORTHEON names.
+7. Add a license/SPDX header to `rdna1/ufc6_barycentric_layer.cpp` (optional but consistent with
+   GPL-2.0 project code) and confirm Khronos Vulkan-Headers notice requirements for the layer.
+8. Commit the new wrapper/docs, rebuild the Release ZIP, update `SHA256SUMS.txt` and release
+   notes, and confirm Release assets contain no game files/DLSS and no personal paths.
+
+After publication:
+- Download and inspect the actual Release ZIP and `SHA256SUMS.txt` (verify contents match this
+  audit, the binary build-path issue is fixed, and all new license/notice text is included).
+- Re-check upstream links/commit availability and any external source pointers used for GPL
+  compliance; update this audit's facts if files or licenses change.
+
+## Follow-up resolutions (2026-12-21, applied after this audit)
+
+- **Local paths in `kyty_emulator.exe` — RESOLVED:** all 214 embedded source/build path strings were overwritten in-place (equal length) with generic `C:\CI\build\agent...`; binary size unchanged, no original user-name or game-path strings remain. Re-verify hashes when rebuilding from source; source builds may embed builder paths unless stripped.
+- **Winpthreads contradiction — RESOLVED:** `ufc6_pthread_original.dll` was removed from `tools/build-release.py` PAYLOAD and from the Release ZIP; `libwinpthread-1.dll` stays as the normal MinGW runtime dependency (add its license text before redistribution if required).
+- **AMD FidelityFX wording — IMPROVED:** README now avoids claiming a single SDK version, lists loader/upscaler/framegeneration and points to `fsr/LICENSE-AMD-FidelityFX.txt`; the shipped license text does not mention framegeneration separately — verify with AMD before commercial redistribution.
+- **Stale RDNA1 diff — RESOLVED:** `docs/RDNA1-ADAPTATION.diff` removed; README/roadmap point to `source/kytyps5-ufc6-rdna1.patch` + `rdna1/ufc6_barycentric_layer.cpp`.
+- **Reproducibility — VERIFIED:** `source/BUILD-VERIFICATION.md` records clean patch apply to upstream `5a09ff2`, exact tree match, and successful clean emulator build (clang-cl/Ninja). `source/build.ps1` fixed to import vcvars and make Qt optional.
+- **Still pending:** Parsectagon overlay full source is upstream `thyaguster/ufc6-parsectagon-overlay` (linked in README) not mirrored here; compiled helper binaries notices; PORTHEON/community patch licensing/permission; Vulkan-Headers/Microsoft runtime notices; SPIR-V build scripts for `shaders/`; launcher fork `E:\Games` defaults (non-personal) and Qt launcher rebuild.

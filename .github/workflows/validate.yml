@@ -1,25 +1,94 @@
 name: validate
+
 on:
   push:
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   repo-checks:
     runs-on: windows-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - name: Validate JSON and release metadata
-        run: python tools/validate_repo.py
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python tools/validate_repo.py
+          if ($LASTEXITCODE -ne 0) {
+            throw "validate_repo.py failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Verify-patches CLI help and selftest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $helpOutput = & python tools/verify-patches.py --help
+          if ($LASTEXITCODE -ne 0) {
+            throw "verify-patches.py --help failed with exit code $LASTEXITCODE"
+          }
+          if (-not $helpOutput) {
+            throw "verify-patches.py --help produced no output"
+          }
+          python tools/verify-patches.py --selftest
+          if ($LASTEXITCODE -ne 0) {
+            throw "verify-patches.py --selftest failed with exit code $LASTEXITCODE"
+          }
+
       - name: Parse PowerShell scripts
         shell: pwsh
         run: |
-          foreach ($f in 'jogar.ps1','precarregar-cache.ps1','tools/diagnose.ps1') {
-            $errs = $null
-            [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $f), [ref]$null, [ref]$errs)
-            if ($errs.Count -gt 0) { $errs | ForEach-Object { Write-Error $_ }; exit 1 }
-            Write-Host "ps parse ok $f"
+          $ErrorActionPreference = 'Stop'
+          $root = (Get-Location).Path
+          $scripts = @(
+            Get-ChildItem -Path $root -Filter '*.ps1' -Recurse -File |
+              Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } |
+              Sort-Object FullName
+          )
+          if ($scripts.Count -eq 0) {
+            throw "no PowerShell scripts found under $root"
           }
+          $failed = $false
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $parseErrors = $null
+            $rel = $script.FullName
+            if ($rel.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) {
+              $rel = $rel.Substring($root.Length)
+            }
+            $rel = $rel.TrimStart([char[]]@('\', '/')) -replace '\\', '/'
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              $script.FullName, [ref]$tokens, [ref]$parseErrors)
+            if ($null -ne $parseErrors -and $parseErrors.Count -gt 0) {
+              $parseErrors | ForEach-Object {
+                Write-Host "::error file=$rel,line=$($_.Extent.StartLineNumber)::$($_.Message)"
+              }
+              $failed = $true
+            } else {
+              Write-Host "ps parse ok $rel"
+            }
+          }
+          if ($failed) { exit 1 }
+
       - name: Benchmark helper selftest
-        run: python tools/bench.py --selftest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python tools/bench.py --selftest
+          if ($LASTEXITCODE -ne 0) {
+            throw "bench.py --selftest failed with exit code $LASTEXITCODE"
+          }

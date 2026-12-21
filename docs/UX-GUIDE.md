@@ -1,0 +1,289 @@
+# Guia de utilizacao / User guide — UFC 6 on AMD RDNA1 (KytyPS5)
+
+Guia passo a passo para utilizadores sem experiencia tecnica. Contem uma seccao em portugues
+e uma seccao em ingles (mais abaixo). / Step-by-step guide for non-technical users: Portuguese
+section first, English section below.
+
+Liga uteis / Useful links:
+- Repo: https://github.com/fernando053/kyty-ufc6-amd-rdna1
+- Releases: https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest
+- Outros documentos / Other docs: [FAQ](FAQ.md) · [Known issues](KNOWN_ISSUES.md)
+
+---
+
+## Portugues
+
+### 1. O que precisas (e o que NAO vem no pacote)
+
+- O teu proprio dump de UFC 6 para PS5, obtido legalmente: `PPSA23566`, update `01.004.000`,
+  numa pasta que contenha `eboot.bin` (por exemplo `D:\Jogos\PPSA23566-app0`).
+- Windows 10/11 x64 com CPU AVX2 e uma GPU AMD RDNA1 (RX 5600 / 5700 / 5700 XT) com driver
+  Vulkan (amdvlk / driver AMD).
+- Monitor/ecra configurado para 1920x1080 (o jogo arranca em fullscreen).
+- **Nao inclui:** ficheiros do jogo, firmware, chaves, `nvngx_dlss.dll` nem ficheiros NVIDIA.
+  O projeto nao fornece nem indica onde obter o jogo.
+
+### 2. Descarregar e extrair
+
+1. Abre a pagina de **Releases** (link acima) e descarrega o ZIP da release:
+   `kyty-ufc6-amd-rdna1-v1.3.5-AMD-RDNA1.zip`.
+   Nao uses o botao **Code > Download ZIP** do GitHub: esse ZIP so tem scripts, configs e
+   codigo-fonte, sem o emulador nem o runtime.
+2. Clica com o botao direito no ZIP e escolhe **Extrair Tudo / Extract All** para uma pasta nova
+   (por exemplo `C:\Jogos\kyty-ufc6-amd-rdna1`).
+3. **Nao executes nada de dentro do ZIP.** Mantem todos os ficheiros juntos na mesma pasta;
+   nao movas apenas o `.exe` ou os `.dll` para outro sitio.
+4. Opcional: verifica o SHA-256 do ZIP contra o `SHA256SUMS.txt` da release.
+
+### 3. Escolher a pasta do jogo
+
+Precisas da pasta que contem `eboot.bin` (normalmente a pasta `PPSA23566-app0` do teu dump
+com o update 01.004.000). Esta pasta nao vem no pacote.
+
+Ha tres formas de indicar a pasta ao `jogar.ps1` / `Iniciar-UFC6-AMD.cmd`:
+1. Abrir o `UFC6-Launcher.exe` uma vez e escolher a pasta do jogo (o launcher guarda o caminho
+   no registo do Windows).
+2. Criar um ficheiro `game-dir.txt` na pasta do pacote com uma unica linha: o caminho completo
+   da pasta do jogo (por exemplo `D:\Jogos\PPSA23566-app0`).
+3. Passar a pasta como argumento ao `Iniciar-UFC6-AMD.cmd` ou arrastar a pasta do jogo para cima
+   do `Iniciar-UFC6-AMD.cmd`.
+
+### 4. Arrancar o jogo
+
+**Opcao A — Launcher (recomendado na primeira vez)**
+
+1. Duplo-clique em `UFC6-Launcher.exe`.
+2. Clica em **CHOOSE GAME / escolher jogo** e escolhe a pasta com `eboot.bin`.
+3. Clica em **PLAY**. Na primeira vez, escolhe tambem a qualidade/definicoes que quiseres
+   (o guia deste pacote usa 0.7 ou 0.5).
+
+**Opcao B — Iniciar-UFC6-AMD.cmd (duplo-clique)**
+
+1. Duplo-clique em `Iniciar-UFC6-AMD.cmd` na pasta extraida.
+2. O script verifica se estas na pasta da release (com `kyty_emulator.exe` e `jogar.ps1`) e
+   pergunta a qualidade:
+   - `[1]` **0.7** — nitida, padrao (recomendado);
+   - `[2]` **0.5** — mais rapida, imagem mais suave.
+3. Carrega em Enter para usar 0.7 ou escreve `1`, `2`, `0.7` ou `0.5`.
+4. O script chama `jogar.ps1 -Quality <q>` e guarda o log em `_Logs\`.
+
+Tambem podes passar a qualidade e/ou a pasta do jogo directamente:
+
+```bat
+Iniciar-UFC6-AMD.cmd 0.5
+Iniciar-UFC6-AMD.cmd 0.7 "D:\Jogos\PPSA23566-app0"
+Iniciar-UFC6-AMD.cmd "D:\Jogos\PPSA23566-app0"
+Iniciar-UFC6-AMD.cmd 0.7 "D:\Jogos\PPSA23566-app0" -DryRun
+```
+
+- A pasta passada como argumento (ou arrastada para o `.cmd`) e entregue como `-Game`.
+- Opcoes extra como `-DryRun` (so mostra o comando, sem arrancar) ou `-ForceClose` (fecha
+  apenas um `kyty_emulator.exe` antigo antes de arrancar) sao passadas ao `jogar.ps1`.
+- O `Iniciar-UFC6-AMD.cmd` **nunca fecha processos automaticamente**.
+
+**Opcao C — jogar.cmd directo**
+
+`jogar.cmd` usa o caminho guardado e a qualidade padrao 0.7. As opcoes avancadas estao em
+`jogar.ps1`: `-Game <pasta>`, `-Quality 0.5|0.7`, `-DryRun`, `-ForceClose`.
+
+### 5. Qualidade 0.7 vs 0.5
+
+| Opcao | Ficheiro de config | Render interno | Aspecto | FPS tipico (RX 5700 XT, 1080p) |
+|---|---|---|---|---|
+| **0.7** (padrao) | `ufc6-visual-01.004.json` | ~1344x756 + FSR 3.1.6 | Mais nitido | Menus ~60; intro ~43-57; combate ~43-52 |
+| **0.5** | `ufc6-visual-01.004.performance.json` | ~960x540 + FSR 3.1.6 | Mais suave, mais rapido | Mais FPS em combate; imagem mais macia |
+
+Ambos usam fullscreen 1920x1080, FSR 3.1.6 com sharpness 1.0 e resolucao dinamica desligada.
+Podes escolher 0.7 ou 0.5 em cada arranque; nao precisas de editar ficheiros.
+
+### 6. Pre-carregar a cache (recomendado uma vez)
+
+Na primeira vez que o jogo arranca, os shaders e pipelines sao compilados para `_PipelineCache/`,
+o que pode causar engasgos/stutter durante alguns minutos. Para reduzir isso:
+
+1. Fecha qualquer `kyty_emulator.exe` que esteja aberto.
+2. Duplo-clique em `precarregar-cache.cmd`.
+3. O script arranca o emulador em modo de pre-carregamento (sem jogar), mostra o progresso e
+   guarda a cache. Pode demorar alguns minutos; por defeito para ao fim de 300 segundos
+   (`precarregar-cache.ps1 -TimeoutSeconds <segundos>`).
+4. Quando terminar, arranca o jogo normalmente com `UFC6-Launcher.exe` ou `Iniciar-UFC6-AMD.cmd`.
+
+A pasta do jogo tem de estar definida antes (passo 3). Repete o pre-carregamento depois de
+atualizares o pacote, o driver da GPU ou se apagares `_PipelineCache/`.
+
+### 7. Pastas, logs e diagnosticos
+
+- `_Logs\jogar_AAAAAMMDD_HHMMSS.log` — log do ultimo arranque.
+- `_Logs\precarregar_AAAAAMMDD_HHMMSS.log` — log do pre-carregamento.
+- `_PipelineCache\` — cache de shaders/pipelines (podes apagar; sera recriada).
+- `_SaveData\`, `_TempData\`, `_Reports\` — saves, temporarios e relatorios do launcher.
+- `_Logs\`, `_PipelineCache\`, `_TempData\`, `_SaveData\` podem ser apagados em seguranca.
+  **Nao apagues** os `.exe`, `.dll`, `shaders\`, `fsr\`, `rdna1\`, `shader_map.json` nem os JSON
+  de configuracao.
+
+Extras opcionais:
+- `python tools\bench.py _Logs\jogar_....log` — resumo de FPS do log.
+- `powershell -File tools\diagnose.ps1` — cria um ZIP de diagnostico em `_Diagnostics\`.
+  Revê o conteudo antes de partilhar (pode conter caminhos do teu PC).
+
+### 8. Erros comuns
+
+| Mensagem / sintoma | Causa provavel | Solucao |
+|---|---|---|
+| `kyty_emulator.exe is missing` / `Faltam ficheiros de runtime` / `Runtime files are missing` | Estas a correr a partir do ZIP errado (Code ZIP) ou de dentro do ZIP, ou a extraccao esta incompleta | Descarrega o **ZIP da Release**, extrai tudo com **Extrair Tudo** para uma pasta nova e corre o `.cmd`/launcher de dentro dessa pasta |
+| `Pasta do jogo nao encontrada` | Pasta do jogo nao definida ou sem `eboot.bin` | Escolhe a pasta no launcher, cria `game-dir.txt` ou passa a pasta ao `Iniciar-UFC6-AMD.cmd`; confirma que a pasta tem `eboot.bin` (update 01.004.000) |
+| `Ja existe um kyty_emulator.exe aberto` (codigo 2) | Ja ha uma instancia do emulador aberta (por vezes esquecida em segundo plano) | Fecha o jogo/emulador existente (Gestor de Tarefas se necessario) e tenta outra vez. Usa so uma instancia. Se quiseres, `jogar.ps1 -ForceClose` fecha apenas o emulador; o wrapper nunca fecha nada sozinho |
+| O launcher "nao faz nada" | Instancia antiga do emulador ainda aberta ou pasta errada | Fecha `kyty_emulator.exe`, confirma a pasta com `eboot.bin` e tenta novamente |
+| Ecrã preso na intro / ecra de titulo | Duas instancias do emulador, instancia antiga presa, ou shader skips extra adicionados | Fecha todas as instancias de `kyty_emulator.exe`, usa o `jogar.ps1`/JSONs originais do pacote e nao acrescentes skips de shaders. Mantem apenas `939730bf775eaf46,4136896e866848ff` |
+| Cabelo branco / texturas a piscar / pele palida | Config/patch de outra versao ou skips proibidos (`5429ea1e`, `0df40019`) | Usa os ficheiros do mesmo pacote sem alteracoes; nao saltes esses compute shaders |
+| FPS baixos ou imagem demasiado suave | Cache fria, apps a usar a GPU, ou escala 0.7 | Corre `precarregar-cache.cmd`, fecha browsers/OBS/outras apps pesadas e escolhe a qualidade 0.5 |
+| Aviso do Windows SmartScreen | Binarios nao assinados (projeto comunitario) | Usa apenas a release oficial; confirma o SHA-256. Em "Mais informacoes" podes escolher "Executar mesmo assim" se confiares na origem |
+| Crash / ecra negro | Driver Vulkan/GPU ou ficheiros de versoes diferentes | Atualiza/verifica o driver AMD (amdvlk/driver AMD), usa os ficheiros todos do mesmo pacote e anexa o log mais recente num issue |
+| `Faltam ficheiros de runtime: ...` vindo do `jogar.ps1` | Extraccao incompleta (falta `shaders`, `fsr`, `rdna1` ou `shader_map.json`) | Volta a extrair o ZIP da release para uma pasta nova, mantendo tudo junto |
+
+### 9. Ainda com problemas?
+
+Abre um issue no GitHub com: modelo da GPU e versao do driver, versao da release e update do
+jogo, o que aconteceu, e o log mais recente de `_Logs\` ou o ZIP do `tools\diagnose.ps1`.
+Revê sempre o log/ZIP para remover caminhos pessoais antes de publicar. **Nunca** envies dumps
+do jogo, firmware, chaves ou credenciais PSN.
+
+---
+
+## English
+
+### 1. What you need (and what is NOT included)
+
+- Your own legally obtained UFC 6 PS5 dump: `PPSA23566`, update `01.004.000`, in a folder that
+  contains `eboot.bin` (for example `D:\Games\PPSA23566-app0`).
+- Windows 10/11 x64 with an AVX2 CPU and an AMD RDNA1 GPU (RX 5600 / 5700 / 5700 XT) with a
+  Vulkan driver (amdvlk / AMD driver).
+- A 1920x1080 display (the game runs fullscreen).
+- **Not included:** game files, firmware, keys, `nvngx_dlss.dll` or any NVIDIA files. This
+  project does not provide or link to the game.
+
+### 2. Download and extract
+
+1. Open the **Releases** page (link at the top) and download the release ZIP:
+   `kyty-ufc6-amd-rdna1-v1.3.5-AMD-RDNA1.zip`.
+   Do not use GitHub's **Code > Download ZIP**: that archive only contains scripts, configs
+   and source, without the emulator or runtime.
+2. Right-click the ZIP and choose **Extract All** into a new folder (for example
+   `C:\Games\kyty-ufc6-amd-rdna1`).
+3. **Do not run anything from inside the ZIP.** Keep all files together in the same folder;
+   do not move only the `.exe` or `.dll` files elsewhere.
+4. Optional: check the ZIP SHA-256 against `SHA256SUMS.txt` in the release assets.
+
+### 3. Select the game folder
+
+You need the folder containing `eboot.bin` (normally the `PPSA23566-app0` folder of your
+01.004.000 dump). It does not ship with this package.
+
+You can tell `jogar.ps1` / `Iniciar-UFC6-AMD.cmd` where it is in three ways:
+1. Open `UFC6-Launcher.exe` once and select the game folder (the launcher saves the path in
+   the Windows registry).
+2. Create a `game-dir.txt` file in the package folder with a single line: the full path of the
+   game folder (for example `D:\Games\PPSA23566-app0`).
+3. Pass the folder as an argument to `Iniciar-UFC6-AMD.cmd`, or drag the game folder onto
+   `Iniciar-UFC6-AMD.cmd`.
+
+### 4. Start the game
+
+**Option A — Launcher (recommended for the first run)**
+
+1. Double-click `UFC6-Launcher.exe`.
+2. Click **CHOOSE GAME** and select the folder containing `eboot.bin`.
+3. Click **PLAY**. On the first run, pick the quality/settings you want (this package uses
+   0.7 or 0.5).
+
+**Option B — Iniciar-UFC6-AMD.cmd (double-click)**
+
+1. Double-click `Iniciar-UFC6-AMD.cmd` inside the extracted folder.
+2. The script checks that you are in the release folder (with `kyty_emulator.exe` and
+   `jogar.ps1`) and asks for quality:
+   - `[1]` **0.7** — sharper, default (recommended);
+   - `[2]` **0.5** — faster, softer image.
+3. Press Enter for 0.7, or type `1`, `2`, `0.7` or `0.5`.
+4. The script runs `jogar.ps1 -Quality <q>` and writes the log to `_Logs\`.
+
+You can also pass the quality and/or game folder directly:
+
+```bat
+Iniciar-UFC6-AMD.cmd 0.5
+Iniciar-UFC6-AMD.cmd 0.7 "D:\Games\PPSA23566-app0"
+Iniciar-UFC6-AMD.cmd "D:\Games\PPSA23566-app0"
+Iniciar-UFC6-AMD.cmd 0.7 "D:\Games\PPSA23566-app0" -DryRun
+```
+
+- A folder argument (or a folder dragged onto the `.cmd`) is passed as `-Game`.
+- Extra switches such as `-DryRun` (print the command without launching) or `-ForceClose`
+  (close only a stale `kyty_emulator.exe` first) are forwarded to `jogar.ps1`.
+- `Iniciar-UFC6-AMD.cmd` **never closes processes automatically**.
+
+**Option C — jogar.cmd directly**
+
+`jogar.cmd` uses the saved game path and default quality 0.7. Advanced options live in
+`jogar.ps1`: `-Game <path>`, `-Quality 0.5|0.7`, `-DryRun`, `-ForceClose`.
+
+### 5. Quality 0.7 vs 0.5
+
+| Option | Config file | Internal render | Look | Typical fps (RX 5700 XT, 1080p) |
+|---|---|---|---|---|
+| **0.7** (default) | `ufc6-visual-01.004.json` | ~1344x756 + FSR 3.1.6 | Sharper | Menus ~60; intro ~43-57; fights ~43-52 |
+| **0.5** | `ufc6-visual-01.004.performance.json` | ~960x540 + FSR 3.1.6 | Softer, faster | Higher fight fps; softer image |
+
+Both use 1920x1080 fullscreen output, FSR 3.1.6 sharpness 1.0 and dynamic resolution off.
+You can choose 0.7 or 0.5 on each launch; no file editing needed.
+
+### 6. Prewarm the cache (recommended once)
+
+On the first launch, shaders and pipelines are compiled into `_PipelineCache/`, which can
+cause stutter for a while. To reduce that:
+
+1. Close any running `kyty_emulator.exe`.
+2. Double-click `precarregar-cache.cmd`.
+3. The script starts the emulator in preload-only mode (no gameplay), shows progress and saves
+   the cache. It can take a few minutes; it stops after 300 seconds by default
+   (`precarregar-cache.ps1 -TimeoutSeconds <seconds>`).
+4. When it finishes, launch the game normally with `UFC6-Launcher.exe` or
+   `Iniciar-UFC6-AMD.cmd`.
+
+The game folder must already be configured (step 3). Re-run the prewarm after updating the
+package, the GPU driver, or if you delete `_PipelineCache/`.
+
+### 7. Folders, logs and diagnostics
+
+- `_Logs\jogar_YYYYMMDD_HHMMSS.log` — latest launch log.
+- `_Logs\precarregar_YYYYMMDD_HHMMSS.log` — prewarm log.
+- `_PipelineCache\` — shader/pipeline cache (safe to delete; rebuilt automatically).
+- `_SaveData\`, `_TempData\`, `_Reports\` — saves, temporary files and launcher reports.
+- `_Logs\`, `_PipelineCache\`, `_TempData\` and `_SaveData\` can be deleted safely.
+  **Do not delete** the `.exe`, `.dll`, `shaders\`, `fsr\`, `rdna1\`, `shader_map.json` or the
+  config JSON files.
+
+Optional extras:
+- `python tools\bench.py _Logs\jogar_....log` — summarize fps from a log.
+- `powershell -File tools\diagnose.ps1` — build a diagnostics ZIP in `_Diagnostics\`.
+  Review its contents before sharing (it may contain paths from your PC).
+
+### 8. Common errors
+
+| Message / symptom | Likely cause | Fix |
+|---|---|---|
+| `kyty_emulator.exe is missing` / `Runtime files are missing` | Running from the wrong ZIP (Code ZIP), from inside the ZIP, or incomplete extraction | Download the **Release ZIP**, use **Extract All** into a new folder, and run the `.cmd`/launcher from inside that folder |
+| `Pasta do jogo nao encontrada` (game folder not found) | Game folder not configured or missing `eboot.bin` | Select the folder in the launcher, create `game-dir.txt`, or pass the folder to `Iniciar-UFC6-AMD.cmd`; make sure it contains `eboot.bin` (update 01.004.000) |
+| `Ja existe um kyty_emulator.exe aberto` (exit code 2) | Another emulator instance is already running (sometimes left in the background) | Close the existing game/emulator (Task Manager if needed) and try again. Run only one instance. If you want, `jogar.ps1 -ForceClose` closes only the emulator; the wrapper never kills anything by itself |
+| Launcher "does nothing" | Stale emulator instance or wrong folder | Close `kyty_emulator.exe`, check the folder with `eboot.bin`, try again |
+| Stuck on the intro / title screen | Two emulator instances, a stuck old instance, or extra shader skips | Close every `kyty_emulator.exe`, use the shipped `jogar.ps1`/JSON files, and do not add shader skips. Keep only `939730bf775eaf46,4136896e866848ff` |
+| White hair / flickering textures / pale skin | Config/patch from another version or forbidden skips (`5429ea1e`, `0df40019`) | Use the unchanged files from the same release; do not skip those compute shaders |
+| Low fps or image too soft | Cold cache, GPU-heavy apps, or 0.7 scale | Run `precarregar-cache.cmd`, close browsers/OBS/other heavy apps and choose quality 0.5 |
+| Windows SmartScreen warning | Unsigned binaries (community project) | Use only the official release and verify the SHA-256. Under "More info" you can choose "Run anyway" if you trust the source |
+| Crash / black screen | Vulkan/GPU driver or mismatched package files | Update/check the AMD driver (amdvlk/AMD driver), use all files from the same release, and attach the newest log to an issue |
+| `Faltam ficheiros de runtime: ...` from `jogar.ps1` | Incomplete extraction (missing `shaders`, `fsr`, `rdna1` or `shader_map.json`) | Re-extract the Release ZIP into a new folder, keeping everything together |
+
+### 9. Still stuck?
+
+Open a GitHub issue with: GPU model and driver version, release version and game update,
+what happened, and the newest `_Logs\` log or the ZIP from `tools\diagnose.ps1`.
+Always review the log/ZIP and remove personal paths before posting. **Never** upload game
+dumps, firmware, keys or PSN credentials.

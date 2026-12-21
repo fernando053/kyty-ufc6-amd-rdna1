@@ -16,8 +16,8 @@ The patch includes:
 - `ufc6/` launcher integration used by the release helpers.
 
 The Vulkan implicit layer (`ufc6_barycentric_layer`) source is directly in `../rdna1/`
-(no patch needed). `../docs/RDNA1-ADAPTATION.diff` is the earlier standalone RDNA1 shader-profile
-delta and is superseded by this full patch.
+(no patch needed). This patch plus the public upstream commit is the canonical source; older
+standalone RDNA1 shader-profile diffs are obsolete and not shipped.
 
 ## Rebuild on Windows x64
 
@@ -39,9 +39,11 @@ git apply ../source/kytyps5-ufc6-rdna1.patch
 #   cmake --build build --target kyty_emulator --parallel
 ```
 
-`source/build.ps1 -Source <checked-out-tree> -QtRoot <Qt-msvc2022_64>` automates the configure/build
-using LLVM's clang-cl from Build Tools; adjust paths if your toolchain differs. The release ZIP's
-`kyty_emulator.exe` was produced from this patched tree on 2026-12-19/21.
+`source/build.ps1 -Source <checked-out-tree>` imports `vcvars64.bat`, requires Ninja and builds
+`kyty_emulator` with clang-cl; add `-QtRoot <Qt-msvc2022_64> -WithLauncher` on a machine with Qt 6.8
+to also build the Qt launcher. Use `-DryRun` to print commands without building. The verification
+build log is in `BUILD-VERIFICATION.md`; hardcoded `E:\Games\...` launcher paths in the upstream
+fork are maintainer defaults, not used by `jogar.ps1`.
 
 License: GPL-2.0, same as the upstream project (`../LICENSE.txt`). If you redistribute the binary,
 these sources/patch + the public upstream base satisfy the corresponding-source requirement.

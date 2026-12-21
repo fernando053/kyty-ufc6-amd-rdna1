@@ -2,7 +2,7 @@
 
 [![Release](https://img.shields.io/github/v/release/fernando053/kyty-ufc6-amd-rdna1?label=release&color=brightgreen)](https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest)
 [![License: GPL-2.0](https://img.shields.io/badge/license-GPL--2.0-blue)](LICENSE.txt)
-[![GPU: RX 5700 XT / RDNA1](https://img.shields.io/badge/GPU-RX%205700%20XT%20%2F%20RDNA1-red)](docs/RDNA1-ADAPTATION.diff)
+[![GPU: RX 5700 XT / RDNA1](https://img.shields.io/badge/GPU-RX%205700%20XT%20%2F%20RDNA1-red)](source/kytyps5-ufc6-rdna1.patch)
 [![Game version: 01.004.000](https://img.shields.io/badge/game-01.004.000-orange)](#requirements)
 [![BYO dump](https://img.shields.io/badge/game%20files-not%20included-lightgrey)](#requirements)
 
@@ -59,7 +59,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 | **Emulator fixes** | `kyty_emulator.exe` includes the image-release/clean-read fallback and SRT DCE plan-roots handling that remove the white-hair/flicker artifacts in fights. |
 | **Visual config** | `ufc6-visual-01.004.json`: dynamic resolution off, no motion blur, no film grain, no filmic pass, no vignette, no lens dirt, no depth of field, no crowd + crowd animation, real-time pace v3, render scale 0.7. |
 | **Runtime config** | `jogar.ps1`: FSR 3.1.6 sharpness 1.0, FXAA off, safe compute shader skips (`939730bf775eaf46, 4136896e866848ff`), DCE roots, barrier-narrowing opt-out, shadow interval 0. |
-| **FSR runtime** | `fsr/`: AMD FidelityFX SDK 2.4.0 Vulkan runtime (FSR 3.1.6 + 2.3.4). |
+| **FSR runtime** | `fsr/`: AMD FidelityFX runtime DLLs (loader/upscaler for FSR 3.1.6 + 2.3.4, plus the framegeneration DLL which is shipped but not used because FG is disabled). License text is `fsr/LICENSE-AMD-FidelityFX.txt`; check component notices before redistribution. |
 | **Helpers** | `UFC6-Launcher.exe`, `ufc6_menu_*.exe`, `ufc6_menu_layer.dll/json`, `precarregar-cache`, `jogar`. |
 
 **Not included / not enabled:** game dumps or firmware, NVIDIA `nvngx_dlss.dll`, PS5 Pro/Trinity mode, or FSR frame generation (tested and reverted — not viable on this GPU).
@@ -68,14 +68,17 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 
 - **Emulator changes:** `source/kytyps5-ufc6-rdna1.patch` is the full 42-file / ~1287-line delta of `kyty_emulator.exe` against public upstream `Womack1127/KytyPS5-UFC6` commit `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e`; patched tree commit `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d`. Build instructions and helper script: `source/README.md`, `source/build.ps1`.
 - **Vulkan layer:** full source in `rdna1/ufc6_barycentric_layer.cpp` (+ manifest/def).
+- **Parsectagon overlay:** upstream project `thyaguster/ufc6-parsectagon-overlay` (v0.9.97); this repo ships the diff/notices and compiled overlay helpers, not the full overlay source tree.
 - **License:** project code GPL-2.0 (`LICENSE.txt`); Parsectagon overlay notices and AMD FidelityFX license are included. Runtime files in the Release ZIP correspond to tracked configs/scripts in this repo plus the source patch above.
 
 ## Diagnostics, benchmarks and contributing
 
 - Summarize any launch log: `python tools/bench.py _Logs/jogar_YYYYMMDD_HHMMSS.log` (prints fps, busy/gap, p50/p95, game-time; `--selftest` for CI).
 - Collect GPU/driver/env/logs into a zip: `powershell -File tools/diagnose.ps1`; review before sharing (no game files/keys).
+- Verify patch offsets against your own 01.004 `eboot.bin` before playing: `python tools/verify-patches.py <game-folder>` (warns on mismatches; `--strict` fails).
+- Double-click entry for non-technical users: `Iniciar-UFC6-AMD.cmd` (prompts 0.7/0.5 and forwards optional game path; see `docs/UX-GUIDE.md`).
 - Issue forms: `.github/ISSUE_TEMPLATE/` bug and performance reports; CI `.github/workflows/validate.yml` checks JSON, PowerShell syntax and the benchmark helper on pushes/PRs.
-- Docs: [Known issues](docs/KNOWN_ISSUES.md) · [FAQ](docs/FAQ.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Community posts](docs/COMMUNITY_POSTS.md) · [Changelog](CHANGELOG.md).
+- Docs: [UX guide](docs/UX-GUIDE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [FAQ](docs/FAQ.md) · [Performance next steps](docs/PERFORMANCE-NEXT.md) · [Roadmap](docs/ROADMAP.md) · [Legal audit](docs/LEGAL-AUDIT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Community posts](docs/COMMUNITY_POSTS.md) · [Changelog](CHANGELOG.md).
 
 ## Requirements
 

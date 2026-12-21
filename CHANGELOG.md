@@ -8,6 +8,9 @@
 - `precarregar-cache.ps1`: payload/process checks and `-DryRun`.
 - Added CI (`.github/workflows/validate.yml`), issue templates, `tools/bench.py`, `tools/diagnose.ps1`, `tools/build-release.py`.
 - Added docs: KNOWN_ISSUES, FAQ, ROADMAP, CONTRIBUTING, SECURITY.
+- Added `Iniciar-UFC6-AMD.cmd`, `docs/UX-GUIDE.md`, `docs/LEGAL-AUDIT.md`, `docs/PERFORMANCE-NEXT.md`, `tools/verify-patches.py`, `source/BUILD-VERIFICATION.md`.
+- Clean patch verification: upstream base + patch reproduces the exact patched tree and builds cleanly with clang-cl/Ninja/Qt-less launcher disabled; launcher Qt build optional.
+- Sanitized 214 embedded build-path strings in `kyty_emulator.exe`; removed stale `docs/RDNA1-ADAPTATION.diff`; removed `ufc6_pthread_original.dll` from release payload to match third-party notices.
 - Release ZIP/sha256 refreshed with the new files.
 
 ## v1.3.5-AMD-RDNA1 (2026-12-21)
