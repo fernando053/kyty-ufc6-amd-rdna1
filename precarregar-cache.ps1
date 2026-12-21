@@ -2,7 +2,7 @@ param(
     [string]$Game = "",
     [int]$ReplayThreads = 8,
     [int]$TimeoutSeconds = 300,
-    [ValidateSet('0.5','0.7')][string]$Quality = '0.7',
+    [ValidateSet('0.5','0.7','0.8')][string]$Quality = '0.7',
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Continue'
@@ -72,13 +72,14 @@ foreach ($need in @('kyty_emulator.exe','rdna1/ufc6_barycentric_layer.json','sha
         exit 1
     }
 }
-$visualPatch = Join-Path $root $(if ($Quality -eq '0.5') { 'ufc6-visual-01.004.performance.json' } else { 'ufc6-visual-01.004.json' })
+$visualPatch = Join-Path $root $(if ($Quality -eq '0.5') { 'ufc6-visual-01.004.performance.json' } elseif ($Quality -eq '0.8') { 'ufc6-visual-01.004.quality08.json' } else { 'ufc6-visual-01.004.json' })
 if (-not (Test-Path -LiteralPath $visualPatch)) { Write-Host "Patch visual em falta: $visualPatch"; exit 1 }
 try {
     $preset = Get-Content -LiteralPath $visualPatch -Raw -Encoding UTF8 | ConvertFrom-Json
-    $expectedName = if ($Quality -eq '0.5') { 'Render scale constant 0.5 (performance)' } else { 'Render scale constant 0.7' }
-    $scale = @(@($preset.mods) | Where-Object { $_.name -eq $expectedName -and $_.enabled })
-    if ($scale.Count -eq 0) { Write-Host "AVISO: mod '$expectedName' nao encontrado/ativo em $visualPatch." }
+    $expectedName = if ($Quality -eq '0.5') { 'Render scale constant 0.5 (performance)' } elseif ($Quality -eq '0.8') { 'Render scale constant 0.8 (original value)' } else { 'Render scale constant 0.7' }
+    $scale = @(@($preset.mods) | Where-Object { $_.name -eq $expectedName })
+    if ($scale.Count -eq 0) { Write-Host "AVISO: mod '$expectedName' nao encontrado em $visualPatch." }
+    elseif ($Quality -ne '0.8' -and -not $scale[0].enabled) { Write-Host "AVISO: mod '$expectedName' desligado em $visualPatch." }
 } catch {
     Write-Host "Patch visual invalido (JSON): $visualPatch - $($_.Exception.Message)"
     exit 1

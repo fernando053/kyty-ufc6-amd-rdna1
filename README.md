@@ -90,7 +90,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 
 ## Tuning and troubleshooting
 
-- **Sharper vs faster:** `powershell -File jogar.ps1 -Quality 0.7` (default, sharper) or `-Quality 0.5` (softer, faster; uses `ufc6-visual-01.004.performance.json`). You can also edit the constant in the JSON (`3333333F` = 0.7, `0000003F` = 0.5). Keep dynamic resolution off.
+- **Sharper vs faster:** `powershell -File jogar.ps1 -Quality 0.7` (default, sharper) or `-Quality 0.5` (softer, faster; uses `ufc6-visual-01.004.performance.json`). Experimental `-Quality 0.8` uses the original 0.8 scale (`ufc6-visual-01.004.quality08.json`); in one tutorial run it measured ~49–53 fps (busy ~15 ms, higher gap) vs ~59.5 at 0.7, so 0.7 remains default. You can also edit the constant in the JSON (`3333333F` = 0.7, `0000003F` = 0.5). Keep dynamic resolution off.
 - **Launcher options:** `jogar.ps1 -Game <path>` overrides `game-dir.txt`/registry; `-DryRun` prints the command without launching; `-ForceClose` closes a stale `kyty_emulator.exe` first (never touches other apps).
 - **Stuck on the intro / title screen:** make sure only **one** `kyty_emulator.exe` is running. Do not add experimental shader skips beyond `939730bf775eaf46,4136896e866848ff` — extra intro skips freeze the transition to the title screen. Close stale instances before launching again.
 - **“Launcher does nothing”:** an old emulator instance is probably still running or the game folder is missing `eboot.bin`; kill `kyty_emulator.exe`, check the folder, and set the path in the launcher.

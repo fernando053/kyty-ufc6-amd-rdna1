@@ -1,6 +1,6 @@
 param(
     [string]$Game = '',
-    [ValidateSet('0.5','0.7')][string]$Quality = '0.7',
+    [ValidateSet('0.5','0.7','0.8')][string]$Quality = '0.7',
     [switch]$DryRun,
     [switch]$ForceClose
 )
@@ -78,7 +78,7 @@ if ($missing.Count -gt 0) {
     Write-Host ('Faltam ficheiros de runtime: ' + ($missing -join ', ') + '. Descarrega o ZIP da release (o Git so tem scripts/configs/source).')
     exit 1
 }
-$visualPatch = Join-Path $root $(if ($Quality -eq '0.5') { 'ufc6-visual-01.004.performance.json' } else { 'ufc6-visual-01.004.json' })
+$visualPatch = Join-Path $root $(if ($Quality -eq '0.5') { 'ufc6-visual-01.004.performance.json' } elseif ($Quality -eq '0.8') { 'ufc6-visual-01.004.quality08.json' } else { 'ufc6-visual-01.004.json' })
 if (-not (Test-Path -LiteralPath $visualPatch)) { Write-Host "Patch visual em falta: $visualPatch"; exit 1 }
 function Test-VisualPreset {
     param([string]$Path, [string]$Q)
@@ -91,8 +91,8 @@ function Test-VisualPreset {
     if ($json.id -and $json.id -ne 'PPSA23566') {
         Write-Host "AVISO: patch visual $Path tem id '$($json.id)' (esperado PPSA23566)."
     }
-    $expectedName = if ($Q -eq '0.5') { 'Render scale constant 0.5 (performance)' } else { 'Render scale constant 0.7' }
-    $expectedOn = if ($Q -eq '0.5') { '0000003F' } else { '3333333F' }
+    $expectedName = if ($Q -eq '0.5') { 'Render scale constant 0.5 (performance)' } elseif ($Q -eq '0.8') { 'Render scale constant 0.8 (original value)' } else { 'Render scale constant 0.7' }
+    $expectedOn = if ($Q -eq '0.5') { '0000003F' } elseif ($Q -eq '0.8') { 'CDCC4C3F' } else { '3333333F' }
     $mods = @($json.mods)
     $scale = @($mods | Where-Object { $_.name -eq $expectedName })
     if ($scale.Count -eq 0) {
@@ -100,7 +100,7 @@ function Test-VisualPreset {
         return $true
     }
     $mod = $scale[0]
-    if (-not $mod.enabled) {
+    if (-not $mod.enabled -and $Q -ne '0.8') {
         Write-Host "AVISO: mod '$expectedName' esta desligado em $Path."
     }
     $mem = @($mod.memory)
