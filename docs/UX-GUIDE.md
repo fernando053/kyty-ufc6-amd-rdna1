@@ -55,14 +55,24 @@ automaticamente):
 
 ### 4. Arrancar o jogo
 
-**Opcao A — Launcher (recomendado na primeira vez)**
+Ha duas formas principais de arrancar e ambas aplicam o perfil AMD afinado deste pacote
+(`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, DCE plan roots, skips seguros
+`939730bf775eaf46,4136896e866848ff`, patch visual `ufc6-visual-01.004.json`):
+
+- **`UFC6-Launcher.exe`** — o launcher reconstruido aplica o perfil AMD e o patch visual 0.7
+  nativamente, quando os ficheiros do pacote estao ao lado do launcher.
+- **`Iniciar-UFC6-AMD.cmd` / `jogar.ps1`** — recomendado quando queres **0.5**, o modo **0.8
+  experimental** (`jogar.ps1 -Quality 0.8`) ou opcoes extra (`-Game`, `-DryRun`, `-ForceClose`).
+
+**Opcao A — Launcher `UFC6-Launcher.exe` (duplo-clique)**
 
 1. Duplo-clique em `UFC6-Launcher.exe`.
 2. Clica em **CHOOSE GAME / escolher jogo** e escolhe a pasta com `eboot.bin`.
-3. Clica em **PLAY**. Na primeira vez, escolhe tambem a qualidade/definicoes que quiseres
-   (o guia deste pacote usa 0.7 ou 0.5).
+3. Clica em **PLAY**. O launcher reconstruido aplica nativamente o perfil AMD
+   (`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, DCE plan roots, skips seguros) e usa o patch
+   visual 0.7 `ufc6-visual-01.004.json`.
 
-**Opcao B — Iniciar-UFC6-AMD.cmd (duplo-clique)**
+**Opcao B — Iniciar-UFC6-AMD.cmd (duplo-clique; recomendado para 0.5/0.8/opcoes extra)**
 
 1. Duplo-clique em `Iniciar-UFC6-AMD.cmd` na pasta extraida.
 2. O script verifica se estas na pasta da release (com `kyty_emulator.exe` e `jogar.ps1`) e
@@ -92,27 +102,31 @@ Iniciar-UFC6-AMD.cmd -Help
   o `.cmd` usa 0.7 sem perguntar.
 - O `Iniciar-UFC6-AMD.cmd` **nunca fecha processos automaticamente**. O `-ForceClose` e sempre
   opcional e so atua quando o `jogar.ps1` arranca de facto (nao em `-DryRun`).
+- O `.cmd` aceita `0.7`/`0.5`; para o modo **0.8 experimental** usa `jogar.ps1 -Quality 0.8`
+  (ou `jogar.cmd -Quality 0.8`).
 
 **Opcao C — jogar.cmd directo**
 
 `jogar.cmd` usa o caminho guardado e a qualidade padrao 0.7. As opcoes avancadas estao em
-`jogar.ps1`: `-Game <pasta>`, `-Quality 0.5|0.7`, `-DryRun` (mostra caminhos e comando sem
-arrancar), `-ForceClose`.
+`jogar.ps1`: `-Game <pasta>`, `-Quality 0.5|0.7|0.8` (0.8 e experimental), `-DryRun` (mostra
+caminhos e comando sem arrancar), `-ForceClose`.
 
-### 5. Qualidade 0.7 vs 0.5
+### 5. Qualidade 0.7 vs 0.5 (e 0.8 experimental)
 
 | Opcao | Ficheiro de config | Mod de escala ativo | Render interno | Aspecto | FPS tipico (RX 5700 XT, 1080p) |
 |---|---|---|---|---|---|
-| **0.7** (padrao) | `ufc6-visual-01.004.json` | `Render scale constant 0.7` (`3333333F`) | ~1344x756 + FSR 3.1.6 | Mais nitido | Menus ~60; intro ~43-57; combate ~43-52 |
+| **0.7** (padrao) | `ufc6-visual-01.004.json` | `Render scale constant 0.7` (`3333333F`) | ~1344x756 + FSR 3.1.6 | Mais nitido | Menus ~60; intro ~56; combate ~59.5 mediana / 60 media |
 | **0.5** | `ufc6-visual-01.004.performance.json` | `Render scale constant 0.5 (performance)` (`0000003F`) | ~960x540 + FSR 3.1.6 | Mais suave, mais rapido | Mais FPS em combate; imagem mais macia |
+| **0.8** (experimental) | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` (`CDCC4C3F`, valor original) | ~1536x864 + FSR 3.1.6 | Mais nitido | ~49-53 em combate (mais pesado que 0.7; nao e o padrao) |
 
-Ambos usam fullscreen 1920x1080, FSR 3.1.6 com sharpness 1.0 e resolucao dinamica desligada.
-Podes escolher 0.7 ou 0.5 em cada arranque; nao precisas de editar ficheiros. Os dois presets
-incluem o mesmo mod de retarget `Render scale fixed 0.5 (retarget 08 -> 0x94E3138)` (o nome
-refere-se ao patch de retarget, nao a escala final); a escala efetiva e o mod `Render scale
-constant ...` indicado na tabela. O `jogar.ps1` avisa se o JSON escolhido nao tiver o mod de
-escala esperado para a qualidade pedida. O unico skip de shaders permitido e o par seguro
-`939730bf775eaf46,4136896e866848ff`.
+Os numeros de 0.7 sao com `KYTY_PORTABILITY_FORCE=1` (aplicado pelo launcher e pelo `jogar.ps1`).
+Todos usam fullscreen 1920x1080, FSR 3.1.6 com sharpness 1.0 e resolucao dinamica desligada.
+Podes escolher 0.7 ou 0.5 em cada arranque (0.8 experimental via `jogar.ps1 -Quality 0.8`);
+nao precisas de editar ficheiros. Os tres presets incluem o mesmo mod de retarget `Render scale
+fixed 0.5 (retarget 08 -> 0x94E3138)` (o nome refere-se ao patch de retarget, nao a escala
+final); a escala efetiva e o mod `Render scale constant ...` indicado na tabela. O `jogar.ps1`
+avisa se o JSON escolhido nao tiver o mod de escala esperado para a qualidade pedida. O unico
+skip de shaders permitido e o par seguro `939730bf775eaf46,4136896e866848ff`.
 
 ### 6. Pre-carregar a cache (recomendado uma vez)
 
@@ -220,14 +234,24 @@ You need the folder containing `eboot.bin` (normally the `PPSA23566-app0` folder
 
 ### 4. Start the game
 
-**Option A — Launcher (recommended for the first run)**
+There are two primary launch paths and both apply this package's tuned AMD profile
+(`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, DCE plan roots, safe skips
+`939730bf775eaf46,4136896e866848ff`, visual patch `ufc6-visual-01.004.json`):
+
+- **`UFC6-Launcher.exe`** — the rebuilt launcher applies the AMD profile and 0.7 visual patch
+  natively when the package files sit beside it.
+- **`Iniciar-UFC6-AMD.cmd` / `jogar.ps1`** — recommended when you want **0.5**, experimental
+  **0.8** (`jogar.ps1 -Quality 0.8`) or extra options (`-Game`, `-DryRun`, `-ForceClose`).
+
+**Option A — `UFC6-Launcher.exe` (double-click)**
 
 1. Double-click `UFC6-Launcher.exe`.
 2. Click **CHOOSE GAME** and select the folder containing `eboot.bin`.
-3. Click **PLAY**. On the first run, pick the quality/settings you want (this package uses
-   0.7 or 0.5).
+3. Click **PLAY**. The rebuilt launcher applies the AMD profile natively
+   (`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, DCE plan roots, safe skips) and uses the 0.7
+   visual patch `ufc6-visual-01.004.json`.
 
-**Option B — Iniciar-UFC6-AMD.cmd (double-click)**
+**Option B — Iniciar-UFC6-AMD.cmd (double-click; recommended for 0.5/0.8/extra options)**
 
 1. Double-click `Iniciar-UFC6-AMD.cmd` inside the extracted folder.
 2. The script checks that you are in the release folder (with `kyty_emulator.exe` and
@@ -256,27 +280,31 @@ Iniciar-UFC6-AMD.cmd -Help
   without prompting.
 - `Iniciar-UFC6-AMD.cmd` **never closes processes automatically**. `-ForceClose` is always
   optional and only runs when `jogar.ps1` actually launches (not with `-DryRun`).
+- The `.cmd` accepts `0.7`/`0.5`; for experimental **0.8** use `jogar.ps1 -Quality 0.8`
+  (or `jogar.cmd -Quality 0.8`).
 
 **Option C — jogar.cmd directly**
 
 `jogar.cmd` uses the saved game path and default quality 0.7. Advanced options live in
-`jogar.ps1`: `-Game <path>`, `-Quality 0.5|0.7`, `-DryRun` (print paths and command without
-launching), `-ForceClose`.
+`jogar.ps1`: `-Game <path>`, `-Quality 0.5|0.7|0.8` (0.8 is experimental), `-DryRun` (print
+paths and command without launching), `-ForceClose`.
 
-### 5. Quality 0.7 vs 0.5
+### 5. Quality 0.7 vs 0.5 (and experimental 0.8)
 
 | Option | Config file | Active scale mod | Internal render | Look | Typical fps (RX 5700 XT, 1080p) |
 |---|---|---|---|---|---|
-| **0.7** (default) | `ufc6-visual-01.004.json` | `Render scale constant 0.7` (`3333333F`) | ~1344x756 + FSR 3.1.6 | Sharper | Menus ~60; intro ~43-57; fights ~43-52 |
+| **0.7** (default) | `ufc6-visual-01.004.json` | `Render scale constant 0.7` (`3333333F`) | ~1344x756 + FSR 3.1.6 | Sharper | Menus ~60; intro ~56; fights ~59.5 median / 60 mean |
 | **0.5** | `ufc6-visual-01.004.performance.json` | `Render scale constant 0.5 (performance)` (`0000003F`) | ~960x540 + FSR 3.1.6 | Softer, faster | Higher fight fps; softer image |
+| **0.8** (experimental) | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` (`CDCC4C3F`, original value) | ~1536x864 + FSR 3.1.6 | Sharper | ~49-53 in fights (heavier than 0.7; not default) |
 
-Both use 1920x1080 fullscreen output, FSR 3.1.6 sharpness 1.0 and dynamic resolution off.
-You can choose 0.7 or 0.5 on each launch; no file editing needed. Both presets include the same
-retarget mod `Render scale fixed 0.5 (retarget 08 -> 0x94E3138)` (its name refers to the retarget
-patch, not the final scale); the effective scale is the `Render scale constant ...` mod listed
-above. `jogar.ps1` warns if the selected JSON does not contain the scale mod expected for the
-requested quality. The only permitted shader skip is the safe pair
-`939730bf775eaf46,4136896e866848ff`.
+The 0.7 numbers are with `KYTY_PORTABILITY_FORCE=1` (applied by both the launcher and `jogar.ps1`).
+All use 1920x1080 fullscreen output, FSR 3.1.6 sharpness 1.0 and dynamic resolution off.
+You can choose 0.7 or 0.5 on each launch (experimental 0.8 via `jogar.ps1 -Quality 0.8`); no file
+editing needed. All three presets include the same retarget mod `Render scale fixed 0.5
+(retarget 08 -> 0x94E3138)` (its name refers to the retarget patch, not the final scale); the
+effective scale is the `Render scale constant ...` mod listed above. `jogar.ps1` warns if the
+selected JSON does not contain the scale mod expected for the requested quality. The only
+permitted shader skip is the safe pair `939730bf775eaf46,4136896e866848ff`.
 
 ### 6. Prewarm the cache (recommended once)
 

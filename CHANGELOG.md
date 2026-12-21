@@ -48,3 +48,7 @@ First public GitHub release of the AMD/RDNA1 UFC 6 package (PPSA23566, game upda
 ### Third-party
 See `LICENSE.txt`, `LICENSE-Parsectagon-Overlay.txt`, `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`
 and `fsr/LICENSE-AMD-FidelityFX.txt`.
+
+## Creative tooling wave (2026-12-21)
+- Added Optimize & Play helper (`Otimizar-Jogar.cmd`, `tools/optimize_play.ps1`), benchmark score card (`tools/bench_card.py`), visual regression/hair heuristic (`tools/visual_regression.py`), static site under `docs/site/`, portable installer/updater (`Instalar-UFC6-AMD.*`), creator cards (`tools/creator_card.py`), shader A/B lab (`tools/shader_ab.py`), release/smoke automation (`tools/release.py`, `tools/game_smoke.ps1`, `docs/RELEASE-CHECKLIST.md`) and native launcher stage patches (generic paths, no template patch when visual exists, AMD quality selector 0.7/0.5/0.8).
+- Docs: OPTIMIZER, BENCHMARK, SHADER-AB, SITE-INSTALLER, launcher reports; expanded third-party notices + legal audit; README/UX-GUIDE refreshed.

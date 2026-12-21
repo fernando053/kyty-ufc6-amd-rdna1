@@ -110,3 +110,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "test_launchers.py failed with exit code $LASTEXITCODE"
           }
+
+      - name: Release helper CLI and game smoke dry-run
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python tools/release.py --help
+          if ($LASTEXITCODE -ne 0) {
+            throw "release.py --help failed with exit code $LASTEXITCODE"
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/game_smoke.ps1
+          if ($LASTEXITCODE -ne 0) {
+            throw "game_smoke.ps1 dry-run failed with exit code $LASTEXITCODE"
+          }

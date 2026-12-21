@@ -120,7 +120,7 @@ echo  ---------------------------
 echo.
 echo  Escolhe a qualidade / Choose quality:
 echo.
-echo    [1] 0.7  Nitida, padrao / sharper, default  - about 43-52 fps in fights
+echo    [1] 0.7  Nitida, padrao / sharper, default  - about 59-60 fps in fights (FORCE=1)
 echo    [2] 0.5  Mais rapida, imagem mais suave / faster, softer image
 echo.
 set "CHOICE="

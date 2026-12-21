@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="UFC 6 on AMD RDNA1 through KytyPS5: a Vulkan barycentric layer, wave64 shaders, FSR 3.1.6 and a validated portability profile for Radeon RX 5700 XT. Bring your own legally obtained game dump.">
+  <title>UFC 6 on AMD RDNA1 — KytyPS5 build for RX 5700 XT</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%230b0d10'/%3E%3Cpath%20d='M16%2042c7-18%2025-18%2032%200'%20fill='none'%20stroke='%23ff3b30'%20stroke-width='6'%20stroke-linecap='round'/%3E%3Ccircle%20cx='32'%20cy='24'%20r='6'%20fill='%23ffb000'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" aria-label="UFC 6 AMD RDNA1 home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="34" height="34" focusable="false">
+            <rect x="2" y="2" width="44" height="44" rx="12" fill="#151b24" stroke="#2b3648"></rect>
+            <path d="M13 31c2-11 20-11 22 0" fill="none" stroke="#ff3b30" stroke-width="4" stroke-linecap="round"></path>
+            <circle cx="24" cy="18" r="4.5" fill="#ffb000"></circle>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>UFC 6 · AMD RDNA1</strong>
+          <small>KytyPS5 build for RX 5700 XT</small>
+        </span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="index.html" class="active" aria-current="page">Overview</a>
+        <a href="compat.html">Compatibility</a>
+        <a href="how-it-works.html">How it works</a>
+        <a href="#performance">Performance</a>
+        <a href="#setup">Setup</a>
+        <a class="nav-download" href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="overview">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">Community build · Windows 10/11 x64 · GPL-2.0 source</p>
+          <h1>UFC 6 on AMD RDNA1, <span class="accent">without the driver crash.</span></h1>
+          <p class="lead">This package runs UFC 6 (PPSA23566, update 01.004.000) on an AMD RDNA1 GPU through KytyPS5. It adds a Vulkan layer that translates fragment-shader barycentrics to AMD&rsquo;s explicit vertex parameter extension, a 64-lane wave shader set, FSR 3.1.6 upscaling and a tuned portability profile that takes the tutorial fight from ~44 to ~60 fps on an RX 5700 XT.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest">Download latest release</a>
+            <a class="btn btn-ghost" href="#setup">Setup guide</a>
+            <a class="btn btn-ghost" href="how-it-works.html">How it works</a>
+          </div>
+          <p class="fine-print">BYO dump: no game files, firmware or keys are included. You need your own legally obtained UFC 6 PS5 dump (PPSA23566, update 01.004.000) and a 1920&times;1080 display.</p>
+        </div>
+
+        <aside class="gpu-card" aria-label="Measured performance summary on Radeon RX 5700 XT">
+          <div class="gpu-card-top">
+            <span class="chip">RDNA1 · gfx1010 · 1080p</span>
+            <span class="status-ok">Verified</span>
+          </div>
+          <p class="gpu-name">Radeon RX 5700 XT</p>
+          <p class="gpu-sub">amdvlk 26.12.1 · 0.7 + FSR 3.1.6 · 1920&times;1080 output</p>
+          <div class="fps-hero">
+            <span class="fps-number">59.5</span>
+            <span class="fps-label">fps median<br>tutorial / fight</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">0.7 baseline · median fps (no FORCE)</span>
+            <div class="bar" aria-hidden="true"><span style="width: 73%"></span></div>
+            <span class="bar-val">43.8</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">0.7 + KYTY_PORTABILITY_FORCE=1 · median fps</span>
+            <div class="bar bar-force" aria-hidden="true"><span style="width: 99%"></span></div>
+            <span class="bar-val">59.5</span>
+          </div>
+          <p class="gpu-foot">Mean 60.0 fps · intro ~56 fps (CPU-bound) · p95 35 &rarr; 19 ms · 0 Error/Fatal in the A/B runs.</p>
+        </aside>
+      </div>
+
+      <div class="wrap stats" aria-label="Project highlights">
+        <div class="stat">
+          <strong>~59.5 median</strong>
+          <span>fps in tutorial fights at 0.7 + FORCE (mean 60.0)</span>
+        </div>
+        <div class="stat">
+          <strong>44 shader pairs</strong>
+          <span>precompiled SPIR-V + .meta tuned for 64-lane AMD waves</span>
+        </div>
+        <div class="stat">
+          <strong>KHR &rarr; AMD</strong>
+          <span>SPIR-V barycentric rewrite in an open GPL-2.0 Vulkan layer</span>
+        </div>
+        <div class="stat">
+          <strong>0 admin rights</strong>
+          <span>portable folder, wrapper launcher and helper scripts</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="includes">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">What is in the package</p>
+          <h2>Everything needed to get RDNA1 talking to UFC 6</h2>
+          <p>The runtime lives in the GitHub Release ZIP. This repository keeps the scripts, configs, docs, the layer source and the full GPL emulator source patch.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="card-kicker">Vulkan layer</span>
+            <h3>RDNA1 barycentric layer</h3>
+            <p><code>rdna1/ufc6_barycentric_layer.{cpp,dll,json}</code> advertises <code>VK_KHR_fragment_shader_barycentric</code> on drivers that only expose <code>VK_AMD_shader_explicit_vertex_parameter</code>, and rewrites <code>SPV_KHR_fragment_shader_barycentric</code> to the AMD extension before shader modules reach the driver.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Shaders</span>
+            <h3>AMD wave64 shader set</h3>
+            <p><code>shaders/</code> contains 44 optimized SPIR-V + <code>.meta</code> pairs for 64-lane waves. They are loaded through <code>KYTY_SHADER_REPLACE</code> and matched with <code>shader_map.json</code>. Do not mix them with NVIDIA or main-build shader sets.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Runtime profile</span>
+            <h3>Tuned AMD profile</h3>
+            <p>The rebuilt launcher and <code>jogar.ps1</code> apply <code>KYTY_PORTABILITY_FORCE=1</code>, FSR 3.1.6 sharpness 1.0, FXAA off, DCE plan roots, barrier-narrowing opt-outs and only the two safe shader skips <code>939730bf775eaf46,4136896e866848ff</code>.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Emulator</span>
+            <h3>Rebuilt KytyPS5 core</h3>
+            <p><code>kyty_emulator.exe</code> includes the image-release/clean-read fallback and SRT DCE plan-roots handling that remove the white-hair and flicker artifacts in fights. The full delta is published as <code>source/kytyps5-ufc6-rdna1.patch</code> under GPL-2.0.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Visual patches</span>
+            <h3>Three render presets</h3>
+            <p><code>ufc6-visual-01.004.json</code> is the sharper 0.7 default; <code>.performance.json</code> is the softer, faster 0.5; <code>.quality08.json</code> is the experimental 0.8. All disable dynamic resolution, motion blur, film grain, vignette, depth of field, lens dirt and crowd rendering.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Launch &amp; tuning</span>
+            <h3>Two launch paths</h3>
+            <p>Use <code>UFC6-Launcher.exe</code> for the native 0.7 profile, or <code>Iniciar-UFC6-AMD.cmd</code> / <code>jogar.ps1</code> when you want 0.5, experimental 0.8 or extra options. Run <code>precarregar-cache.cmd</code> once to warm the shader and pipeline cache.</p>
+          </article>
+        </div>
+
+        <div class="callout">
+          <p><strong>What is not included:</strong> game dumps or firmware, NVIDIA <code>nvngx_dlss.dll</code>, PS5 Pro/Trinity mode or FSR frame generation (tested and reverted &mdash; not viable on RDNA1). <code>dlss/</code> is a placeholder only.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="performance">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Honest numbers</p>
+          <h2>Performance on Radeon RX 5700 XT</h2>
+          <p>Measured on RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600, 16 GB RAM, Windows 10/11 x64, 1920&times;1080 fullscreen output. One GPU and driver family has been tested; host load and a cold cache can move results by a few percent.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <caption>Measured results and honest caveats. 0.5 has not been benchmarked separately in the A/B logs.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Preset / mode</th>
+                <th scope="col">Internal render &rarr; output</th>
+                <th scope="col">Measured result (RX 5700 XT)</th>
+                <th scope="col">Honest notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>0.7 + KYTY_PORTABILITY_FORCE=1</strong><br><span class="badge badge-verified">Default</span></td>
+                <td class="nowrap">1344&times;756 &rarr; 1920&times;1080<br><span class="muted small">FSR 3.1.6 sharpness 1.0</span></td>
+                <td><strong>~59.5 fps median / 60.0 mean</strong> in tutorial fights<br>Intro cinematic: <strong>~56 fps</strong><br>Menus / title: ~60 fps (60 Hz cap)</td>
+                <td>A/B vs 0.7 without FORCE: median 43.8 &rarr; 59.5 fps, mean 41.6 &rarr; 60.0 fps, gpu-busy 21.35 &rarr; 15.45 ms, p95 35 &rarr; 19 ms, 0 Error/Fatal. FORCE does <strong>not</strong> speed up the intro: it stays CPU submission-gap bound (~56 fps). Pre-fight/commentary transitions can still dip (~43 fps median in the A/B logs).</td>
+              </tr>
+              <tr>
+                <td><strong>0.7 baseline</strong><br><span class="badge badge-neutral">Reference only</span></td>
+                <td class="nowrap">1344&times;756 &rarr; 1920&times;1080</td>
+                <td>Tutorial fights: ~43.8 fps median / 41.6 mean<br>Intro: ~56 fps</td>
+                <td>Same preset with conservative portability gates still active. Kept here for transparency; it is not the shipped default.</td>
+              </tr>
+              <tr>
+                <td><strong>0.5</strong><br><span class="badge badge-wanted">Faster / softer</span></td>
+                <td class="nowrap">960&times;540 &rarr; 1920&times;1080<br><span class="muted small">FSR 3.1.6 sharpness 1.0</span></td>
+                <td><strong>Faster, softer image</strong><br><span class="muted">No fixed FPS number claimed here</span></td>
+                <td>Uses <code>ufc6-visual-01.004.performance.json</code>. Lower render load than 0.7; not separately measured in the A/B log. Pick it if you prefer more headroom or a softer image.</td>
+              </tr>
+              <tr>
+                <td><strong>0.8</strong><br><span class="badge badge-no">Experimental</span></td>
+                <td class="nowrap">1536&times;864 &rarr; 1920&times;1080<br><span class="muted small">FSR 3.1.6 sharpness 1.0</span></td>
+                <td><strong>~49&ndash;53 fps</strong> in one tutorial run</td>
+                <td>Uses <code>ufc6-visual-01.004.quality08.json</code> (original 0.8 constant). Heavier than 0.7 and not the default. Measured in a single run, so treat the range as indicative.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>How to read these numbers</h3>
+            <ul>
+              <li><strong>Menus</strong> are capped at 60 fps by the presentation setup; <code>KYTY_RECORD_THREAD=0</code> unlocked ~124 fps menus but regressed 3D scenes, so it is not used.</li>
+              <li><strong>Intro cinematic</strong> is bound by CPU submission gaps (~4&ndash;5 ms/frame idle GPU), not GPU load; FORCE leaves it essentially unchanged.</li>
+              <li><strong>0.8</strong> was measured in one tutorial run; 0.7 + FORCE is the verified default across repeated A/B runs.</li>
+              <li><strong>Cold cache:</strong> the first launch after deleting <code>_PipelineCache</code> compiles shaders and may stutter; warm it with <code>precarregar-cache.cmd</code>.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Where the data comes from</h3>
+            <p>The full interleaved A/B log (per-scene medians, gpu-busy/gpu-gap, p50/p95, rejected switches) is public in the repository:</p>
+            <ul>
+              <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/PERF-AB-RESULTS.md">docs/PERF-AB-RESULTS.md</a> &mdash; A/B methodology and results</li>
+              <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/KNOWN_ISSUES.md">docs/KNOWN_ISSUES.md</a> &mdash; known limits</li>
+              <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/ROADMAP.md">docs/ROADMAP.md</a> &mdash; next performance work</li>
+            </ul>
+            <p class="small muted">No performance number is guaranteed for your machine; other GPUs and drivers are untested.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="setup">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Setup</p>
+          <h2>From download to first fight</h2>
+          <p>The package is portable: there is no installer service, no registry-wide install and no administrator prompt. Extract the release ZIP to a new folder and keep all files together.</p>
+        </div>
+
+        <ol class="steps">
+          <li id="requirements">
+            <h3>Check what you need</h3>
+            <ul>
+              <li>Your own legally obtained <strong>UFC 6 PS5 dump</strong>: <code>PPSA23566</code>, update <code>01.004.000</code>, in a folder containing <code>eboot.bin</code>.</li>
+              <li><strong>Windows 10/11 x64</strong> with an AVX2 CPU and an AMD <strong>RDNA1</strong> GPU (RX 5600 / 5700 / 5700 XT family) on a Vulkan driver. RX 5700 XT with amdvlk 26.12.1 is the verified configuration.</li>
+              <li>A <strong>1920&times;1080 display</strong> &mdash; the game launches fullscreen at 1080p.</li>
+              <li><strong>Not included:</strong> game files, firmware, keys, NVIDIA binaries or <code>nvngx_dlss.dll</code>. This project never provides or links to the game.</li>
+            </ul>
+          </li>
+
+          <li id="download">
+            <h3>Download the release ZIP and extract it</h3>
+            <ol>
+              <li>Open the <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest">latest GitHub Release</a> and download the runtime ZIP asset (in the current release: <code>kyty-ufc6-amd-rdna1-v1.3.5-AMD-RDNA1.zip</code>).</li>
+              <li><strong>Do not use GitHub&rsquo;s Code &gt; Download ZIP button:</strong> that archive only has scripts, configs and source &mdash; no emulator, shaders, FSR or layer DLL.</li>
+              <li>Right-click the ZIP &rarr; <strong>Extract All</strong> into a new folder. Do not run anything from inside the ZIP; keep every file in the same folder.</li>
+              <li>Optional: verify the ZIP&rsquo;s SHA-256 against <code>SHA256SUMS.txt</code> in the release assets. The binaries are unsigned community builds, so Windows SmartScreen may warn; only run files from the official release.</li>
+            </ol>
+          </li>
+        </ol>
+
+        <div class="grid-2" style="margin-top: 18px">
+          <article class="card card-green" id="launcher">
+            <span class="card-kicker">Setup · Launcher</span>
+            <h3>Start the game with the launcher or wrapper</h3>
+            <p>Both primary entries apply the tuned AMD profile and the 0.7 visual patch (<code>KYTY_PORTABILITY_FORCE=1</code>, FSR 3.1.6, DCE plan roots, safe skips <code>939730bf775eaf46,4136896e866848ff</code>).</p>
+            <p><strong>Option A &mdash; <code>UFC6-Launcher.exe</code></strong></p>
+            <ol>
+              <li>Double-click <code>UFC6-Launcher.exe</code> in the extracted folder.</li>
+              <li>Click <strong>CHOOSE GAME</strong> and select the folder containing <code>eboot.bin</code>.</li>
+              <li>Click <strong>PLAY</strong>. The rebuilt launcher applies the 0.7 AMD profile natively.</li>
+            </ol>
+            <p><strong>Option B &mdash; <code>Iniciar-UFC6-AMD.cmd</code></strong> (recommended for 0.5, experimental 0.8 or extra options)</p>
+            <ol>
+              <li>Double-click <code>Iniciar-UFC6-AMD.cmd</code> and choose <code>[1] 0.7</code> (sharper default) or <code>[2] 0.5</code> (faster, softer); press Enter for 0.7.</li>
+              <li>Or pass options directly &mdash; the wrapper forwards them to <code>jogar.ps1</code>:</li>
+            </ol>
+            <pre><code>Iniciar-UFC6-AMD.cmd 0.7
+Iniciar-UFC6-AMD.cmd 0.5 "D:\Games\PPSA23566-app0"
+Iniciar-UFC6-AMD.cmd -Quality 0.5 -Game "D:\Games\PPSA23566-app0"
+Iniciar-UFC6-AMD.cmd -Game "D:\Games\PPSA23566-app0" -DryRun
+powershell -File jogar.ps1 -Quality 0.8</code></pre>
+            <p><strong>Game folder resolution order:</strong> explicit <code>-Game</code> / dragged folder &rarr; <code>game-dir.txt</code> &rarr; launcher registry value <code>launch.path_game</code> &rarr; a nearby <code>PPSA23566-app0</code> folder.</p>
+            <p class="small muted"><strong>PowerShell note:</strong> the <code>.cmd</code> wrappers call PowerShell with <code>-NoProfile -ExecutionPolicy Bypass</code>, so you do not need to change the system execution policy or run as administrator. For direct <code>.ps1</code> calls, use the same flags. <code>-ForceClose</code> closes only a stale <code>kyty_emulator.exe</code> (never other apps); <code>-DryRun</code> prints paths and command without launching.</p>
+          </article>
+
+          <article class="card card-amber" id="bypass">
+            <span class="card-kicker">Setup · Bypass</span>
+            <h3>The portability bypass (KYTY_PORTABILITY_FORCE)</h3>
+            <p>KytyPS5 gates several GPU portability paths behind conservative driver checks. On RDNA1 those gates kept the tutorial at <strong>~43.8 fps median</strong> even though the hardware had headroom. Setting <code>KYTY_PORTABILITY_FORCE=1</code> with the shipped <code>default</code> tier bypasses those gates (staging device, compute chain, indirect-in-chain and related checks) and lets the tuned profile run at full speed.</p>
+            <ul>
+              <li><strong>Already applied:</strong> <code>UFC6-Launcher.exe</code> and <code>jogar.ps1</code> set <code>KYTY_PORTABILITY_FORCE=1</code> for you. You do not need to edit environment variables manually.</li>
+              <li><strong>Measured A/B effect (tutorial, 0.7):</strong> median 43.8 &rarr; 59.5 fps, mean 41.6 &rarr; 60.0 fps, gpu-busy 21.35 &rarr; 15.45 ms/frame, p95 35 &rarr; 19 ms, 0 Error/Fatal. Intro stays ~56 fps (CPU-bound).</li>
+              <li><strong>Verify what runs:</strong> <code>powershell -File jogar.ps1 -DryRun -Game "D:\Games\PPSA23566-app0"</code> prints the selected visual preset, layer/shader/FSR paths and the emulator command without launching anything.</li>
+              <li><strong>Keep the safe skip list:</strong> only <code>939730bf775eaf46,4136896e866848ff</code>. Never skip the hair/SSS compute shaders <code>5429ea1e</code> or <code>0df40019</code> (white hair / pale skin), and do not add extra intro shader skips &mdash; they freeze the title transition.</li>
+              <li><strong>One emulator instance at a time.</strong> A stale <code>kyty_emulator.exe</code> blocks or confuses new launches; close it or use <code>-ForceClose</code>.</li>
+            </ul>
+            <p class="small muted">Tested extras that are <strong>not</strong> used: <code>KYTY_RECORD_THREAD=0</code> (faster menus, slower 3D scenes) and <code>KYTY_UPSCALER_BARRIER_MERGE=1</code> (no benefit). Keep the shipped configuration.</p>
+          </article>
+        </div>
+
+        <div class="grid-2" style="margin-top: 18px">
+          <article class="card">
+            <span class="card-kicker">Recommended once</span>
+            <h3>Warm the shader / pipeline cache</h3>
+            <p>On first launch, shaders and pipelines compile into <code>_PipelineCache/</code>, which can cause stutter for a few minutes. Close any running <code>kyty_emulator.exe</code>, then double-click <code>precarregar-cache.cmd</code>. It runs a preload-only pass with the same tuned profile and visual preset, then stops on its own (default timeout 300 seconds; <code>-TimeoutSeconds</code>, <code>-Quality</code>, <code>-DryRun</code> are accepted).</p>
+            <p class="small muted">Repeat after updating the package, changing the GPU driver or deleting <code>_PipelineCache/</code>.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">Portable helper</span>
+            <h3>Optional installer / maintenance helper</h3>
+            <p><code>Instalar-UFC6-AMD.cmd</code> (wrapping <code>Instalar-UFC6-AMD.ps1</code>) checks that the folder contains the runtime files and tells you to extract the release ZIP if not. It needs <strong>no administrator rights</strong> and never downloads or runs anything on its own:</p>
+            <ul>
+              <li><code>-DryRun</code> prints every action without changing anything;</li>
+              <li><code>-CreateShortcut</code> adds a Desktop shortcut to <code>Iniciar-UFC6-AMD.cmd</code>;</li>
+              <li><code>-CheckUpdate</code> asks the GitHub API for the latest release and shows version and URL only;</li>
+              <li><code>-CleanCaches</code> deletes only the known cache/log folders after confirmation;</li>
+              <li><code>-Uninstall</code> removes the created shortcut (add <code>-CleanCaches</code> to also delete caches).</li>
+            </ul>
+            <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SITE-INSTALLER.md">Installer and site notes (PT/EN)</a></p>
+          </article>
+        </div>
+
+        <div class="callout callout-danger">
+          <p><strong>Caches vs. saves:</strong> <code>_Logs</code>, <code>_PipelineCache</code>, <code>_TempData</code>, <code>_Textures</code>, <code>_DownloadData</code> and <code>_Diagnostics</code> can be deleted safely. <code>_SaveData</code> may contain game saves &mdash; back it up first if you care about progress. Never delete the <code>.exe</code>/<code>.dll</code> files, <code>shaders/</code>, <code>fsr/</code>, <code>rdna1/</code>, <code>shader_map.json</code> or the visual preset JSONs.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="compatibility">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Compatibility</p>
+          <h2>RX 5700 XT verified &mdash; other RDNA1 reports wanted</h2>
+          <p>This build was tested on one GPU and driver family only. Other RDNA1 cards are explicitly wanted so the compatibility table can grow with real logs instead of guesses.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">GPU / target</th>
+                <th scope="col">Status</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Radeon RX 5700 XT</strong> (RDNA1, gfx1010)</td>
+                <td><span class="badge badge-verified badge-dot">Verified</span></td>
+                <td>Tested with amdvlk 26.12.1, Ryzen 5 5600, 16 GB, 1920&times;1080 fullscreen: 0.7 + FORCE ~59.5 median / 60.0 mean in tutorial fights, intro ~56 fps, 0 Error/Fatal.</td>
+              </tr>
+              <tr>
+                <td><strong>RX 5600 / 5600 XT / 5700 / other RDNA1</strong></td>
+                <td><span class="badge badge-wanted badge-dot">Wanted</span></td>
+                <td>Same architecture and AMD explicit vertex parameter extension; not tested by the maintainer. Reports with a log and driver version are welcome.</td>
+              </tr>
+              <tr>
+                <td><strong>RDNA2 / RDNA3 / other AMD</strong></td>
+                <td><span class="badge badge-neutral">Untested</span></td>
+                <td>This package targets RDNA1; behaviour on newer AMD GPUs is unverified.</td>
+              </tr>
+              <tr>
+                <td><strong>NVIDIA GeForce</strong></td>
+                <td><span class="badge badge-no">Not supported here</span></td>
+                <td>No NVIDIA binaries or DLSS are shipped. Use the main <a href="https://github.com/Womack1127/KytyPS5-UFC6">Womack KytyPS5-UFC6</a> build instead.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p><a class="btn btn-ghost" href="compat.html">Full compatibility table &amp; report guide &rarr;</a></p>
+      </div>
+    </section>
+
+    <section class="section" id="layer">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Under the hood</p>
+          <h2>How the RDNA1 barycentric layer works</h2>
+          <p>The RX 5700 XT driver exposes <code>VK_AMD_shader_explicit_vertex_parameter</code> but not <code>VK_KHR_fragment_shader_barycentric</code>, which the emulator requires. The layer closes that gap without patching the driver or the game.</p>
+        </div>
+
+        <ol class="steps">
+          <li>
+            <h3>Advertise the KHR feature, hide the request from the driver</h3>
+            <p>The layer is a Vulkan implicit layer (<code>VK_LAYER_UFC6_barycentric</code> in <code>rdna1/ufc6_barycentric_layer.json</code>, loaded through <code>VK_LAYER_PATH</code>). It reports <code>VK_KHR_fragment_shader_barycentric</code> and <code>fragmentShaderBarycentric = VK_TRUE</code> in feature queries. When the emulator creates the device, the layer removes the KHR extension from the driver request and forces the KHR feature struct to <code>VK_FALSE</code>, because the AMD driver rejects device creation when asked for KHR barycentrics.</p>
+          </li>
+          <li>
+            <h3>Rewrite SPIR-V: KHR &rarr; AMD explicit vertex parameter</h3>
+            <p>Before <code>vkCreateShaderModule</code> reaches the driver, the layer detects modules that declare <code>SPV_KHR_fragment_shader_barycentric</code> and read <code>BuiltIn BaryCoordKHR</code> (a <code>vec3</code> of vertex 0/1/2 weights). It renames the extension to <code>SPV_AMD_shader_explicit_vertex_parameter</code>, maps the built-in to <code>BaryCoordSmoothAMD</code> (a <code>vec2</code> holding weights of vertices 1 and 2; vertex 0 is <code>1 &minus; I &minus; J</code>), changes the input type from <code>vec3</code> to <code>vec2</code> and shifts the constant access-chain indices (component 1 &rarr; 0, component 2 &rarr; 1). Only modules matching that exact, conservative pattern are rewritten; everything else passes through untouched.</p>
+          </li>
+          <li>
+            <h3>Keep the shaders honest</h3>
+            <p>The rewritten shaders read the same vertex weights the emulator asked for &mdash; there is no approximation or visual fudge. The layer also contains narrow guards for amdvlk (memory overallocation for the Kyty process and a draw-without-bound-pipeline safeguard for FSR frame generation).</p>
+          </li>
+        </ol>
+
+        <div class="cta-row">
+          <a class="btn btn-primary" href="how-it-works.html#barycentric">Read the full layer explanation</a>
+          <a class="btn btn-ghost" href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/rdna1/ufc6_barycentric_layer.cpp">Browse the layer source</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="troubleshooting">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Quick fixes</p>
+          <h2>Common issues</h2>
+        </div>
+
+        <details>
+          <summary>&ldquo;Missing runtime files&rdquo; / the folder has no <code>kyty_emulator.exe</code></summary>
+          <p>You are probably running from GitHub&rsquo;s Code &gt; Download ZIP (source only) or from inside the ZIP. Download the <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest">Release ZIP</a>, extract everything with <strong>Extract All</strong> into a new folder, and run <code>UFC6-Launcher.exe</code> or <code>Iniciar-UFC6-AMD.cmd</code> from that folder. <code>Instalar-UFC6-AMD.cmd -DryRun</code> lists exactly which runtime files are missing.</p>
+        </details>
+        <details>
+          <summary>The launcher &ldquo;does nothing&rdquo; or exits with code 2</summary>
+          <p>Another <code>kyty_emulator.exe</code> is probably still running, or the game folder is missing <code>eboot.bin</code>. Close the stale emulator (or run <code>powershell -File jogar.ps1 -ForceClose</code> &mdash; it closes only the emulator) and confirm the folder path.</p>
+        </details>
+        <details>
+          <summary>Stuck on the intro or title screen</summary>
+          <p>Use only one emulator instance and the shipped <code>jogar.ps1</code> and JSON presets. Extra intro shader skips <strong>freeze the transition to the title screen</strong> &mdash; keep only <code>939730bf775eaf46,4136896e866848ff</code>.</p>
+        </details>
+        <details>
+          <summary>White hair, pale skin or flickering textures in fights</summary>
+          <p>Keep the shipped config and emulator from the same release. Skipping the hair compute shader <code>5429ea1e</code> or the SSS light merge <code>0df40019</code> causes white hair / pale skin by design; do not skip them.</p>
+        </details>
+        <details>
+          <summary>Low fps or an image that is too soft</summary>
+          <p>Run <code>precarregar-cache.cmd</code> once after installing or updating, close GPU-heavy apps (browsers, OBS), and try <code>Iniciar-UFC6-AMD.cmd 0.5</code> for a softer but faster image. Keep dynamic resolution off.</p>
+        </details>
+        <details>
+          <summary>Windows SmartScreen warning</summary>
+          <p>The binaries are unsigned community builds. Download only from the official releases page, optionally verify the SHA-256 against <code>SHA256SUMS.txt</code>, and only choose &ldquo;Run anyway&rdquo; if you trust the source.</p>
+        </details>
+        <details>
+          <summary>Where are the logs and caches?</summary>
+          <p><code>_Logs\jogar_YYYYMMDD_HHMMSS.log</code> is written per launch; <code>_Logs</code>, <code>_PipelineCache</code>, <code>_TempData</code>, <code>_SaveData</code>, <code>_Textures</code>, <code>_DownloadData</code> and <code>_Diagnostics</code> live beside the package. Summarize a log with <code>python tools\bench.py _Logs\jogar_....log</code>.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="section" id="legal">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Legal &amp; disclaimers</p>
+          <h2>Read this before downloading</h2>
+        </div>
+
+        <ul class="legal-list">
+          <li><strong>Bring your own dump (BYO).</strong> You must own a legally obtained copy of UFC 6 for PS5 (<code>PPSA23566</code>, update <code>01.004.000</code>). This project includes and links to <strong>no game files, firmware, keys, PSN credentials or piracy resources</strong>.</li>
+          <li><strong>No affiliation.</strong> This is an unofficial community project. It is not affiliated with, sponsored by or endorsed by EA, Electronic Arts, UFC, Sony Interactive Entertainment or AMD. All product names, trademarks and logos belong to their respective owners.</li>
+          <li><strong>License.</strong> Project code is licensed under <strong>GNU GPL-2.0</strong> (<a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/LICENSE.txt">LICENSE.txt</a>). The emulator delta is published as <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/source/kytyps5-ufc6-rdna1.patch">source/kytyps5-ufc6-rdna1.patch</a>; the RDNA1 layer source is in <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/rdna1/ufc6_barycentric_layer.cpp">rdna1/ufc6_barycentric_layer.cpp</a> (GPL-2.0-only).</li>
+          <li><strong>Third-party notices.</strong> Overlay, AMD FidelityFX, winpthreads, MSVC runtime, Khronos headers and other component notes are in <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/THIRD_PARTY_NOTICES-Additional.md">THIRD_PARTY_NOTICES-Additional.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/THIRD_PARTY_NOTICES-Parsectagon-Overlay.md">THIRD_PARTY_NOTICES-Parsectagon-Overlay.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/LICENSE-Parsectagon-Overlay.txt">LICENSE-Parsectagon-Overlay.txt</a> and <code>fsr/LICENSE-AMD-FidelityFX.txt</code> inside the release ZIP.</li>
+          <li><strong>No warranty.</strong> The software is provided &ldquo;as is&rdquo;, without warranty of any kind. Use at your own risk; back up saves and important files. Only run binaries from the official release page.</li>
+          <li><strong>Sharing logs.</strong> Logs and diagnostic ZIPs may contain local paths. Review and remove personal information before posting them in an issue, and never upload game dumps, firmware, keys or credentials.</li>
+        </ul>
+
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest">Download latest release</a>
+          <a class="btn btn-ghost" href="https://github.com/fernando053/kyty-ufc6-amd-rdna1">Repository</a>
+          <a class="btn btn-ghost" href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/issues">Issues &amp; compatibility reports</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <p class="footer-brand">UFC 6 · AMD RDNA1 &mdash; KytyPS5 community build</p>
+        <p class="muted small">Unofficial community project. Not affiliated with or endorsed by EA, Electronic Arts, UFC, Sony Interactive Entertainment or AMD. All trademarks belong to their respective owners.</p>
+        <p class="muted small">Static site &mdash; no trackers, no analytics, no external fonts.</p>
+      </div>
+      <div>
+        <p class="footer-head">Project</p>
+        <ul class="link-list">
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1">GitHub repository</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest">Latest release</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/issues">Issues / compatibility reports</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SITE-INSTALLER.md">Site &amp; installer notes (PT/EN)</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="footer-head">Legal &amp; notices</p>
+        <ul class="link-list">
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/LICENSE.txt">Project license (GPL-2.0)</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/THIRD_PARTY_NOTICES-Additional.md">Third-party notices</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/THIRD_PARTY_NOTICES-Parsectagon-Overlay.md">Parsectagon overlay notice</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/LICENSE-Parsectagon-Overlay.txt">Overlay license</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <p>No game files, firmware or keys are included. Bring your own legally obtained PS5 dump of UFC 6 (PPSA23566, update 01.004.000).</p>
+      <p>Runtime version in the current release: v1.3.5-AMD-RDNA1</p>
+    </div>
+  </footer>
+</body>
+</html>

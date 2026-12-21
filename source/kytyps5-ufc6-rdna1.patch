@@ -2391,10 +2391,20 @@ index c457c84..1aab822 100644
  		// The interim 200 of 2026-10-18 kept the dynamic resolution on one step.
  		// A frame of ~29 ms waited for the second vblank (fixed 30 fps): show it when ready
 diff --git a/ufc6/launcher/launch.c b/ufc6/launcher/launch.c
-index 5a30c6f..f6376eb 100644
+index 5a30c6f..b3b29e9 100644
 --- a/ufc6/launcher/launch.c
 +++ b/ufc6/launcher/launch.c
-@@ -198,6 +198,9 @@ const LaunchOpt LOPTS[NLOPTS] = {
+@@ -2,6 +2,9 @@
+    Starts our KytyPS5 build of UFC 6 with the A/B-measured engine switch set and the user's chosen settings:
+    - BuildPatch() derives _launcher-patch.json from portheon-patch.json (never modified) by filtering disabled mods,
+      patching the fixed render-scale displacement, and appending native-1440p and PS5 Pro/DLSS rows as needed.
++     When ufc6-visual-01.004.json sits beside the launcher it is passed with --game-patch instead and no
++     _launcher-patch.json is generated, so the visual patch package does not need portheon-patch.json.
++     The AMD visual quality option can select its .performance.json (0.5) or .quality08.json (0.8) variant.
+    - LaunchStart() applies the exact A/B-tested environment variables, builds the emulator command line, redirects
+      output to <runDir>\_Logs\<timestamp>_play.log, optionally spawns nvidia-smi CSV logging in a kill-on-close job,
+      and records the last session in HKCU\Software\UFC6-Cheats.
+@@ -198,6 +201,9 @@ const LaunchOpt LOPTS[NLOPTS] = {
      { "diag", L"Diagnostics log",
        L"Log 30-second GPU drain stats and nvidia-smi clocks/temps to _Logs.",
        NULL, LTAB_ADVANCED, LK_TOGGLE, 1, 1, 0, 1, 1, 0, { 0 } },
@@ -2404,16 +2414,151 @@ index 5a30c6f..f6376eb 100644
      { "async_pipe", L"Async pipelines",
        L"Skip draws whose pipeline is still compiling instead of stalling.",
        L"Performance: High", LTAB_ADVANCED, LK_TOGGLE, 0, 1, 0, 1, 1, 0, { 0 } },
-@@ -370,7 +373,7 @@ void LaunchDetectDefaultPaths(LaunchConfig *cfg, int overwriteExisting)
+@@ -206,7 +212,10 @@ const LaunchOpt LOPTS[NLOPTS] = {
+       L"Performance: Medium", LTAB_ADVANCED, LK_TOGGLE, 0, 1, 0, 1, 1, 0, { 0 } },
+     { "x20", L"EasySMX X20 enhancement daemon",
+       L"Starts the X20 helper in the background, reads the controller passively, and changes nothing about how the game gets input.",
+-      NULL, LTAB_ADVANCED, LK_TOGGLE, 1, 0, 0, 1, 1, 0, { 0 } }
++      NULL, LTAB_ADVANCED, LK_TOGGLE, 1, 0, 0, 1, 1, 0, { 0 } },
++    { "amd_quality", L"AMD visual quality",
++      L"Visual patch preset: 0.7 default, 0.5 fast, 0.8 sharp (experimental). Falls back to 0.7 if the chosen file is missing.",
++      NULL, LTAB_GRAPHICS, LK_SEG, 1, LQ_DEFAULT_07, 0, 0, 0, 3, { L"0.7 Default", L"0.5 Fast", L"0.8 Sharp" } }
+ };
+ 
+ /* ---------------------------------------------------------------- registry & paths */
+@@ -352,10 +361,18 @@ void LaunchDetectDefaultPaths(LaunchConfig *cfg, int overwriteExisting)
+         _snwprintf(portheon, MAX_PATH, L"%s\\Desktop\\PORTHEON-5.1.1\\games\\UFC6\\novo\\dlss", home); portheon[MAX_PATH - 1] = 0;
+         if (!PathExists(probe) && DirExists(portheon)) lstrcpynW(cfg->dlssDir, portheon, MAX_PATH);
+     }
+-    if (overwriteExisting) {
+-        wchar_t probe[MAX_PATH];
++    if (overwriteExisting || !cfg->gameDir[0]) {
++        /* Keep a valid configured folder; otherwise detect the user's profile Games\UFC 6, else leave it
++           empty so Home asks for the folder. Never guess another drive letter. */
++        wchar_t probe[MAX_PATH], candidate[MAX_PATH];
+         JoinPath(probe, MAX_PATH, cfg->gameDir, L"eboot.bin");
+-        if (!PathExists(probe)) cfg->gameDir[0] = 0;   /* no guessing: Home asks for the folder */
++        if (!(cfg->gameDir[0] && PathExists(probe))) {
++            _snwprintf(candidate, MAX_PATH, L"%s\\Games\\UFC 6", home);
++            candidate[MAX_PATH - 1] = 0;
++            JoinPath(probe, MAX_PATH, candidate, L"eboot.bin");
++            if (PathExists(probe)) lstrcpynW(cfg->gameDir, candidate, MAX_PATH);
++            else cfg->gameDir[0] = 0;
++        }
+     }
+     cfg->x20Dir[0] = 0;
+     if (overwriteExisting || !cfg->userName[0]) lstrcpynW(cfg->userName, L"Player", 32);
+@@ -370,9 +387,11 @@ void LaunchDetectDefaultPaths(LaunchConfig *cfg, int overwriteExisting)
          TrimTrailingSlash(cfg->runDir);
      }
      if (overwriteExisting || !cfg->gameDir[0]) {
 -        if (DirExists(L"<game>")) lstrcpynW(cfg->gameDir, L"<game>", MAX_PATH);
-+        if (DirExists(L"E:\\Games\\ufc 6 (2)")) lstrcpynW(cfg->gameDir, L"E:\\Games\\ufc 6 (2)", MAX_PATH);
-         else _snwprintf(cfg->gameDir, MAX_PATH, L"%s\\Games\\UFC 6", home);
+-        else _snwprintf(cfg->gameDir, MAX_PATH, L"%s\\Games\\UFC 6", home);
++        wchar_t probe[MAX_PATH];
++        _snwprintf(cfg->gameDir, MAX_PATH, L"%s\\Games\\UFC 6", home);
          cfg->gameDir[MAX_PATH - 1] = 0;
++        JoinPath(probe, MAX_PATH, cfg->gameDir, L"eboot.bin");
++        if (!PathExists(probe)) cfg->gameDir[0] = 0;   /* profile detection only; otherwise ask */
          TrimTrailingSlash(cfg->gameDir);
-@@ -1167,14 +1170,31 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
+     }
+     if (overwriteExisting || !cfg->dlssDir[0]) {
+@@ -675,26 +694,57 @@ void LaunchFsrDir(const LaunchConfig *cfg, wchar_t *out, int n) { SiblingOfDlss(
+ /* AMD FSR SDK 2.4.0: one loader in the fsr folder serves both the upscaler and frame generation. */
+ void LaunchFgDir(const LaunchConfig *cfg, wchar_t *out, int n) { SiblingOfDlss(cfg, L"fsr", out, n); }
+ 
++/* AMD visual patch presets: 0.7 default, 0.5 fast, 0.8 sharp (experimental). A missing variant maps back
++   to the default 0.7 file; when none of them exists the legacy portheon-patch.json workflow stays active. */
++static const wchar_t *const VISUAL_PATCH_NAME[3] = {
++    L"ufc6-visual-01.004.json",             /* LQ_DEFAULT_07 */
++    L"ufc6-visual-01.004.performance.json", /* LQ_FAST_05 */
++    L"ufc6-visual-01.004.quality08.json"    /* LQ_SHARP_08 */
++};
++
++int LaunchVisualPatchPath(const int *v, const LaunchConfig *cfg, wchar_t *out, int n)
++{
++    int q = v ? v[LO_AMD_QUALITY] : LQ_DEFAULT_07;
++    if (q < 0 || q > LQ_SHARP_08) q = LQ_DEFAULT_07;
++    if (out && n > 0) out[0] = 0;
++    if (!cfg || !cfg->runDir[0]) return 0;
++    wchar_t p[MAX_PATH];
++    if (q != LQ_DEFAULT_07) {
++        JoinPath(p, MAX_PATH, cfg->runDir, VISUAL_PATCH_NAME[q]);
++        if (PathExists(p)) {
++            if (out && n > 0) lstrcpynW(out, p, n);
++            return 1;
++        }
++    }
++    JoinPath(p, MAX_PATH, cfg->runDir, VISUAL_PATCH_NAME[LQ_DEFAULT_07]);
++    if (PathExists(p)) {
++        if (out && n > 0) lstrcpynW(out, p, n);
++        return 1;
++    }
++    return 0;
++}
++
+ /* ---------------------------------------------------------------- path validation */
+ void LaunchValidatePaths(const int *v, const LaunchConfig *cfg, LaunchPathStatus *st)
+ {
+     ZeroMemory(st, sizeof(*st));
+     st->ok = 1;
+     const wchar_t *exe = v[LO_ENGINE] ? L"kyty_emulator-merge.exe" : L"kyty_emulator.exe";
+-    wchar_t probe[MAX_PATH], patchProbe[MAX_PATH];
++    wchar_t probe[MAX_PATH], patchProbe[MAX_PATH], visualProbe[MAX_PATH];
+ 
+-    /* 1. Run folder */
++    /* 1. Run folder: needs the engine and either a 01.004 visual patch (selected quality, else 0.7 default) or PORTHEON's patch template */
+     JoinPath(probe, MAX_PATH, cfg->runDir, exe);
+     JoinPath(patchProbe, MAX_PATH, cfg->runDir, L"portheon-patch.json");
++    int hasVisual = LaunchVisualPatchPath(v, cfg, visualProbe, MAX_PATH);
+     if (!DirExists(cfg->runDir)) {
+         st->itemOk[LPATH_RUN] = 0;
+         _snwprintf(st->itemMsg[LPATH_RUN], 160, L"Folder not found");
+     } else if (!PathExists(probe)) {
+         st->itemOk[LPATH_RUN] = 0;
+         _snwprintf(st->itemMsg[LPATH_RUN], 160, L"Missing %s", exe);
+-    } else if (!PathExists(patchProbe)) {
++    } else if (!PathExists(patchProbe) && !hasVisual) {
+         st->itemOk[LPATH_RUN] = 0;
+-        _snwprintf(st->itemMsg[LPATH_RUN], 160, L"Missing portheon-patch.json");
++        _snwprintf(st->itemMsg[LPATH_RUN], 160, L"Missing ufc6-visual-01.004.json or portheon-patch.json");
+     } else {
+         st->itemOk[LPATH_RUN] = 1;
+         _snwprintf(st->itemMsg[LPATH_RUN], 160, L"Ready (%s)", exe);
+@@ -1087,17 +1137,27 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
+     if (!pst.ok) { lstrcpynW(msg, pst.summary, n); return 2; }
+ 
+     const wchar_t *exe = v[LO_ENGINE] ? L"kyty_emulator-merge.exe" : L"kyty_emulator.exe";
+-    wchar_t exePath[MAX_PATH], tplPath[MAX_PATH], outPatch[MAX_PATH], logsDir[MAX_PATH];
++    wchar_t exePath[MAX_PATH], tplPath[MAX_PATH], outPatch[MAX_PATH], logsDir[MAX_PATH], visualPatch[MAX_PATH];
+     JoinPath(exePath, MAX_PATH, cfg->runDir, exe);
+     JoinPath(tplPath, MAX_PATH, cfg->runDir, L"portheon-patch.json");
+     JoinPath(outPatch, MAX_PATH, cfg->runDir, L"_launcher-patch.json");
+     JoinPath(logsDir, MAX_PATH, cfg->runDir, L"_Logs");
+ 
+-    int nmods; char *patch = BuildPatch(tplPath, v, &nmods);
+-    if (!patch) { _snwprintf(msg, n, L"Could not read the patch file %s", tplPath); return 4; }
+-    FILE *f = _wfopen(outPatch, L"wb");
+-    if (!f) { free(patch); _snwprintf(msg, n, L"Could not write %s", outPatch); return 5; }
+-    fwrite(patch, 1, strlen(patch), f); fclose(f); free(patch);
++    /* The 01.004 visual patch supersedes the generated launcher patch: installs shipping it do not need
++       portheon-patch.json, and no _launcher-patch.json is built or written. The LO_AMD_QUALITY option picks
++       the 0.5 performance or 0.8 sharp variant, falling back to the 0.7 default file when it is missing.
++       Only when no visual patch is present, derive _launcher-patch.json from PORTHEON's template as before. */
++    const int useVisual = LaunchVisualPatchPath(v, cfg, visualPatch, MAX_PATH);
++    const wchar_t *visualName = visualPatch;
++    { const wchar_t *sl = wcsrchr(visualPatch, L'\\'); if (sl) visualName = sl + 1; }
++    int nmods = 0;
++    if (!useVisual) {
++        char *patch = BuildPatch(tplPath, v, &nmods);
++        if (!patch) { _snwprintf(msg, n, L"Could not read the patch file %s", tplPath); return 4; }
++        FILE *f = _wfopen(outPatch, L"wb");
++        if (!f) { free(patch); _snwprintf(msg, n, L"Could not write %s", outPatch); return 5; }
++        fwrite(patch, 1, strlen(patch), f); fclose(f); free(patch);
++    }
+ 
+     /* Exact A/B-measured engine switch set (preserved verbatim from Play-perf.cmd / launch.c) */
+     Env(L"KYTY_TRINITY_MODE", v[LO_PRO] ? L"1" : L"0");
+@@ -1167,14 +1227,31 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
          { L"KYTY_DETILE_DIRECT", L"1" }, { L"KYTY_DESC_POOL_PREALLOC", L"1" }, { L"KYTY_LATE_UPLOAD_JOIN", L"1" },
          { L"KYTY_PM4_FAST_REGS", L"2" }, { L"KYTY_DRAW_LEAN", L"2" }, { L"KYTY_COMPUTE_ADOPT_FAST", L"2" },
          { L"KYTY_BIND_PLAN", L"2" }, { L"KYTY_GPU_MARK_SKIP", L"2" }, { L"KYTY_REBIND_TIGHT", L"1" },
@@ -2448,7 +2593,7 @@ index 5a30c6f..f6376eb 100644
      /* Test hook for switch bisects: <runDir>\launcher-env.txt, one KYTY_NAME=value per line (# = comment,
         empty value = unset), applied after everything above. */
      wchar_t envFile[MAX_PATH];
-@@ -1205,7 +1225,26 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
+@@ -1205,7 +1282,24 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
      if (out == INVALID_HANDLE_VALUE) { _snwprintf(msg, n, L"Could not create the log %s", log); return 6; }
  
      static wchar_t cmd[4096];
@@ -2469,23 +2614,33 @@ index 5a30c6f..f6376eb 100644
 +                                          L"KYTY_FILL_BATCH_NARROW", L"KYTY_TILER_BARRIER_NARROW", L"KYTY_UPSCALER_BARRIER_NARROW" };
 +    for (int i = 0; i < (int)(sizeof OFF / sizeof OFF[0]); i++) Env(OFF[i], L"0");
 +    Env(L"KYTY_DEBUG_FRAME_LIMIT_MS", NULL);
-+    wchar_t visualPatch[MAX_PATH];
-+    JoinPath(visualPatch, MAX_PATH, cfg->runDir, L"ufc6-visual-01.004.json");
-+    const wchar_t *patchArg = PathExists(visualPatch) ? visualPatch : outPatch;
++    const wchar_t *patchArg = useVisual ? visualPatch : outPatch;
 +    BuildCommandLine(v, cfg, exePath, patchArg, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), cmd, 4096);
      HANDLE game;
      BOOL ok = Spawn(cmd, cfg->runDir, out, CREATE_NO_WINDOW, &game);
      CloseHandle(out);
-@@ -1928,7 +1967,7 @@ int LaunchSelfTest(void)
+@@ -1232,7 +1326,10 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
+         } else if (job) CloseHandle(job);
+     }
+     CloseHandle(CreateThread(NULL, 0, Watch, NULL, 0, NULL));
+-    _snwprintf(msg, n, L"Started %s with %d patches. Log: _Logs\\%s_play.log", exe, nmods, stamp);
++    if (useVisual)
++        _snwprintf(msg, n, L"Started %s with %s. Log: _Logs\\%s_play.log", exe, visualName, stamp);
++    else
++        _snwprintf(msg, n, L"Started %s with %d patches. Log: _Logs\\%s_play.log", exe, nmods, stamp);
+     return 0;
+ }
+ 
+@@ -1928,7 +2025,7 @@ int LaunchSelfTest(void)
  
      /* 4. Command-line builder verifies all new emulator flags */
      LaunchConfig cfg; ZeroMemory(&cfg, sizeof cfg);
 -    wcscpy(cfg.runDir, L"C:\\kyty\\run"); wcscpy(cfg.gameDir, L"<games>\\UFC6");
-+    wcscpy(cfg.runDir, L"C:\\kyty\\run"); wcscpy(cfg.gameDir, L"E:\\Games\\UFC6");
++    wcscpy(cfg.runDir, L"C:\\kyty\\run"); wcscpy(cfg.gameDir, L"C:\\Users\\Demo\\Games\\UFC 6");
      wcscpy(cfg.userName, L"Champ01");
      for (int i = 0; i < NLOPTS; i++) tv[i] = LOPTS[i].def;
      tv[LO_WINDOW] = 1; tv[LO_WINSIZE] = 3; tv[LO_PRESENT] = 1; tv[LO_HDR] = 1; tv[LO_GPU] = 2;
-@@ -1965,6 +2004,7 @@ int LaunchSelfTest(void)
+@@ -1965,6 +2062,7 @@ int LaunchSelfTest(void)
      if (strcmp(LOPTS[LO_ONLINE].id, "online") || LOPTS[LO_ONLINE].def != 0) return 9040;   /* Online mode starts off */
      if (strcmp(LOPTS[LO_TWO_PLAYERS].id, "two_players") || LOPTS[LO_TWO_PLAYERS].def != 0 || LOPTS[LO_TWO_PLAYERS].tab != LTAB_CONTROLS) return 9046;
      if (strcmp(LOPTS[LO_FSRVER].id, "fsr_ver") || LOPTS[LO_FSRVER].def != 0 || LOPTS[LO_FSRVER].nvals != 2) return 9047;
@@ -2493,7 +2648,7 @@ index 5a30c6f..f6376eb 100644
      {   /* a crashed engine's CPU sets are taken back, others stay; this process plays the other program */
          wchar_t tmp[MAX_PATH], file[MAX_PATH]; ULONG sz = 0, ids[2], got[8], cnt = 0;
          GetSystemCpuSetInformation(NULL, 0, &sz, GetCurrentProcess(), 0);
-@@ -1987,9 +2027,13 @@ int LaunchSelfTest(void)
+@@ -1987,13 +2085,85 @@ int LaunchSelfTest(void)
          LaunchConfig xcfg; ZeroMemory(&xcfg, sizeof xcfg);
          wcscpy(xcfg.runDir, L"C:\\Users\\Demo\\kyty-ufc6\\run");
          LaunchDetectDefaultPaths(&xcfg, 0);
@@ -2508,11 +2663,83 @@ index 5a30c6f..f6376eb 100644
          if (!wcsstr(xcmd, L"\"C:\\Users\\Demo\\kyty-ufc6\\.venv\\Scripts\\python.exe\" -m x20_daemon --config \"C:\\Users\\Demo\\kyty-ufc6\\config.json\" --stop-event Local\\UFC6-Cheats-x20-stop-1"))
              return 9018;
      }
+ 
++    /* 5c. AMD visual quality option and visual patch selection/fallback (temp folder, no engine started) */
++    if (strcmp(LOPTS[LO_AMD_QUALITY].id, "amd_quality") || LOPTS[LO_AMD_QUALITY].def != LQ_DEFAULT_07 ||
++        LOPTS[LO_AMD_QUALITY].tab != LTAB_GRAPHICS || LOPTS[LO_AMD_QUALITY].kind != LK_SEG ||
++        LOPTS[LO_AMD_QUALITY].nvals != 3) return 9050;
++    {
++        wchar_t tmp[MAX_PATH], qdir[MAX_PATH], fDef[MAX_PATH], fPerf[MAX_PATH], fQ08[MAX_PATH], exeF[MAX_PATH], got[MAX_PATH];
++        int qrc = 0;
++        int qv[NLOPTS]; memcpy(qv, tv, sizeof qv);
++        qv[LO_ENGINE] = 0;
++        GetTempPathW(MAX_PATH, tmp);
++        _snwprintf(qdir, MAX_PATH, L"%s_ufc6_quality_%lu", tmp, GetCurrentProcessId()); qdir[MAX_PATH - 1] = 0;
++        CreateDirectoryW(qdir, NULL);
++        LaunchConfig qcfg; ZeroMemory(&qcfg, sizeof qcfg);
++        lstrcpynW(qcfg.runDir, qdir, MAX_PATH);
++        JoinPath(fDef, MAX_PATH, qdir, VISUAL_PATCH_NAME[LQ_DEFAULT_07]);
++        JoinPath(fPerf, MAX_PATH, qdir, VISUAL_PATCH_NAME[LQ_FAST_05]);
++        JoinPath(fQ08, MAX_PATH, qdir, VISUAL_PATCH_NAME[LQ_SHARP_08]);
++        JoinPath(exeF, MAX_PATH, qdir, L"kyty_emulator.exe");
++        FILE *qf = _wfopen(exeF, L"wb");
++        if (!qf) qrc = 9051; else fclose(qf);
++        qv[LO_AMD_QUALITY] = LQ_DEFAULT_07;
++        if (!qrc && LaunchVisualPatchPath(qv, &qcfg, got, MAX_PATH)) qrc = 9051;   /* no visual patch: legacy workflow */
++        if (!qrc) {
++            qf = _wfopen(fDef, L"wb");
++            if (!qf) qrc = 9052; else fclose(qf);
++        }
++        if (!qrc) {   /* default present: 0.7 uses it; 0.5/0.8 fall back to it while their variants are missing */
++            qv[LO_AMD_QUALITY] = LQ_DEFAULT_07;
++            if (!LaunchVisualPatchPath(qv, &qcfg, got, MAX_PATH) || wcscmp(got, fDef)) qrc = 9052;
++            qv[LO_AMD_QUALITY] = LQ_FAST_05;
++            if (!qrc && (!LaunchVisualPatchPath(qv, &qcfg, got, MAX_PATH) || wcscmp(got, fDef))) qrc = 9052;
++            qv[LO_AMD_QUALITY] = LQ_SHARP_08;
++            if (!qrc && (!LaunchVisualPatchPath(qv, &qcfg, got, MAX_PATH) || wcscmp(got, fDef))) qrc = 9052;
++        }
++        if (!qrc) {
++            qf = _wfopen(fPerf, L"wb"); if (!qf) qrc = 9053; else fclose(qf);
++        }
++        if (!qrc) {   /* 0.5 uses performance; 0.8 falls back to default */
++            qv[LO_AMD_QUALITY] = LQ_FAST_05;
++            if (!LaunchVisualPatchPath(qv, &qcfg, got, MAX_PATH) || wcscmp(got, fPerf)) qrc = 9053;
++            LaunchPathStatus qps; LaunchValidatePaths(qv, &qcfg, &qps);
++            if (!qrc && qps.itemOk[LPATH_RUN] != 1) qrc = 9053;   /* the selected variant satisfies the run-folder check */
++            qv[LO_AMD_QUALITY] = LQ_SHARP_08;
++            if (!qrc && (!LaunchVisualPatchPath(qv, &qcfg, got, MAX_PATH) || wcscmp(got, fDef))) qrc = 9053;
++        }
++        if (!qrc) {
++            qf = _wfopen(fQ08, L"wb"); if (!qf) qrc = 9054; else fclose(qf);
++        }
++        if (!qrc) {   /* 0.8 uses quality08 */
++            qv[LO_AMD_QUALITY] = LQ_SHARP_08;
++            if (!LaunchVisualPatchPath(qv, &qcfg, got, MAX_PATH) || wcscmp(got, fQ08)) qrc = 9054;
++        }
++        if (!qrc) {   /* chosen 0.8 missing again: falls back to 0.7 default, not 0.5 */
++            DeleteFileW(fQ08);
++            qv[LO_AMD_QUALITY] = LQ_SHARP_08;
++            if (!LaunchVisualPatchPath(qv, &qcfg, got, MAX_PATH) || wcscmp(got, fDef)) qrc = 9055;
++        }
++        if (!qrc) {   /* Restore defaults returns the option to 0.7 */
++            int rd[NLOPTS]; memcpy(rd, qv, sizeof rd); rd[LO_AMD_QUALITY] = LQ_SHARP_08;
++            LaunchConfig rcfg; ZeroMemory(&rcfg, sizeof rcfg);
++            LaunchRestoreTabDefaults(LTAB_GRAPHICS, rd, &rcfg, 0);
++            if (rd[LO_AMD_QUALITY] != LQ_DEFAULT_07) qrc = 9055;
++        }
++        DeleteFileW(fDef); DeleteFileW(fPerf); DeleteFileW(fQ08); DeleteFileW(exeF);
++        RemoveDirectoryW(qdir);
++        if (qrc) return qrc;
++    }
++
+     /* 6. Real portheon-patch.json byte-for-byte check (if present on this PC) */
+     LaunchConfig liveCfg; LaunchLoad(tv, &liveCfg);
+     wchar_t tpl[MAX_PATH]; JoinPath(tpl, MAX_PATH, liveCfg.runDir, L"portheon-patch.json");
 diff --git a/ufc6/launcher/launch.h b/ufc6/launcher/launch.h
-index 2cbdbfc..ce2b257 100644
+index 2cbdbfc..9557e8b 100644
 --- a/ufc6/launcher/launch.h
 +++ b/ufc6/launcher/launch.h
-@@ -86,6 +86,7 @@ enum {
+@@ -86,9 +86,11 @@ enum {
      LO_ENGINE,
      LO_OVERLAY,
      LO_DIAG,
@@ -2520,6 +2747,38 @@ index 2cbdbfc..ce2b257 100644
      LO_ASYNC_PIPE,
      LO_SHADER_PRE,
      LO_X20,
++    LO_AMD_QUALITY,
+     NLOPTS
+ };
+ 
+@@ -96,6 +98,8 @@ enum {
+ enum { RES_360, RES_480, RES_540, RES_648, RES_720, RES_810, RES_900, RES_1080, RES_1080P, RES_1296, RES_1440 };
+ /* LO_OUTPUT values, in picker order (OUT_1080 = the game's own output) */
+ enum { OUT_720, OUT_900, OUT_1080, OUT_1440, OUT_2160 };
++/* LO_AMD_QUALITY values, in picker order (AMD visual patch: 0.7 default, 0.5 fast, 0.8 sharp-experimental) */
++enum { LQ_DEFAULT_07, LQ_FAST_05, LQ_SHARP_08 };
+ 
+ typedef struct {
+     const char *id;                  /* registry value suffix: "launch.<id>" */
+@@ -112,7 +116,7 @@ typedef struct {
+ } LaunchOpt;
+ 
+ typedef struct {
+-    wchar_t runDir[MAX_PATH];        /* folder with kyty_emulator*.exe & portheon-patch.json */
++    wchar_t runDir[MAX_PATH];        /* folder with kyty_emulator*.exe & portheon-patch.json or ufc6-visual-01.004.json */
+     wchar_t gameDir[MAX_PATH];       /* folder with eboot.bin & sce_sys\ */
+     wchar_t dlssDir[MAX_PATH];       /* KYTY_DLSS_DIR (needed when PS5 Pro mode is On) */
+     wchar_t shaderDir[MAX_PATH];     /* KYTY_SHADER_REPLACE (needed when Optimized shaders is On) */
+@@ -186,6 +190,9 @@ void LaunchRestoreAllDefaults(int *v, LaunchConfig *cfg, int save);
+ 
+ /* Validation, GPUs, sessions, launching */
+ void LaunchValidatePaths(const int *v, const LaunchConfig *cfg, LaunchPathStatus *st);
++/* Writes the visual patch selected by LO_AMD_QUALITY (falls back to ufc6-visual-01.004.json when that
++   variant is missing); returns 1 when a visual patch file is present, 0 for the legacy patch workflow. */
++int  LaunchVisualPatchPath(const int *v, const LaunchConfig *cfg, wchar_t *out, int n);
+ void LaunchEnumGpus(LaunchGpuList *out);
+ void LaunchGetLastSession(LaunchSession *out);
+ int  LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n);
 diff --git a/ufc6/launcher/make_release.py b/ufc6/launcher/make_release.py
 index ac0a033..b9dd5c3 100644
 --- a/ufc6/launcher/make_release.py
@@ -2549,7 +2808,7 @@ index ac0a033..b9dd5c3 100644
  The cause is not known yet. This build writes more about it to the log, so please send a report if it happens.
  If it crashes or freezes, use "Report a problem" in the launcher and tell us your card and how far you got.
 diff --git a/ufc6/launcher/ui.cpp b/ufc6/launcher/ui.cpp
-index b0b1890..bd3890e 100644
+index b0b1890..f0898e4 100644
 --- a/ufc6/launcher/ui.cpp
 +++ b/ufc6/launcher/ui.cpp
 @@ -1825,7 +1825,7 @@ static void DemoData(void)
@@ -2557,7 +2816,7 @@ index b0b1890..bd3890e 100644
      g_lv[LO_PRO] = 1; g_lv[LO_FG] = 2;   /* demo shows the NVIDIA frame generation setup */
      wcscpy(g_cfg.runDir, L"C:\\Users\\Demo\\kyty-ufc6\\run");
 -    wcscpy(g_cfg.gameDir, L"<games>\\UFC 6");
-+    wcscpy(g_cfg.gameDir, L"E:\\Games\\UFC 6");
++    wcscpy(g_cfg.gameDir, L"C:\\Users\\Demo\\Games\\UFC 6");
      wcscpy(g_cfg.dlssDir, L"C:\\Users\\Demo\\PORTHEON-5.1.1\\games\\UFC6\\novo\\dlss");
      wcscpy(g_cfg.shaderDir, L"C:\\Users\\Demo\\kyty-ufc6\\lab\\study5\\replace");
      wcscpy(g_cfg.x20Dir, L"C:\\Users\\Demo\\kyty-ufc6");

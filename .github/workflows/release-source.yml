@@ -1,0 +1,193 @@
+name: release-source
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to validate/archive (empty = current ref; required when publish is true)'
+        required: false
+        default: ''
+      publish:
+        description: 'Attach source archive and checksum to the GitHub Release for the tag'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release-source-${{ github.ref }}-${{ inputs.tag || '' }}
+  cancel-in-progress: false
+
+jobs:
+  source-archive:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate repository (payload build is local-only)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The runtime payload (exe/dll/shaders/FSR) is intentionally not in Git,
+          # so only the CI-safe validation suite runs here. The full ZIP must be
+          # built on the maintainer payload folder with: python tools/release.py
+          python tools/release.py --validate-only --require-clean
+          if ($LASTEXITCODE -ne 0) {
+            throw "release.py --validate-only failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = (Get-Location).Path
+          $scripts = @(
+            Get-ChildItem -Path $root -Filter '*.ps1' -Recurse -File |
+              Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } |
+              Sort-Object FullName
+          )
+          if ($scripts.Count -eq 0) {
+            throw "no PowerShell scripts found under $root"
+          }
+          $failed = $false
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $parseErrors = $null
+            $rel = $script.FullName
+            if ($rel.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) {
+              $rel = $rel.Substring($root.Length)
+            }
+            $rel = $rel.TrimStart([char[]]@('\', '/')) -replace '\\', '/'
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              $script.FullName, [ref]$tokens, [ref]$parseErrors)
+            if ($null -ne $parseErrors -and $parseErrors.Count -gt 0) {
+              $parseErrors | ForEach-Object {
+                Write-Host "::error file=$rel,line=$($_.Extent.StartLineNumber)::$($_.Message)"
+              }
+              $failed = $true
+            } else {
+              Write-Host "ps parse ok $rel"
+            }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Build source archive and checksum
+        id: archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tagInput = "${{ inputs.tag }}"
+          $tag = $tagInput
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            if ("${{ github.ref }}" -like 'refs/tags/*') {
+              $tag = "${{ github.ref_name }}"
+            } else {
+              $tag = "snapshot-$("${{ github.sha }}".Substring(0, 7))"
+            }
+          }
+          if ($tag -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
+            throw "Unsafe release tag for archive name: $tag"
+          }
+          $prefix = "kyty-ufc6-source-$tag"
+          $zip = "dist/$prefix.zip"
+          $sums = "dist/SHA256SUMS-source.txt"
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          git archive --format=zip "--prefix=$prefix/" -o $zip HEAD
+          if ($LASTEXITCODE -ne 0) {
+            throw "git archive failed with exit code $LASTEXITCODE"
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          $line = "$hash  $prefix.zip"
+          [System.IO.File]::WriteAllText(
+            (Join-Path (Get-Location) $sums),
+            $line + "`n",
+            (New-Object System.Text.UTF8Encoding($false)))
+          Write-Host "Source archive: $zip"
+          Write-Host "SHA-256 $hash  $prefix.zip"
+          $outputs = "tag=$tag`nsource_zip=$zip`nsource_sums=$sums`n"
+          [System.IO.File]::AppendAllText(
+            $env:GITHUB_OUTPUT,
+            $outputs,
+            (New-Object System.Text.UTF8Encoding($false)))
+          $summary = @"
+          ### Source snapshot only: $prefix.zip
+
+          The full runtime Release ZIP is not built on GitHub runners because payload binaries, shaders and FSR DLLs are intentionally not tracked in Git.
+          Maintainer step (local payload folder): run ``python tools/release.py --require-clean``, then upload the runtime ZIP and SHA256SUMS.txt to this Release (see docs/RELEASE-CHECKLIST.md).
+          This workflow only publishes tracked source, configs, scripts and docs with a source checksum.
+          "@
+          [System.IO.File]::AppendAllText(
+            $env:GITHUB_STEP_SUMMARY,
+            $summary + "`n",
+            (New-Object System.Text.UTF8Encoding($false)))
+
+      - name: Upload source archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kyty-ufc6-source-${{ steps.archive.outputs.tag }}
+          path: |
+            ${{ steps.archive.outputs.source_zip }}
+            ${{ steps.archive.outputs.source_sums }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach source archive and checksum to GitHub Release
+        if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.event_name == 'workflow_dispatch' && inputs.publish == true) }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.archive.outputs.tag }}
+          SOURCE_ZIP: ${{ steps.archive.outputs.source_zip }}
+          SOURCE_SUMS: ${{ steps.archive.outputs.source_sums }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and [string]::IsNullOrWhiteSpace("${{ inputs.tag }}")) {
+            throw "workflow_dispatch publish requires the tag input to be set to an existing tag."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:TAG) -or [string]::IsNullOrWhiteSpace($env:SOURCE_ZIP) -or [string]::IsNullOrWhiteSpace($env:SOURCE_SUMS)) {
+            throw "Missing tag/source-archive outputs from the archive step."
+          }
+          if (-not (Test-Path -LiteralPath $env:SOURCE_ZIP -PathType Leaf)) { throw "Missing $($env:SOURCE_ZIP)" }
+          if (-not (Test-Path -LiteralPath $env:SOURCE_SUMS -PathType Leaf)) { throw "Missing $($env:SOURCE_SUMS)" }
+          $prevEap = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          $null = & gh release view $env:TAG --repo $env:GH_REPO 2>&1
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $prevEap
+          if ($exists) {
+            & gh release upload $env:TAG $env:SOURCE_ZIP $env:SOURCE_SUMS --repo $env:GH_REPO --clobber
+            if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE" }
+            Write-Host "Attached source archive and checksum to existing release $env:TAG."
+          } else {
+            $notes = @"
+          Source snapshot for $env:TAG (tracked configs, scripts, docs and source only).
+
+          The full runtime Release ZIP is not built on GitHub runners because payload binaries, shaders and FSR DLLs are intentionally not tracked in Git. Build it locally on the maintainer payload folder with: python tools/release.py --require-clean (see docs/RELEASE-CHECKLIST.md), then upload the runtime ZIP and SHA256SUMS.txt to this release.
+          "@
+            $notesFile = Join-Path $env:RUNNER_TEMP "release-source-$env:TAG.md"
+            [System.IO.File]::WriteAllText(
+              $notesFile,
+              $notes + "`n",
+              (New-Object System.Text.UTF8Encoding($false)))
+            & gh release create $env:TAG $env:SOURCE_ZIP $env:SOURCE_SUMS --repo $env:GH_REPO --verify-tag --title "KytyPS5 UFC 6 AMD RDNA1 $env:TAG" --notes-file $notesFile
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }
+            Write-Host "Created release $env:TAG with source archive and checksum."
+          }

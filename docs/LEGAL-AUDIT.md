@@ -20,16 +20,16 @@ Status legend: **OK (present)** · **GAP** (missing/unclear) · **CONTRADICTION*
 | Area | Status | Key fact |
 |---|---|---|
 | GPL-2.0 emulator source | OK + VERIFY | Full 42-file patch tracked (`source/kytyps5-ufc6-rdna1.patch`), base/patched commit hashes documented; base/patched trees and submodule pins not hosted here |
-| Release binary cleanliness | CONTRADICTION | `kyty_emulator.exe` embeds 214 source-path strings with a local user profile (`C:\Users\<local-user>\...`), while CHANGELOG says no personal/local paths are included |
-| RDNA1 Vulkan layer source | OK (partly resolved) | Complete `rdna1/ufc6_barycentric_layer.cpp` + `.def` + `.json` tracked; SPDX GPL-2.0-only header added (see §8); Khronos Vulkan headers not in repo although notice references `vendor/vulkan-headers` — see `THIRD_PARTY_NOTICES-Additional.md` §3 |
-| Parsectagon overlay | GAP + CONTRADICTION | GPL-2.0 notice + 7-file patch tracked, but overlay full source is not in this repo or the release PAYLOAD; notice claims source is supplied here; binary `version.dll` (0.9.97) and helper binaries are in PAYLOAD |
-| AMD FidelityFX | VERIFY | Three AMD DLLs in `fsr/`; license file names loader 1.0.2 + upscaler 4.1.2 only (not framegeneration); README/CHANGELOG version labels differ |
-| Winpthreads | RESOLVED (payload) + VERIFY | `ufc6_pthread_original.dll` removed from PAYLOAD (local gitignored copy only); `libwinpthread-1.dll` stays; no winpthreads/mingw-w64 license text in repo — see `THIRD_PARTY_NOTICES-Additional.md` §1 |
-| MSVC runtime DLLs | VERIFY | `msvcp140*.dll` / `vcruntime140*.dll` in PAYLOAD; no Microsoft redistribution notice in repo — see `THIRD_PARTY_NOTICES-Additional.md` §2 |
+| Release binary cleanliness | RESOLVED in §8 + VERIFY | Originally: `kyty_emulator.exe` embedded 214 source-path strings with a local user profile (`C:\Users\<local-user>\...`) while CHANGELOG said no personal/local paths were included. §8 records an in-place overwrite to generic `C:\CI\build\agent...` paths and 0 `C:\Users\` strings; re-verify after any rebuild — see §9 |
+| RDNA1 Vulkan layer source | OK (partly resolved) | Complete `rdna1/ufc6_barycentric_layer.cpp` + `.def` + `.json` tracked; SPDX GPL-2.0-only header added (see §8); Khronos Vulkan headers not in repo although notice references `vendor/vulkan-headers`; upstream Apache-2.0 OR MIT texts/copyright lines added to `THIRD_PARTY_NOTICES-Additional.md` §3, header revision used still unrecorded — see §9 |
+| Parsectagon overlay | GAP + CONTRADICTION | GPL-2.0 notice + 7-file patch tracked, but overlay full source is not in this repo or the release PAYLOAD; notice claims source is supplied here; binary `version.dll` (0.9.97) and helper binaries are in PAYLOAD; upstream public GPL-2.0 repo confirmed 2026-12-21 and tag `v0.9.97` exists (commit observed, not pinned in repo) — see §9 |
+| AMD FidelityFX | MOSTLY RESOLVED + VERIFY | Three AMD DLLs in `fsr/` are byte-identical to upstream FSR SDK v2.4.0 signedbin (Git blob SHA-1 match); upstream `docs/license.md` lists all three signedbin paths under MIT text, though the same file's default section is a binary-only redistribution notice — confirm which terms govern; inventory note appended without changing AMD's text; `3rdpartynotice.md`, framegeneration DLL shipping decision and Git tracking of the license file remain verify — see §9 |
+| Winpthreads | RESOLVED (payload + notice) + VERIFY | `ufc6_pthread_original.dll` removed from PAYLOAD (local gitignored copy only); `libwinpthread-1.dll` stays; upstream winpthreads COPYING (MIT + Lockless BSD-3-Clause parts) reproduced in `THIRD_PARTY_NOTICES-Additional.md` §1; shipped DLL's revision/toolchain is not identifiable from the binary — see §9 |
+| MSVC runtime DLLs | TERMS LINKED + VERIFY | `msvcp140*.dll` / `vcruntime140*.dll` (14.44.35211.0, Microsoft-signed) in PAYLOAD; redistributable terms summarized and linked (EULA not reproduced) in `THIRD_PARTY_NOTICES-Additional.md` §2; verify licensed Visual Studio build and any notice requirement — see §9 |
 | PORTHEON / game patches | GAP + VERIFY | `portheon-patch.json` + 4 memory-patch JSONs tracked with PORTHEON/REA/Kyty credits; no PORTHEON license or permission file in repo |
-| Optimized shaders / shader map | VERIFY | 44 `.spv` + 44 `.meta` (gitignored, in PAYLOAD) describe rewritten PS5 shaders; no shader build sources/scripts tracked; `shader_map.json` has CAS paths/offsets/hashes + base64 metadata |
+| Optimized shaders / shader map | PENDING + VERIFY | 44 `.spv` + 44 `.meta` (gitignored, in PAYLOAD) describe rewritten PS5 shaders; no shader build sources/scripts tracked; `shader_map.json` has CAS paths/offsets/hashes + base64 metadata; provenance/rights and rebuild path still undocumented (noted in `THIRD_PARTY_NOTICES-Additional.md` §7) — see §9 |
 | Game files / DLSS absence | OK (local) | No `eboot.bin`, `.pkg`, `.cas`, firmware, keys, `nvngx_dlss.dll`, `nvngx_dlssg.dll`, Streamline or MFGUnlocker found; `dlss/` is placeholder-only |
-| Screenshots / artwork / names | VERIFY | 4 UFC 6 gameplay screenshots under `docs/media/`, `parsectagon.png`, and "EA SPORTS UFC 6" names in JSON; affiliation disclaimers exist |
+| Screenshots / artwork / names | VERIFY + PENDING | 4 UFC 6 gameplay screenshots under `docs/media/`, `parsectagon.png`, and "EA SPORTS UFC 6" names in JSON; no permission recorded for game imagery/artwork (noted in `THIRD_PARTY_NOTICES-Additional.md` §8); disclaimers exist in README.txt/SECURITY.md/overlay notice but not README.md — see §9 |
 
 ## 2. GPL-2.0 emulator source availability
 
@@ -155,7 +155,8 @@ Present:
 - `fsr/amd_fidelityfx_loader_vk.dll` (39,184 B), `fsr/amd_fidelityfx_upscaler_vk.dll`
   (36,135,696 B), `fsr/amd_fidelityfx_framegeneration_vk.dll` (36,806,928 B); AMD strings and
   FidelityFX version/driver notification imports are present. `fsr/` is gitignored and included
-  in the release PAYLOAD; `fsr/LICENSE-AMD-FidelityFX.txt` is tracked.
+  in the release PAYLOAD; `fsr/LICENSE-AMD-FidelityFX.txt` is inside the gitignored `fsr/`
+  folder (untracked in Git; ships only via `PAYLOAD` — corrected in §9).
 - `fsr/LICENSE-AMD-FidelityFX.txt` is an MIT-style permission notice ("Copyright (C) 2024
   Advanced Micro Devices, Inc.") whose header says:
   `amd_fidelityfx_loader_vk.dll 1.0.2, amd_fidelityfx_upscaler_vk.dll 4.1.2), signed by Advanced
@@ -411,3 +412,131 @@ points to the new root notice file `THIRD_PARTY_NOTICES-Additional.md`.
   the Release ZIP only after commit. Then rebuild the ZIP, refresh `SHA256SUMS.txt` and
   release notes, and verify the published asset (no game files/DLSS, no personal paths,
   notice files present).
+
+## 9. Notices completion pass (updated 2026-12-21, network-verified upstream terms)
+
+This section supersedes §8 and the summary table where they differ. Upstream sources were
+consulted over the network on 2026-12-21 (MinGW-w64 winpthreads `COPYING`; Khronos
+Vulkan-Headers `LICENSE.md`, `LICENSES/*`, header files; Microsoft Learn Visual Studio 2022
+redistribution page and the Visual Studio License Directory; AMD FidelityFX-SDK `v2.4.0`
+`docs/license.md`, `3rdpartynotice.md`, signedbin blob IDs and release notes; GitHub API for
+`thyaguster/ufc6-parsectagon-overlay` repo metadata, tags and releases). This remains a
+factual inventory, not legal clearance; verify items below are still open.
+
+### Resolved / verified in this pass
+
+- **Winpthreads license text added:** the upstream winpthreads `COPYING` (MIT-style notice
+  `Copyright (c) 2011 mingw-w64 project`, plus a BSD-3-Clause notice for parts derived from
+  Lockless Inc. `(C) 2010 Lockless Inc.`) is reproduced in
+  `THIRD_PARTY_NOTICES-Additional.md` §1. Note the top-level mingw-w64 `COPYING` (ZPL 2.1)
+  is not the winpthreads license; winpthreads has its own `COPYING`. The shipped
+  `libwinpthread-1.dll` (236,544 B) is unsigned, has no version resource and no compiler
+  identification string, so its exact revision/toolchain cannot be determined from the
+  binary (the removed `ufc6_pthread_original.dll` had shown GCC 10.2.0 built by Brecht
+  Sanders). Provenance/revision remains **VERIFY**.
+- **Microsoft VC++ runtime terms linked and summarized:** the five DLLs are
+  FileVersion/ProductVersion `14.44.35211.0`, Company `Microsoft Corporation`, with `Valid`
+  Authenticode signatures (`Microsoft Windows` for four; `Microsoft Windows Software
+  Compatibility Publisher` for `msvcp140_atomic_wait.dll`). `THIRD_PARTY_NOTICES-Additional.md`
+  §2 now summarizes the Microsoft Learn "Distributable Code for Visual Studio 2022" rules
+  for `VC\redist` (unmodified copies with your program, no modification, `debug_nonredist`
+  excluded, limited to licensed Visual Studio users) and links the applicable "Microsoft
+  Visual C++ Runtime 2015-2022 Software" EULA at
+  https://visualstudio.microsoft.com/vs2022-cruntime/ (via
+  https://visualstudio.microsoft.com/license-terms/). The EULA is not reproduced. Verify
+  licensed-toolchain provenance and any notice requirement remains **VERIFY**.
+- **Khronos Vulkan-Headers license identified and texts added:** upstream `LICENSE.md`
+  (`Copyright 2015-2026 The Khronos Group Inc.`) states files are `Apache-2.0` or `MIT` and
+  that MIT files also fall under Apache-2.0, e.g. `SPDX-License-Identifier: Apache-2.0 OR
+  MIT` (`vulkan.h`: Khronos 2015-2026; `vk_layer.h`: Khronos/Valve/LunarG 2015-2023). Full
+  upstream `LICENSES/Apache-2.0.txt` and `LICENSES/MIT.txt` texts are reproduced in
+  `THIRD_PARTY_NOTICES-Additional.md` §3. The headers are still not redistributed (only the
+  compiled `rdna1/ufc6_barycentric_layer.dll` ships); whether a notice obligation applies
+  to the compiled DLL, and the header revision used to build it, remain **VERIFY**.
+- **AMD FidelityFX coverage resolved to upstream v2.4.0:** all three local DLLs have Git blob
+  SHA-1 values identical to the GitHub API blob IDs for
+  `Kits/FidelityFX/signedbin/amd_fidelityfx_{loader,upscaler,framegeneration}_vk.dll` at
+  tag `v2.4.0` of `GPUOpen-LibrariesAndSDKs/FidelityFX-SDK` (release published 2026-10-28),
+  i.e. byte-identical copies; file versions are loader 1.0.2.4555, upscaler 4.1.2.4555,
+  framegeneration 4.0.2.4555, all Authenticode `Valid` by AMD. Upstream `docs/license.md` at
+  `v2.4.0` explicitly lists those three signedbin DLLs in its second section's MIT-license
+  file list (`Copyright (C) Advanced Micro Devices, Inc.`), so that MIT text is the license
+  AMD's document lists for those paths. However, the same document's default first section
+  ("The following license applies to all files except as noted below.") is a stricter
+  binary-form-only redistribution license (no reverse engineering/decompilation/disassembly;
+  reproduce copyright, permission and disclaimers; US$10 liability cap), and the second
+  section is headed "These source files" while listing signed binaries — so which terms
+  govern the DLLs should be confirmed, not assumed. A factual inventory note was appended to
+  `fsr/LICENSE-AMD-FidelityFX.txt` (below a clear end-of-notice marker; AMD's text unchanged)
+  naming framegeneration 4.0.2 and the upstream match;
+  `THIRD_PARTY_NOTICES-Additional.md` §5 records sizes, versions, hashes, links, the
+  binary-redistribution text/`3rdpartynotice.md`, GPUOpen's DLL content descriptions
+  (upscaler 4.1.2 also provides FSR 3.1.6/2.3.4; framegeneration 4.0.2 also provides FG
+  Swapchain 4.0.0 and FG 3.1.6/Swapchain 3.1.7; loader has no effect code and its 1.0.2
+  version is from the binary) and the remaining verify items (framegeneration DLL shipping
+  decision, version labels).
+- **Correction — `fsr/LICENSE-AMD-FidelityFX.txt` is not tracked in Git:** rule `/fsr/` in
+  `.gitignore` ignores the whole folder, so the license file is untracked (contrary to §4.2)
+  and appears only in the Release ZIP because `tools/build-release.py` walks `fsr` from
+  `PAYLOAD`. Consider changing the ignore rule to `/fsr/*.dll` so the notice is tracked in
+  Git.
+- **Parsectagon upstream link/revision:** the upstream repository is public and GitHub
+  reports its license as GPL-2.0. A tag `v0.9.97` exists at commit
+  `6a63c4b12afcecded3fbce03427c117afcd7847f` (observed via GitHub API 2026-12-21; release
+  `v0.9.97` published 2026-12-07). This revision is **not pinned in this repository**, was
+  not checked for clean applicability of `parsectagon-overlay-kyty-changes.patch`, and the
+  full overlay source is still not mirrored here. Upstream `v0.9.98` release notes credit the
+  KytyPS5-UFC6 project for the launcher-switch integration and Fight speed shortcut changes.
+  `THIRD_PARTY_NOTICES-Additional.md` §4 records these facts and the remaining verification
+  items.
+- **PORTHEON / community patch JSONs, SPIR-V shaders, screenshots documented as pending:**
+  `THIRD_PARTY_NOTICES-Additional.md` §6 (PORTHEON/REA/Kyty memory-patch JSONs — no
+  license/permission found; keep pending), §7 (44 `.spv`/`.meta` + `shader_map.json` — no
+  shader sources/build scripts/license; provenance pending) and §8 (four `docs/media/*.webp`
+  UFC 6 gameplay screenshots and `parsectagon.png` — no permission recorded; not covered by
+  GPL-2.0; naming/trademark review pending) now record these items without inventing terms.
+- **Correction — disclaimers:** `README.md` does not currently contain a non-affiliation
+  statement (it was included in the §5 list); `README.txt`, `SECURITY.md` and
+  `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` do.
+
+### Remaining items (not resolved by this pass)
+
+- **Winpthreads:** record which MinGW-w64/winpthreads build supplied `libwinpthread-1.dll`
+  and confirm it is unmodified; keep the added license text with the package.
+- **Microsoft VC++ runtime:** verify the package maintainer's Visual Studio licensing basis
+  for redistributing the five DLLs from `VC\redist`, confirm the files are unmodified, and
+  confirm whether any notice beyond the EULA is required (EULA not reproduced here).
+- **Khronos Vulkan-Headers:** record the header revision used to build
+  `rdna1/ufc6_barycentric_layer.dll`, confirm which offered license (Apache-2.0 or MIT) was
+  relied on given the GPL-2.0-only layer source, and decide whether the compiled DLL
+  triggers a notice obligation.
+- **AMD FidelityFX:** confirm whether the upstream binary-redistribution text and/or
+  `3rdpartynotice.md` must accompany the three signed DLLs; confirm the copyright-line/year
+  difference between the tracked notice (`© 2024`) and upstream `docs/license.md`; decide
+  whether `amd_fidelityfx_framegeneration_vk.dll` should keep shipping while frame
+  generation is disabled; align README/CHANGELOG/license-header version labels and consider
+  tracking `fsr/LICENSE-AMD-FidelityFX.txt` in Git.
+- **Parsectagon overlay:** full source remains upstream only, not mirrored in this repo or
+  the ZIP; pin and document the exact upstream revision (tag `v0.9.97` observed at
+  `6a63c4b1...`, applicability untested); correct the upstream-copied notice's paths/claims;
+  verify source/license coverage for the compiled helper binaries (`version.dll`, `winmm.dll`,
+  `ufc6_menu_layer.dll`, `ufc6_menu_config.exe`, `ufc6_menu_icons.exe`,
+  `ufc6_menu_restart.exe`); verify artwork permission for `parsectagon.png`.
+- **PORTHEON / community patch data:** permission/license for `portheon-patch.json` and the
+  derived 01.004 memory-patch JSONs; review of `ufc6-cheats-01.004.json`.
+- **Shaders and shader map:** provenance/rights and rebuild scripts/sources for `shaders/`
+  SPIR-V; review of `shader_map.json` (game CAS paths/offsets/hashes/metadata).
+- **Screenshots/imagery/names:** permission or replacement for the four `docs/media/*.webp`
+  game screenshots; trademark/naming review for "EA SPORTS UFC 6"/PORTHEON; consider adding
+  a non-affiliation statement to `README.md`.
+- **Other open items carried forward:** `E:\Games\...` defaults introduced by the launcher
+  patch, Qt 6.8 launcher target not rebuilt/verified, `README.txt` still describing upstream
+  features not present in this package, and the stale `docs/RDNA1-ADAPTATION.diff`
+  reference in `README.md` (file was removed).
+- **Release mechanics:** this pass edited only `THIRD_PARTY_NOTICES-Additional.md`,
+  `docs/LEGAL-AUDIT.md` and `fsr/LICENSE-AMD-FidelityFX.txt`; no commit/push was done. The
+  two Markdown files are tracked working-tree changes; the `fsr/` license file is untracked
+  (ignored) and ships only via `PAYLOAD`. Commit, rebuild the Release ZIP, refresh
+  `SHA256SUMS.txt`, and verify the published asset contains the notice files and no game
+  files/DLSS/personal paths. Re-check upstream links/terms before publication; nothing in
+  this audit is a legal clearance.

@@ -18,8 +18,7 @@ This package adds the Vulkan RDNA1 barycentric layer, AMD wave64-optimized shade
 ## Download and quick start
 
 1. **[Download the latest release ZIP](https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest)** (`kyty-ufc6-amd-rdna1-v1.3.5-AMD-RDNA1.zip`) and extract it to a new folder — do not run from inside the ZIP.
-2. Run **`Iniciar-UFC6-AMD.cmd`** (recommended for this AMD package): choose 0.7 (default) or 0.5, and drag/select your game folder (the folder containing `eboot.bin`, **PPSA23566 01.004.000**). It applies the tuned AMD profile (`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, visual 01.004 patches, safe skips, DCE roots). You can also run `jogar.cmd -Quality 0.7`.
-   `UFC6-Launcher.exe` is the upstream launcher kept for compatibility/config; it does not apply this AMD visual profile, so prefer the wrapper or `jogar.ps1`.
+2. Launch with **`UFC6-Launcher.exe`** or **`Iniciar-UFC6-AMD.cmd`** — both are valid primary entries and apply the tuned AMD profile (`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, DCE plan roots, safe skips `939730bf775eaf46,4136896e866848ff`, visual patch `ufc6-visual-01.004.json`). The rebuilt launcher applies this 0.7 profile natively; use the wrapper (`Iniciar-UFC6-AMD.cmd` / `jogar.ps1`) when you want **0.5**, experimental **0.8** (`jogar.ps1 -Quality 0.8`) or extra options. The wrapper accepts a dragged/selected game folder (the folder containing `eboot.bin`, **PPSA23566 01.004.000**) and `-Quality 0.7|0.5`; you can also run `jogar.cmd -Quality 0.7`.
 3. Optional: run `precarregar-cache.cmd -Quality 0.7` once before playing to warm the shader/pipeline cache with the same profile.
 4. Game-folder fallback order for `jogar.ps1`: `-Game` > `game-dir.txt` > launcher registry `launch.path_game` > nearby `PPSA23566-app0`.
 
@@ -46,9 +45,9 @@ Tested on **Radeon RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600, 16
 |---|---:|---|
 | Menus / title | **60.0** | 60 Hz cap, FXAA off |
 | Intro cinematic | **~56** | CPU gpu-gap (~4–5 ms) is the remaining limit; extra intro skips freeze title (not used) |
-| Tutorial / fight | **~59.5 median / 60 mean** | With default `KYTY_PORTABILITY_FORCE=1` (A/B: 43.8 → 59.5 fps, gpu-busy 21.35 → 15.45 ms); p95 35 → 19 ms, 0 errors |
+| Tutorial / fight | **~59.5 median / 60 mean** | `0.7` + default `KYTY_PORTABILITY_FORCE=1` (applied by both `UFC6-Launcher.exe` and `jogar.ps1`; A/B: 43.8 → 59.5 fps, gpu-busy 21.35 → 15.45 ms); p95 35 → 19 ms, 0 errors |
 
-Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets closer to 60 fps in fights with a softer image; `0.7` is the sharper default. Host GPU load and cold pipeline cache can move the numbers a few percent.
+Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets closer to 60 fps in fights with a softer image; `0.7` is the sharper default. The experimental `-Quality 0.8` preset measured ~49–53 fps in one tutorial run (not default). Host GPU load and cold pipeline cache can move the numbers a few percent.
 
 ## What this build fixes and includes
 
@@ -60,7 +59,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 | **Visual config** | `ufc6-visual-01.004.json`: dynamic resolution off, no motion blur, no film grain, no filmic pass, no vignette, no lens dirt, no depth of field, no crowd + crowd animation, real-time pace v3, render scale 0.7. |
 | **Runtime config** | `jogar.ps1`: FSR 3.1.6 sharpness 1.0, FXAA off, safe compute shader skips (`939730bf775eaf46, 4136896e866848ff`), DCE roots, barrier-narrowing opt-out, shadow interval 0. |
 | **FSR runtime** | `fsr/`: AMD FidelityFX runtime DLLs (loader/upscaler for FSR 3.1.6 + 2.3.4, plus the framegeneration DLL which is shipped but not used because FG is disabled). License text is `fsr/LICENSE-AMD-FidelityFX.txt`; check component notices before redistribution. |
-| **Helpers** | `UFC6-Launcher.exe`, `ufc6_menu_*.exe`, `ufc6_menu_layer.dll/json`, `precarregar-cache`, `jogar`. |
+| **Helpers** | `UFC6-Launcher.exe` (rebuilt; applies the tuned AMD profile and `ufc6-visual-01.004.json` natively), `ufc6_menu_*.exe`, `ufc6_menu_layer.dll/json`, `precarregar-cache`, `jogar`. |
 
 **Not included / not enabled:** game dumps or firmware, NVIDIA `nvngx_dlss.dll`, PS5 Pro/Trinity mode, or FSR frame generation (tested and reverted — not viable on this GPU).
 
@@ -77,7 +76,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 - Run local invariant/launcher tests: `python tools/smoke_check.py` and `python tools/test_launchers.py` (hermetic dry-run tests, 24 checks, no game launch).
 - Collect GPU/driver/env/logs into a zip: `powershell -File tools/diagnose.ps1`; review before sharing (no game files/keys).
 - Verify patch offsets against your own 01.004 `eboot.bin` before playing: `python tools/verify-patches.py <game-folder>` (warns on mismatches; `--strict` fails).
-- Double-click entry for non-technical users: `Iniciar-UFC6-AMD.cmd` (prompts 0.7/0.5 and forwards optional game path; see `docs/UX-GUIDE.md`).
+- Double-click entries: `UFC6-Launcher.exe` (native AMD profile) or `Iniciar-UFC6-AMD.cmd` (prompts 0.7/0.5 and forwards optional game path; use `jogar.ps1` for 0.8 experimental/extra options; see `docs/UX-GUIDE.md`).
 - Issue forms: `.github/ISSUE_TEMPLATE/` bug and performance reports; CI `.github/workflows/validate.yml` checks JSON, PowerShell syntax and the benchmark helper on pushes/PRs.
 - Docs: [Performance A/B results](docs/PERF-AB-RESULTS.md) · [UX guide](docs/UX-GUIDE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [FAQ](docs/FAQ.md) · [Performance next steps](docs/PERFORMANCE-NEXT.md) · [Roadmap](docs/ROADMAP.md) · [Legal audit](docs/LEGAL-AUDIT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Community posts](docs/COMMUNITY_POSTS.md) · [Changelog](CHANGELOG.md).
 
@@ -98,6 +97,16 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 - **Low fps / image too soft:** run `precarregar-cache.cmd` after first install, close other GPU-heavy apps (browsers/OBS), and try render scale 0.5.
 - **Logs and cache:** created at runtime in `_Logs/`, `_PipelineCache/`, `_TempData/`, `_SaveData/` and ignored by `.gitignore`. Delete them freely.
 - More details: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) and [docs/FAQ.md](docs/FAQ.md).
+
+
+## Creative tools and extras
+
+- **One-click optimizer:** `Otimizar-Jogar.cmd` / `tools/optimize_play.ps1` — detects GPU/driver/VRAM/top GPU apps, verifies 01.004 patches, offers optional prewarm, then launches (docs/OPTIMIZER.md).
+- **Shareable benchmark card:** `tools/bench_card.py <log> --out-prefix card` (Markdown/HTML/JSON/PNG + tier); **visual regression:** `tools/visual_regression.py --baseline/--candidate` and heuristic `--hair-check` (docs/BENCHMARK.md).
+- **Website / compatibility:** static GitHub Pages-ready pages in `docs/site/` (overview, compatibility matrix, how the RDNA1 barycentric layer works).
+- **Portable installer/updater:** `Instalar-UFC6-AMD.cmd` (`-CreateShortcut`, `-CleanCaches`, `-CheckUpdate`, `-Uninstall`, `-DryRun`) and **creator comparison cards** `tools/creator_card.py` (docs/SITE-INSTALLER.md).
+- **Shader A/B lab:** `tools/shader_ab.py` (validate/prepare/compare with rollback, selftest 118 checks; docs/SHADER-AB.md).
+- **Release/test automation:** `tools/release.py`, `tools/game_smoke.ps1`, `tools/replays/smoke.txt`, `docs/RELEASE-CHECKLIST.md`, plus CI release-source workflow.
 
 ## Credits and license
 
