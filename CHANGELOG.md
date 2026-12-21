@@ -55,3 +55,6 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 
 ## Innovative tools wave
 - Added visual guard (white-hair/flicker heuristics), patch portability engine, `.ufcprofile` community profile validator/leaderboard with sample profiles, loopback companion telemetry server and anonymized flight recorder; all with selftests and PT/EN docs.
+
+## Upstream AMD integration (2026-12-21)
+- Adopted Womack v1.3.6 gamePatch KnownPace/GameSpeedLine and AMD shader fixes PR #2893/#2873; candidate smoke PASS 0 errors (55.7 fps median cold cache). Source patch updated; launcher UI 0.7/0.5/0.8 and PR/overlay audit docs added.

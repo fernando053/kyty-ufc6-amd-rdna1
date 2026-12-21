@@ -243,6 +243,19 @@ index 902fd7e..6d997d2 100644
  		if (debug_queues) {
  			auto& stats = queue_stats[submission.queue_id];
  			if (complete) {
+diff --git a/src/graphics/host_gpu/graphicContext.h b/src/graphics/host_gpu/graphicContext.h
+index 5c82bc3..3050a86 100644
+--- a/src/graphics/host_gpu/graphicContext.h
++++ b/src/graphics/host_gpu/graphicContext.h
+@@ -30,6 +30,8 @@ struct GraphicContext {
+ 	VmaAllocator                       allocator                             = nullptr;
+ 	bool                               memory_budget_ext_enabled             = false;
+ 	bool                               compute_subgroup_size_control_enabled = false;
++	// VK_EXT_subgroup_size_control / Vulkan 1.1: quad operations in fragment shaders (DPP quad_perm).
++	bool                               fragment_quad_operations              = false;
+ 	// VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT (lookups in full driver cache shards).
+ 	bool                               pipeline_creation_cache_control = false;
+ 	bool                               sample_rate_shading_enabled           = false;
 diff --git a/src/graphics/host_gpu/renderer/cache/bufferCache.cpp b/src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 index 8ca7a86..919ad01 100644
 --- a/src/graphics/host_gpu/renderer/cache/bufferCache.cpp
@@ -652,10 +665,18 @@ index 3f4f282..f685693 100644
  	static void MarkZoneThunk(void* context, vk::CommandBuffer buffer, DrainStats::Zone zone,
  	                          uint64_t key, uint64_t pixels);
 diff --git a/src/graphics/host_gpu/renderer/drainStats.cpp b/src/graphics/host_gpu/renderer/drainStats.cpp
-index 4c21a42..9db26ea 100644
+index 4c21a42..cc39655 100644
 --- a/src/graphics/host_gpu/renderer/drainStats.cpp
 +++ b/src/graphics/host_gpu/renderer/drainStats.cpp
-@@ -397,7 +397,12 @@ std::string FrameTimeSummary(const Snapshot& before, const Snapshot& after) {
+@@ -5,6 +5,7 @@
+ #include "common/logging/log.h"
+ #include "graphics/guest_gpu/graphicsRun.h"
+ #include "kernel/pthread.h"
++#include "loader/gamePatch.h"
+ 
+ #include <algorithm>
+ #include <array>
+@@ -397,7 +398,12 @@ std::string FrameTimeSummary(const Snapshot& before, const Snapshot& after) {
  	};
  	uint64_t long_frames = 0;
  	size_t   worst       = 0;
@@ -668,7 +689,7 @@ index 4c21a42..9db26ea 100644
  		if (counts[i] != 0) {
  			worst = i;
  		}
-@@ -405,9 +410,10 @@ std::string FrameTimeSummary(const Snapshot& before, const Snapshot& after) {
+@@ -405,9 +411,10 @@ std::string FrameTimeSummary(const Snapshot& before, const Snapshot& after) {
  			long_frames += counts[i];
  		}
  	}
@@ -681,7 +702,7 @@ index 4c21a42..9db26ea 100644
  }
  
  // Steady-clock ns when the window lost focus (0 while it has it), and unfocused ns not yet reported.
-@@ -453,11 +459,25 @@ std::string WorkloadSummary(uint64_t frames) {
+@@ -453,11 +460,25 @@ std::string WorkloadSummary(uint64_t frames) {
  	localtime_r(&wall, &local);
  #endif
  	constexpr double MiB = 1024.0 * 1024.0;
@@ -708,7 +729,7 @@ index 4c21a42..9db26ea 100644
  	    local.tm_hour, local.tm_min, local.tm_sec, per(d(DC::Counter::Draws)),
  	    per(d(DC::Counter::Dispatches)), per(d(DC::Counter::QueueSubmits)),
  	    per(d(DC::Counter::GpuFaults)), per(d(DC::Counter::BufferUploadBytes)) / MiB,
-@@ -467,7 +487,7 @@ std::string WorkloadSummary(uint64_t frames) {
+@@ -467,7 +488,7 @@ std::string WorkloadSummary(uint64_t frames) {
  	    DC::Get(DC::Gauge::TextureImages),
  	    static_cast<double>(DC::Get(DC::Gauge::TextureCacheBytes)) / MiB,
  	    static_cast<double>(DC::Get(DC::Gauge::BufferCacheBytes)) / MiB,
@@ -717,7 +738,15 @@ index 4c21a42..9db26ea 100644
  }
  
  std::string OpName(uint32_t op) {
-@@ -1352,6 +1372,13 @@ uint32_t CurrentGuestQueue() noexcept {
+@@ -597,6 +618,7 @@ void Report(const Snapshot& before, const Snapshot& after, double seconds, bool
+ 	// Zones are swapped out per interval, so the session total leaves them out.
+ 	if (interval) {
+ 		text += WorkloadSummary(frames);
++		text += Loader::GamePatch::GameSpeedLine();
+ 		text += ZoneSummary(frames);
+ 		text += BarrierSummary(frames);
+ 	}
+@@ -1352,6 +1374,13 @@ uint32_t CurrentGuestQueue() noexcept {
  void QueueSyncLine(const char* what, const std::string& text) noexcept {
  	const auto  queue = CurrentGuestQueue();
  	const auto& calls = g_queue_calls[queue % g_queue_calls.size()];
@@ -918,7 +947,7 @@ index 29fd689..0fc3437 100644
  	SetVulkanObjectNameF(
  	    graphics.device, backing.image,
 diff --git a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-index 4750658..c7eca91 100644
+index 4750658..30d2b3f 100644
 --- a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 +++ b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 @@ -24,6 +24,7 @@
@@ -964,7 +993,15 @@ index 4750658..c7eca91 100644
  			if (t_speculative_lookup) {
  				permutation.unrecorded = std::move(record);
  			} else {
-@@ -1981,6 +1996,111 @@ vk::PipelineCache PipelineCache::LoadDriverCacheShard(const std::filesystem::pat
+@@ -1796,6 +1811,7 @@ PipelineCache::PipelineCache(GraphicContext& graphics)
+ 	EXIT_NOT_IMPLEMENTED(!Common::Thread::IsMainThread());
+ 	g_bindless_images = graphics.bindless_enabled && Config::BindlessImagesEnabled();
+ 	ShaderRecompiler::Spirv::SetMaximalReconvergence(graphics.maximal_reconvergence_enabled);
++	ShaderRecompiler::Spirv::SetFragmentQuadOperations(graphics.fragment_quad_operations);
+ 	InitializeDriverCache();
+ 	// Before the precompile replay, which queues the journal's compute pipelines on it.
+ 	m_compute_queue = std::make_unique<ComputePipelineQueue>(Config::PipelineCompileThreads(),
+@@ -1981,6 +1997,111 @@ vk::PipelineCache PipelineCache::LoadDriverCacheShard(const std::filesystem::pat
  	return cache;
  }
  
@@ -1076,7 +1113,7 @@ index 4750658..c7eca91 100644
  void PipelineCache::InitializeShaderPrecompile() {
  	// Reuse the Release/source-key/driver gate: records from different recompiler or pipeline
  	// sources carry a different key and are discarded.
-@@ -1989,6 +2109,7 @@ void PipelineCache::InitializeShaderPrecompile() {
+@@ -1989,6 +2110,7 @@ void PipelineCache::InitializeShaderPrecompile() {
  		return;
  	auto path = m_driver_cache_path;
  	path.replace_extension(".shaders");
@@ -1084,7 +1121,7 @@ index 4750658..c7eca91 100644
  	auto        key = DriverCacheSignature(m_graphics.GetPhysicalDeviceProperties(),
  	                                       m_graphics.descriptor_buffer_enabled);
  	std::string app_version;
-@@ -2002,6 +2123,8 @@ void PipelineCache::InitializeShaderPrecompile() {
+@@ -2002,6 +2124,8 @@ void PipelineCache::InitializeShaderPrecompile() {
  	bool carried  = false;
  	bool from_map = false;
  	auto records  = m_program_cache->recording.Open(path, key, carry ? &carried : nullptr);
@@ -1093,7 +1130,7 @@ index 4750658..c7eca91 100644
  	// The shipped map was recorded on NVIDIA; the replay adapts it to this GPU's subgroups. AMD's
  	// proprietary driver crashed on three of its shaders until their shuffle chains were hidden
  	// (HideShuffleChains). Others start empty and record their own journal.
-@@ -2032,7 +2155,45 @@ void PipelineCache::InitializeShaderPrecompile() {
+@@ -2032,7 +2156,45 @@ void PipelineCache::InitializeShaderPrecompile() {
  			if (!records.empty()) {
  				carried  = true;
  				from_map = true;
@@ -1139,7 +1176,7 @@ index 4750658..c7eca91 100644
  		}
  	}
  	if (records.empty()) return;
-@@ -2042,8 +2203,13 @@ void PipelineCache::InitializeShaderPrecompile() {
+@@ -2042,8 +2204,13 @@ void PipelineCache::InitializeShaderPrecompile() {
  	                           : "");
  	m_precompile_done.store(false, std::memory_order_release);
  	m_precompile_thread =
@@ -1155,7 +1192,7 @@ index 4750658..c7eca91 100644
  	    });
  }
  
-@@ -2099,11 +2265,20 @@ void PipelineCache::WaitForPrecompile() {
+@@ -2099,11 +2266,20 @@ void PipelineCache::WaitForPrecompile() {
  		}
  	}
  	m_precompile_done.store(true, std::memory_order_release);
@@ -1177,7 +1214,7 @@ index 4750658..c7eca91 100644
  	KYTY_PROFILER_THREAD("ShaderPrecompile");
  	// The first draw waits for the replay, so it translates and compiles the records on several
  	// threads without the cache lock, then adds them in order under it.
-@@ -2123,12 +2298,12 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2123,12 +2299,12 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  		return on;
  	}();
  	static const bool adapt_gpu_env = PrecompileEnvFlag("KYTY_PRECOMPILE_ADAPT_GPU");
@@ -1193,7 +1230,7 @@ index 4750658..c7eca91 100644
  			if (auto* cs = std::get_if<ShaderComputeInputInfo>(&record.info)) {
  				const bool need_lds_storage = cs->lds_size_dwords * 4u > max_lds;
  				if (cs->host_subgroup_size != host_sg || cs->lds_storage != need_lds_storage) {
-@@ -2149,12 +2324,29 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2149,12 +2325,29 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  		                 adapted, host_sg, max_lds);
  	}
  
@@ -1225,7 +1262,7 @@ index 4750658..c7eca91 100644
  			(void)m_program_cache->recording.Append(record, !precompile_fast);
  		}
  		if (precompile_fast) {
-@@ -2242,6 +2434,7 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2242,6 +2435,7 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  	size_t queued   = 0;
  	// The program id each record's permutation got (0: skipped or known already).
  	std::vector<uint64_t> record_ids(records.size(), 0);
@@ -1233,7 +1270,7 @@ index 4750658..c7eca91 100644
  	// Adds a replayed record's permutation; null when the record failed or is known already.
  	const auto insert = [&](size_t index) -> const ProgramCache::Permutation* {
  		auto& record = records[index];
-@@ -2275,6 +2468,9 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2275,6 +2469,9 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  		}
  		auto new_permutation = m_program_cache->MakePermutation(
  		    options, record.specialization, std::move(result.compiled));
@@ -1243,7 +1280,7 @@ index 4750658..c7eca91 100644
  		if (ReplayVerifyEnabled()) [[unlikely]] {
  			new_permutation.replay_source =
  			    std::make_shared<const ShaderPrecompile::PermutationRecord>(record);
-@@ -2283,6 +2479,7 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2283,6 +2480,7 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  		{
  			std::unique_lock insert_lock(m_program_cache->programs_mutex);
  			entry->second.permutations.push_back(std::move(new_permutation));
@@ -1251,7 +1288,7 @@ index 4750658..c7eca91 100644
  		}
  		++compiled;
  		record_ids[index] = entry->second.permutations.back().handle.id;
-@@ -2321,6 +2518,147 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2321,6 +2519,147 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  		for (auto index = compute_end; index != order.end(); ++index) {
  			(void)insert(*index);
  		}
@@ -1399,7 +1436,7 @@ index 4750658..c7eca91 100644
  	}
  	// KYTY_DEBUG_REPLAY_DETERMINISM=1: translates every record twice more, the two copies on
  	// different threads at the same time, and names each shader whose SPIR-V differs between
-@@ -3739,6 +4077,8 @@ PipelineCache::Pipeline* PipelineCache::GetGraphicsPipeline(
+@@ -3739,6 +4078,8 @@ PipelineCache::Pipeline* PipelineCache::GetGraphicsPipeline(
  
  	auto [iter, inserted] = m_graphics_pipelines.emplace(std::move(key), std::move(cached));
  	EXIT_IF(!inserted);
@@ -1942,6 +1979,41 @@ index c802742..1bbc670 100644
  
  	m_fg_active          = false;
  	m_dlssg_active       = false;
+diff --git a/src/graphics/presentation/window/vulkanWindow.cpp b/src/graphics/presentation/window/vulkanWindow.cpp
+index 69cac1b..9fcb22a 100644
+--- a/src/graphics/presentation/window/vulkanWindow.cpp
++++ b/src/graphics/presentation/window/vulkanWindow.cpp
+@@ -961,17 +961,28 @@ static vk::Device VulkanCreateDevice(GraphicContext& graphics, vk::SurfaceKHR su
+ 	graphics.min_subgroup_size             = subgroup_size_control.minSubgroupSize;
+ 	graphics.max_subgroup_size             = subgroup_size_control.maxSubgroupSize;
+ 	graphics.required_subgroup_size_stages = subgroup_size_control.requiredSubgroupSizeStages;
++	{
++		vk::PhysicalDeviceSubgroupProperties subgroup_props {};
++		vk::PhysicalDeviceProperties2        subgroup_props2 {};
++		subgroup_props2.pNext = &subgroup_props;
++		physical_device.getProperties2(&subgroup_props2);
++		graphics.fragment_quad_operations =
++		    static_cast<bool>(subgroup_props.supportedOperations & vk::SubgroupFeatureFlagBits::eQuad) &&
++		    static_cast<bool>(subgroup_props.supportedStages & vk::ShaderStageFlagBits::eFragment);
++	}
+ 	graphics.compute_subgroup_size_control_enabled =
+ 	    supported_features13.subgroupSizeControl == VK_TRUE &&
+ 	    (graphics.required_subgroup_size_stages & vk::ShaderStageFlagBits::eCompute) &&
+ 	    subgroup_size_control.minSubgroupSize <= 64 &&
+ 	    subgroup_size_control.maxSubgroupSize >= 64;
+ 
+-	LOGF("Vulkan subgroup: default=%u min=%u max=%u stages=0x%08x size_control=%s wave64=%s\n",
++	LOGF("Vulkan subgroup: default=%u min=%u max=%u stages=0x%08x size_control=%s wave64=%s "
++	     "fragment_quad=%s\n",
+ 	     graphics.subgroup_size, graphics.min_subgroup_size, graphics.max_subgroup_size,
+ 	     static_cast<vk::ShaderStageFlags::MaskType>(graphics.required_subgroup_size_stages),
+ 	     graphics.compute_subgroup_size_control_enabled ? "true" : "false",
+-	     graphics.SupportsComputeWave64() ? "true" : "false");
++	     graphics.SupportsComputeWave64() ? "true" : "false",
++	     graphics.fragment_quad_operations ? "true" : "false");
+ 	graphics.provoking_vertex_last_enabled = provoking_extension && provoking_vertex.provokingVertexLast;
+ 	graphics.conditional_rendering_enabled =
+ 	    conditional_rendering_extension && conditional_rendering.conditionalRendering;
 diff --git a/src/graphics/shader/recompiler/ShaderRecompiler.cpp b/src/graphics/shader/recompiler/ShaderRecompiler.cpp
 index bf2b24e..98c988c 100644
 --- a/src/graphics/shader/recompiler/ShaderRecompiler.cpp
@@ -1990,38 +2062,64 @@ index 267c3f2..feb123a 100644
  // A float bound for a 16-bit float format (half-float render targets, written storage images of
  // 16-bit float formats) is clamped to the half range first, as the guest GPU's conversion (D3D's,
 diff --git a/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.cpp b/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.cpp
-index 7b5a0f9..d446c8e 100644
+index 7b5a0f9..ee34497 100644
 --- a/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.cpp
 +++ b/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.cpp
-@@ -540,8 +540,8 @@ Emitter::SpirvRequirements Emitter::AnalyzeProgramRequirements(const IR::Program
+@@ -540,8 +540,13 @@ Emitter::SpirvRequirements Emitter::AnalyzeProgramRequirements(const IR::Program
  	return requirements;
  }
  
 -std::vector<uint32_t> EmitProgram(const IR::Program& program,
 -                                  ShaderStageInputInfo input_info) {
++namespace {
++std::atomic<bool> g_maximal_reconvergence {false};
++std::atomic<bool> g_fragment_quad_operations {false};
++} // namespace
++
 +std::vector<uint32_t> EmitProgram(const IR::Program& program, ShaderStageInputInfo input_info,
 +                                  bool relaxed_float) {
  	using namespace Emitter;
  
  	if (program.stage != ShaderType::Compute && program.stage != ShaderType::Vertex &&
-@@ -558,6 +558,7 @@ std::vector<uint32_t> EmitProgram(const IR::Program& program,
+@@ -558,6 +563,8 @@ std::vector<uint32_t> EmitProgram(const IR::Program& program,
  	                                   input_info.compute != nullptr && input_info.compute->lds_storage);
  	IR::ValidateProgram(program, true);
  	EmitterState state(program, input_info);
-+	state.relaxed_float = relaxed_float;
++	state.relaxed_float           = relaxed_float;
++	state.fragment_quad_operations = g_fragment_quad_operations.load(std::memory_order_relaxed);
  	const auto* workgroup = ShaderWorkgroupInput(program.stage, input_info);
  	const bool narrow_host =
  	    workgroup != nullptr && program.wave_size == 64u && workgroup->host_subgroup_size == 32u;
-@@ -874,6 +875,7 @@ std::vector<uint32_t> EmitProgram(const IR::Program& program,
+@@ -874,6 +881,8 @@ std::vector<uint32_t> EmitProgram(const IR::Program& program,
  		std::unordered_set<const IR::Block*> sync_blocks;
  		{
  			EmitterState probe(program, input_info);
-+			probe.relaxed_float    = relaxed_float;
++			probe.relaxed_float           = relaxed_float;
++			probe.fragment_quad_operations = state.fragment_quad_operations;
  			probe.split_wave       = true;
  			probe.lane_count       = 1;
  			// The probe places every barrier the final emission will: waterfall reads follow the
+@@ -893,14 +902,14 @@ std::vector<uint32_t> EmitProgram(const IR::Program& program,
+ 	return state.builder.Build();
+ }
+ 
+-namespace {
+-std::atomic<bool> g_maximal_reconvergence {false};
+-} // namespace
+-
+ void SetMaximalReconvergence(bool enabled) {
+ 	g_maximal_reconvergence.store(enabled, std::memory_order_relaxed);
+ }
+ 
++void SetFragmentQuadOperations(bool enabled) {
++	g_fragment_quad_operations.store(enabled, std::memory_order_relaxed);
++}
++
+ // KYTY_MAX_RECONVERGENCE=1 marks every shader MaximallyReconvergesKHR; =<hash>[,<hash>...] only
+ // those (the execution mode changes the SPIR-V, so every marked shader compiles again).
+ bool Emitter::MaximalReconvergenceFor(uint64_t shader_hash) {
 diff --git a/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.h b/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.h
-index b70dbb6..b449ace 100644
+index b70dbb6..0aa060e 100644
 --- a/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.h
 +++ b/src/graphics/shader/recompiler/backend/spirv/SpirvEmitter.h
 @@ -17,8 +17,9 @@ public:
@@ -2036,6 +2134,17 @@ index b70dbb6..b449ace 100644
  
  // Set once at device creation: the device enabled VK_KHR_shader_maximal_reconvergence
  // (KYTY_MAX_RECONVERGENCE). Guest waves leave scalar loops (V_READFIRSTLANE waterfalls,
+@@ -27,6 +28,10 @@ std::vector<uint32_t> EmitProgram(const IR::Program& program,
+ // guarantees (CarRamRod a828533fd: the driver left lanes behind otherwise).
+ void SetMaximalReconvergence(bool enabled);
+ 
++// Set once at device creation: the device reports quad subgroup operations in fragment shaders
++// (VK_KHR_shader_subgroup_quad). DPP quad_perm reads helper lanes through those (KytyPS5 PR 2873).
++void SetFragmentQuadOperations(bool enabled);
++
+ } // namespace Libs::Graphics::ShaderRecompiler::Spirv
+ 
+ #endif /* EMULATOR_INCLUDE_EMULATOR_GRAPHICS_SHADER_RECOMPILER_SPIRVEMITTER_H_ */
 diff --git a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAlu.cpp b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAlu.cpp
 index 43cc7ff..b007aaf 100644
 --- a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterAlu.cpp
@@ -2131,6 +2240,136 @@ index 2097359..3a7d212 100644
  		return reduced;
  	}
  	const auto bits = Unary(state, spv::OpBitcast, TypeU32(state), src);
+diff --git a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterFlow.cpp b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterFlow.cpp
+index d312b44..fa737cc 100644
+--- a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterFlow.cpp
++++ b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterFlow.cpp
+@@ -22,6 +22,23 @@ bool UserDataDwordIndex(const EmitterState& state, IR::ScalarReg reg, uint32_t&
+ 	return true;
+ }
+ 
++uint32_t EmitInterpolatedBarycentrics(EmitterState& state, uint32_t variable, bool at_sample) {
++	const auto coordinates = state.builder.AllocateId();
++	state.builder.RequireCapability(spv::CapabilityInterpolationFunction);
++	if (at_sample) {
++		const auto sample_id = state.builder.AllocateId();
++		state.builder.AddFunction(spv::OpLoad, TypeI32(state), sample_id,
++		                          InputVariableForKind(state, IR::StageInputKind::SampleId));
++		state.builder.AddFunction(spv::OpExtInst, TypeF32Vector(state, 3), coordinates,
++		                          GlslStd450(state), GLSLstd450InterpolateAtSample, variable,
++		                          sample_id);
++	} else {
++		state.builder.AddFunction(spv::OpExtInst, TypeF32Vector(state, 3), coordinates,
++		                          GlslStd450(state), GLSLstd450InterpolateAtCentroid, variable);
++	}
++	return coordinates;
++}
++
+ uint32_t EmitBuiltinU32(EmitterState& state, IR::StageInputKind kind, uint32_t component) {
+ 	if (kind == IR::StageInputKind::LocalInvocationIndex) {
+ 		return EmitLocalInvocationIndex(state);
+@@ -88,18 +105,9 @@ uint32_t EmitBuiltinU32(EmitterState& state, IR::StageInputKind kind, uint32_t c
+ 		const auto value   = state.builder.AllocateId();
+ 		const auto bits    = state.builder.AllocateId();
+ 		if (centroid || sample) {
+-			const auto coordinates = state.builder.AllocateId();
+-			state.builder.RequireCapability(spv::CapabilityInterpolationFunction);
+-			if (sample) {
+-				const auto sample_id = state.builder.AllocateId();
+-				state.builder.AddFunction(spv::OpLoad, TypeI32(state), sample_id,
+-				                          InputVariableForKind(state, IR::StageInputKind::SampleId));
+-				state.builder.AddFunction(spv::OpExtInst, TypeF32Vector(state, 3), coordinates,
+-				                          GlslStd450(state), GLSLstd450InterpolateAtSample,
+-				                          variable, sample_id);
+-			} else {
+-				state.builder.AddFunction(spv::OpExtInst, TypeF32Vector(state, 3), coordinates,
+-				                          GlslStd450(state), GLSLstd450InterpolateAtCentroid, variable);
++			auto& coordinates = sample ? state.sample_barycentrics : state.centroid_barycentrics;
++			if (coordinates == 0) {
++				coordinates = EmitInterpolatedBarycentrics(state, variable, sample);
+ 			}
+ 			state.builder.AddFunction(spv::OpCompositeExtract, TypeF32(state), value,
+ 			                          coordinates, component + 1u);
+@@ -116,6 +124,50 @@ uint32_t EmitBuiltinU32(EmitterState& state, IR::StageInputKind kind, uint32_t c
+ 	return EmitInputComponentU32(state, kind, component);
+ }
+ 
++// AMD's driver excludes helper invocations from ballots, so a DPP quad_perm read of a helper lane
++// (a derivative or edge pixel of a triangle) read 0 or the wrong source. Quad broadcasts reach the
++// four lanes of the pixel's quad, helpers included (KytyPS5 issue 2302, PR 2873).
++bool QuadPermReadsHelpers(const EmitterState& state, const IR::DppMoveFlags& flags) {
++	return state.fragment_quad_operations && state.program.stage == ShaderType::Pixel &&
++	       !flags.dpp8 && flags.control <= 0xffu;
++}
++
++uint32_t EmitQuadPermRead(EmitterState& state, uint32_t value, uint32_t type, uint32_t control) {
++	constexpr uint32_t QuadLanes = 4;
++	state.builder.RequireCapability(spv::CapabilityGroupNonUniformQuad);
++	uint32_t source = 0;
++	uint32_t result = 0;
++	for (uint32_t index = 0; index < QuadLanes; index++) {
++		bool used = false;
++		for (uint32_t lane = 0; lane < QuadLanes; lane++) {
++			used |= ((control >> (lane * 2u)) & 3u) == index;
++		}
++		if (!used) {
++			continue;
++		}
++		const auto broadcast = state.builder.AllocateId();
++		state.builder.AddFunction(spv::OpGroupNonUniformQuadBroadcast, type, broadcast,
++		                          ConstantU32(state, spv::ScopeSubgroup), value,
++		                          ConstantU32(state, index));
++		if (result == 0) {
++			result = broadcast;
++			continue;
++		}
++		if (source == 0) {
++			const auto quad_lane =
++			    EmitAndConstant(state, EmitSubgroupLocalInvocationId(state), QuadLanes - 1u);
++			source = EmitNative<spv::OpBitFieldUExtract, IR::Type::U32>(
++			    state, ConstantU32(state, control),
++			    Binary(state, spv::OpShiftLeftLogical, TypeU32(state), quad_lane,
++			           ConstantU32(state, 1)),
++			    ConstantU32(state, 2));
++		}
++		result = Select(state, type, EmitCompareU32Constant(state, spv::OpIEqual, source, index),
++		                broadcast, result);
++	}
++	return result;
++}
++
+ uint32_t EmitDppWriteCondition(ValueEmitContext& ctx, const IR::DppMoveFlags& flags,
+                                uint32_t exec) {
+ 	auto&      state      = ctx.state;
+@@ -160,6 +212,12 @@ uint32_t EmitDppWriteCondition(ValueEmitContext& ctx, const IR::DppMoveFlags& fl
+ 		                          target.valid);
+ 		writable = bounded;
+ 	}
++	if (!flags.fetch_inactive && QuadPermReadsHelpers(state, flags)) {
++		const auto quad     = EmitQuadPermRead(state, exec, TypeBool(state), flags.control);
++		const auto combined = state.builder.AllocateId();
++		state.builder.AddFunction(spv::OpLogicalAnd, TypeBool(state), combined, writable, quad);
++		writable = combined;
++	}
+ 	const auto result = state.builder.AllocateId();
+ 	state.builder.AddFunction(spv::OpLogicalAnd, TypeBool(state), result, exec, writable);
+ 	return result;
+@@ -955,6 +1013,15 @@ uint32_t ReadHostSubgroupLane(EmitterState& state, uint32_t type, uint32_t value
+ uint32_t EmitDppMoveU32(ValueEmitContext& ctx, const IR::Inst& inst) {
+ 	auto&      state    = ctx.state;
+ 	const auto flags    = inst.Flags<IR::DppMoveFlags>();
++	if (QuadPermReadsHelpers(state, flags)) {
++		const auto moved = EmitQuadPermRead(state, ctx.Arg(inst, 0), TypeU32(state), flags.control);
++		if (flags.fetch_inactive) {
++			return moved;
++		}
++		return Select(state, TypeU32(state),
++		              EmitQuadPermRead(state, ctx.Arg(inst, 1), TypeBool(state), flags.control),
++		              moved, ConstantU32(state, 0));
++	}
+ 	const auto target   = EmitDppTargetLane(state, flags);
+ 	// DPP reads within rows of 16 lanes, which never leave a split wave's half.
+ 	const auto shuffled = state.split_wave
 diff --git a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInstructions.h b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInstructions.h
 index d90cc36..8c385a6 100644
 --- a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInstructions.h
@@ -2145,17 +2384,37 @@ index d90cc36..8c385a6 100644
  uint32_t EmitFPRecipIFlag32(EmitterState& state, uint32_t arg0);
  uint32_t EmitFPRecipSqrt32(EmitterState& state, uint32_t arg0);
 diff --git a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInternal.h b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInternal.h
-index b6179e3..c09d305 100644
+index b6179e3..89d0b37 100644
 --- a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInternal.h
 +++ b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterInternal.h
-@@ -125,6 +125,7 @@ struct EmitterState {
+@@ -125,6 +125,12 @@ struct EmitterState {
  	uint32_t                                         tess_patch_base     = 0;
  
  	const SpirvRequirements                          requirements;
 +	bool                                             relaxed_float           = false;
++	bool                                             fragment_quad_operations = false;
++	// One InterpolateAtCentroid/AtSample of the barycentric input per block: AMD's proprietary
++	// compiler returns the previous component from a second call (KytyPS5 issue 1624 bug 3).
++	uint32_t                                         centroid_barycentrics = 0;
++	uint32_t                                         sample_barycentrics   = 0;
  	uint32_t                                         lane_count              = 1;
  	uint32_t                                         lane_half               = 0;
  	// lane_count == 2: values equal in both wave halves, emitted once in half 0.
+diff --git a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterProgram.cpp b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterProgram.cpp
+index 8545b46..ef23c2a 100644
+--- a/src/graphics/shader/recompiler/backend/spirv/spirvEmitterProgram.cpp
++++ b/src/graphics/shader/recompiler/backend/spirv/spirvEmitterProgram.cpp
+@@ -1032,7 +1032,9 @@ std::unordered_set<const IR::Inst*> RedundantLdsWaits(const IR::Program& program
+ 
+ template <typename EmitInstruction>
+ void EmitBlock(ValueEmitContext& ctx, const IR::Block* block, EmitInstruction&& emit_instruction) {
+-	ctx.state.current_block = block;
++	ctx.state.current_block         = block;
++	ctx.state.centroid_barycentrics = 0;
++	ctx.state.sample_barycentrics   = 0;
+ 	EmitLabel(ctx.state, ctx.Label(block));
+ 	bool emitted_non_phi = false;
+ 	// Pinned Phis (SelectUniformPins) are re-read after the block's last Phi.
 diff --git a/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp b/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp
 index 916d2f1..15b5c85 100644
 --- a/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp
@@ -2373,6 +2632,792 @@ index 789341e..af2854f 100644
  
  	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
  	pthread_cleanup_pop(1);
+diff --git a/src/loader/gamePatch.cpp b/src/loader/gamePatch.cpp
+index 47a4693..098d611 100644
+--- a/src/loader/gamePatch.cpp
++++ b/src/loader/gamePatch.cpp
+@@ -8,6 +8,7 @@
+ #include "kernel/memory.h"
+ #include "loader/elf.h"
+ #include "loader/modLog.h"
++#include "loader/modLogStub.h"
+ #include "loader/patchReloc.h"
+ #include "loader/runtimeLinker.h"
+ #include "loader/systemContent.h"
+@@ -24,6 +25,8 @@
+ #include <string>
+ #include <utility>
+ #include <vector>
++#include <xbyak/xbyak.h>
++#include <xbyak/xbyak_util.h>
+ 
+ namespace Loader::GamePatch {
+ 
+@@ -159,8 +162,13 @@ bool ValidateGame(const Plan& plan, const Program* main_program, std::string* er
+ 	}
+ 	std::string title_id;
+ 	std::string version;
+-	if (!SystemContentParamSfoGetString("TITLE_ID", &title_id) ||
+-	    !Common::EqualNoCase(title_id, plan.title_id)) {
++	if (!SystemContentParamSfoGetString("TITLE_ID", &title_id) || title_id.empty()) {
++		// A game dump without sce_sys/param.sfo (or param.json) has no title: not fatal (GitHub #13 stopped
++		// here). Every edit is still byte-checked against this eboot, so a different game gets none.
++		::printf("Game cheat: the game's title is unknown (sce_sys/param.sfo or param.json missing?), checking "
++		         "the %s cheat by its bytes only\n",
++		         plan.title_id.c_str());
++	} else if (!Common::EqualNoCase(title_id, plan.title_id)) {
+ 		return Fail(error, "cheat file is for " + plan.title_id + ", the game is " + title_id);
+ 	}
+ 	// Another version or exe name: not fatal. ApplyPending byte-checks every edit and drops the
+@@ -263,12 +271,23 @@ std::string FeatureOf(std::string name) {
+ 	return name;
+ }
+ 
+-// The edit's byte check with the 4 displacement bytes of every call/jmp rel32 and jcc rel32 left
+-// open (-1): their targets move between game versions by other amounts than the edit. Empty when
+-// there is none, when the edit changes such bytes or when fewer than 16 fixed bytes remain.
++// The edit's byte check with the displacements that move between game versions by other amounts
++// than the edit left open (-1): the 4 bytes of every call/jmp rel32 and jcc rel32 (also the part of
++// one cut off by the edit's end, Pace v3 hooks 1) and of every [rip+disp32] (decoded; the data it
++// reads moves on its own, "Fight at the PS5 pace", Pace v3 hooks 2). Empty when there is none, when
++// the edit changes such bytes or when fewer than 16 fixed bytes remain.
+ std::vector<int> MaskRelative(const std::vector<uint8_t>& off, const std::vector<uint8_t>& on) {
+ 	std::vector<int> pattern(off.begin(), off.end());
+ 	size_t           open = 0;
++	auto             unchanged = [&](size_t from, size_t to) {
++		return std::equal(off.begin() + from, off.begin() + to, on.begin() + from);
++	};
++	auto mask = [&](size_t from, size_t to) {
++		for (size_t k = from; k < to; k++) {
++			open += pattern[k] >= 0 ? 1 : 0;
++			pattern[k] = -1;
++		}
++	};
+ 	for (size_t i = 0; i < off.size(); i++) {
+ 		size_t disp = 0;
+ 		if (off[i] == 0xE8 || off[i] == 0xE9) {
+@@ -276,20 +295,62 @@ std::vector<int> MaskRelative(const std::vector<uint8_t>& off, const std::vector
+ 		} else if (off[i] == 0x0F && i + 1 < off.size() && (off[i + 1] & 0xF0u) == 0x80u) {
+ 			disp = i + 2;
+ 		}
+-		if (disp == 0 || disp + 4 > off.size()) {
++		if (disp == 0 || disp >= off.size()) {
+ 			continue;
+ 		}
+-		for (size_t k = disp; k < disp + 4; k++) {
+-			if (on[k] != off[k]) {
++		const size_t end = std::min(disp + 4, off.size());
++		if (!unchanged(disp, end)) {
++			if (end == disp + 4) {
+ 				return {};
+ 			}
+-			open += pattern[k] >= 0 ? 1 : 0;
+-			pattern[k] = -1;
++			continue; // cut off and rewritten: a stray 0xE8 in the last bytes, keep them checked
+ 		}
++		mask(disp, end);
++	}
++	// [rip+disp32], decoded from the first start whose instructions run on to the edit's last 15 bytes.
++	for (size_t s = 0; s < std::min<size_t>(16, off.size()); s++) {
++		const auto starts = Reloc::Starts(off.data(), off.size(), s);
++		if (starts.empty() || starts.back() + 15 < off.size()) {
++			continue;
++		}
++		for (const auto at: starts) {
++			ZydisDecodedInstruction inst;
++			ZydisDecodedOperand     ops[ZYDIS_MAX_OPERAND_COUNT];
++			if (!ZYAN_SUCCESS(ZydisDecoderDecodeFull(&Reloc::Decoder(), off.data() + at, off.size() - at, &inst, ops))) {
++				break;
++			}
++			for (uint8_t k = 0; k < inst.operand_count_visible; k++) {
++				if (ops[k].type != ZYDIS_OPERAND_TYPE_MEMORY || ops[k].mem.base != ZYDIS_REGISTER_RIP ||
++				    inst.raw.disp.size != 32) {
++					continue;
++				}
++				const size_t from = at + inst.raw.disp.offset;
++				if (!unchanged(from, from + 4)) {
++					return {};
++				}
++				mask(from, from + 4);
++			}
++		}
++		break;
+ 	}
+ 	return open == 0 || off.size() - open < 16 ? std::vector<int> {} : pattern;
+ }
+ 
++// A code cave: every byte the edit writes is int3 padding (Pace v3 code 1 and 2), so it needs only
++// padding where it writes; the bytes it keeps (a function's tail, 1-byte stubs) may differ.
++bool IsCave(const std::vector<uint8_t>& off, const std::vector<uint8_t>& on) {
++	size_t written = 0;
++	for (size_t k = 0; k < off.size(); k++) {
++		if (on[k] != off[k]) {
++			if (off[k] != 0xCC) {
++				return false;
++			}
++			written++;
++		}
++	}
++	return written >= 16;
++}
++
+ // Counts the places (up to 2) in the module's loaded segments that hold these bytes (-1 matches any
+ // byte); `segment` gets the found one's [rva, rva + size).
+ int FindInModule(const Program& program, const std::vector<int>& bytes, uint64_t* rva,
+@@ -324,12 +385,15 @@ int FindInModule(const Program& program, const std::vector<int>& bytes, uint64_t
+ // An edit not found as is may be found with its calls' and jumps' targets left open (MaskRelative):
+ // then it must sit at the same shift as one of the feature's exactly found edits, and keeps the
+ // game's own bytes where the check was open (01.004: "No crowd animation" starts with a call).
+-bool RelocateFeature(Plan* plan, const Program& program, const std::string& name, size_t first) {
++bool RelocateFeature(Plan* plan, const Program& program, const std::string& name, size_t first,
++                     std::vector<int64_t>* shifts) {
+ 	struct Found {
+ 		size_t                        index;
+ 		uint64_t                      rva;
+ 		std::pair<uint64_t, uint64_t> segment;
+ 		std::vector<int>              mask; // non-empty: found only with relative targets open
++		int                           count = 0;
++		bool                          cave  = false;
+ 	};
+ 	std::vector<Found> found;
+ 	bool               movable = true;
+@@ -343,7 +407,7 @@ bool RelocateFeature(Plan* plan, const Program& program, const std::string& name
+ 			continue;
+ 		}
+ 		// Logged for every edit, so a log from another version is enough to write its patch file.
+-		Found f {i, 0, {}, {}};
++		Found f {i, 0, {}, {}, 0, false};
+ 		int   count = FindInModule(program, std::vector<int>(write.off.begin(), write.off.end()), &f.rva,
+ 		                           &f.segment);
+ 		if (count == 0) {
+@@ -351,6 +415,9 @@ bool RelocateFeature(Plan* plan, const Program& program, const std::string& name
+ 			count  = f.mask.empty() ? 0 : FindInModule(program, f.mask, &f.rva, &f.segment);
+ 		}
+ 		const auto d = static_cast<int64_t>(f.rva - write.source_address);
++		if (count == 1 && std::find(shifts->begin(), shifts->end(), d) == shifts->end()) {
++			shifts->push_back(d);
++		}
+ 		::printf("Game cheat scan: %s at 0x%llx: %s\n", write.mod.c_str(),
+ 		         static_cast<unsigned long long>(write.source_address),
+ 		         count == 0   ? "not found"
+@@ -358,22 +425,109 @@ bool RelocateFeature(Plan* plan, const Program& program, const std::string& name
+ 		                         ", " + std::to_string(d) + " bytes away")
+ 		                            .c_str()
+ 		                      : "found more than once");
+-		movable = movable && count == 1;
++		f.count = count;
+ 		found.push_back(f);
+ 	}
++	const auto shift = [&](const Found& g) {
++		return static_cast<int64_t>(g.rva) - static_cast<int64_t>(plan->writes[g.index].source_address);
++	};
++	// A cave not found as is goes to the shift of a found edit (exactly found ones first) when there is
++	// padding wherever it writes, else to the padding in that edit's segment nearest to there that no
++	// other edit uses; it keeps the game's own bytes where it does not write.
++	for (auto& f: found) {
++		const auto& w = plan->writes[f.index];
++		if (f.count != 0 || !IsCave(w.off, w.on)) {
++			continue;
++		}
++		const size_t n    = w.off.size();
++		auto         fits = [&](uint64_t rva, const std::pair<uint64_t, uint64_t>& seg) {
++			if (rva < seg.first || rva + n > seg.first + seg.second) {
++				return false;
++			}
++			const auto* here = reinterpret_cast<const uint8_t*>(program.base_vaddr + rva);
++			for (size_t k = 0; k < n; k++) {
++				if (w.on[k] != w.off[k] && here[k] != 0xCC) {
++					return false;
++				}
++			}
++			return true;
++		};
++		auto place = [&](uint64_t rva, const std::pair<uint64_t, uint64_t>& seg) {
++			f.rva     = rva;
++			f.segment = seg;
++			f.count   = 1;
++			f.cave    = true;
++			f.mask.assign(n, 0xCC);
++			for (size_t k = 0; k < n; k++) {
++				f.mask[k] = w.on[k] == w.off[k] ? -1 : 0xCC;
++			}
++		};
++		for (int pass = 0; pass < 2 && f.count == 0; pass++) {
++			for (const auto& g: found) {
++				if (g.count != 1 || g.cave || g.mask.empty() != (pass == 0)) {
++					continue;
++				}
++				const uint64_t rva = static_cast<uint64_t>(static_cast<int64_t>(w.source_address) + shift(g));
++				if (fits(rva, g.segment)) {
++					place(rva, g.segment);
++					::printf("Game cheat scan: %s: padding at the shift of %s, %lld bytes away\n", w.mod.c_str(),
++					         plan->writes[g.index].mod.c_str(), static_cast<long long>(shift(f)));
++					break;
++				}
++			}
++		}
++		const auto g = std::find_if(found.begin(), found.end(),
++		                            [](const Found& x) { return x.count == 1 && !x.cave; });
++		if (f.count != 0 || g == found.end()) {
++			continue;
++		}
++		auto used = [&](uint64_t rva) {
++			for (size_t i = 0; i < plan->writes.size(); i++) {
++				const auto& o  = plan->writes[i];
++				const auto  at = std::find_if(found.begin(), found.end(), [&](const Found& x) { return x.index == i; });
++				const uint64_t start = at != found.end() && at->count == 1 ? at->rva : o.source_address;
++				if (i != f.index && start < rva + n && rva < start + o.on.size()) {
++					return true;
++				}
++			}
++			return false;
++		};
++		const auto     want = static_cast<int64_t>(w.source_address) + shift(*g);
++		uint64_t       best = 0;
++		int64_t        dist = INT64_MAX;
++		for (uint64_t rva = (g->segment.first + 15) & ~uint64_t {15}; rva + n <= g->segment.first + g->segment.second;
++		     rva += 16) {
++			const int64_t d = std::llabs(static_cast<int64_t>(rva) - want);
++			if (d < dist && fits(rva, g->segment) && !used(rva)) {
++				best = rva, dist = d;
++			}
++		}
++		if (dist != INT64_MAX) {
++			place(best, g->segment);
++			::printf("Game cheat scan: %s: padding at 0x%llx, %lld bytes from the shift of %s\n", w.mod.c_str(),
++			         static_cast<unsigned long long>(best), static_cast<long long>(best) - static_cast<long long>(want),
++			         plan->writes[g->index].mod.c_str());
++		}
++	}
++	for (const auto& f: found) {
++		movable = movable && f.count == 1;
++	}
+ 	if (found.empty() || !movable) {
+ 		return false;
+ 	}
+ 	for (const auto& f: found) {
+-		const auto shift = [&](const Found& g) {
+-			return static_cast<int64_t>(g.rva) - static_cast<int64_t>(plan->writes[g.index].source_address);
+-		};
+-		if (!f.mask.empty() && std::none_of(found.begin(), found.end(), [&](const Found& g) {
+-			    return g.mask.empty() && shift(g) == shift(f);
++		// Found only with targets open: trusted when another found edit (not a cave placed there)
++		// sits at the same shift, or alone with at least 24 fixed bytes.
++		if (f.mask.empty() || f.cave) {
++			continue;
++		}
++		const auto fixed = std::count_if(f.mask.begin(), f.mask.end(), [](int b) { return b >= 0; });
++		if (fixed < 24 && std::none_of(found.begin(), found.end(), [&](const Found& g) {
++			    return g.index != f.index && !g.cave && shift(g) == shift(f);
+ 		    })) {
+-			::printf("Game cheat not moved: %s (%s found only with call targets open, not at the shift of "
+-			         "an exactly found edit)\n",
+-			         name.c_str(), plan->writes[f.index].mod.c_str());
++			::printf("Game cheat not moved: %s (%s found only with call targets open, %lld fixed bytes and "
++			         "no other edit at its shift)\n",
++			         name.c_str(), plan->writes[f.index].mod.c_str(), static_cast<long long>(fixed));
+ 			return false;
+ 		}
+ 	}
+@@ -425,6 +579,170 @@ bool RelocateFeature(Plan* plan, const Program& program, const std::string& name
+ 	return true;
+ }
+ 
++// Another game version where a feature could not be moved: for each of its edits that differs, the
++// best partial match of its byte check within 64 KiB of every shift seen on this copy (and 0), with
++// 64 bytes around it; for a cave the bytes at each shift. One player log is then enough to write
++// that version's edits by hand.
++void LogPortHelp(const Program& program, const std::vector<Write>& writes, std::vector<int64_t> shifts) {
++	constexpr int64_t Window = 0x10000;
++	constexpr size_t  Around = 64;
++	if (std::find(shifts.begin(), shifts.end(), 0) == shifts.end()) {
++		shifts.push_back(0);
++	}
++	const auto* ehdr    = program.elf->GetEhdr();
++	const auto* phdr    = program.elf->GetPhdr();
++	auto        segment = [&](int64_t rva, std::pair<uint64_t, uint64_t>* range) {
++		for (Elf64_Half index = 0; index < ehdr->e_phnum; index++) {
++			const auto& s = phdr[index];
++			if (s.p_type == PT_LOAD && rva >= static_cast<int64_t>(s.p_vaddr) &&
++			    rva < static_cast<int64_t>(s.p_vaddr + s.p_filesz)) {
++				*range = {s.p_vaddr, s.p_vaddr + s.p_filesz};
++				return true;
++			}
++		}
++		return false;
++	};
++	auto hex = [&](uint64_t from, uint64_t to) {
++		std::string out;
++		char        b[3];
++		for (const auto* at = reinterpret_cast<const uint8_t*>(program.base_vaddr + from);
++		     at < reinterpret_cast<const uint8_t*>(program.base_vaddr + to); at++) {
++			std::snprintf(b, sizeof(b), "%02X", *at);
++			out += b;
++		}
++		return out;
++	};
++	for (const auto& w: writes) {
++		const uint64_t here = program.base_vaddr + w.source_address;
++		if (IsZero(w.off) || w.off.size() < 8 ||
++		    (IsInsideProgram(program, here, w.off.size()) &&
++		     std::memcmp(reinterpret_cast<const void*>(here), w.off.data(), w.off.size()) == 0)) {
++			continue;
++		}
++		const size_t n = w.off.size();
++		if (IsCave(w.off, w.on)) {
++			for (const auto s: shifts) {
++				std::pair<uint64_t, uint64_t> r;
++				const int64_t                 at = static_cast<int64_t>(w.source_address) + s;
++				if (segment(at, &r) && static_cast<uint64_t>(at) + n <= r.second) {
++					::printf("Game cheat port: %s (cave) at shift %lld holds %s\n", w.mod.c_str(),
++					         static_cast<long long>(s), hex(at, at + n).c_str());
++				}
++			}
++			continue;
++		}
++		auto pattern = MaskRelative(w.off, w.on);
++		if (pattern.empty()) {
++			pattern.assign(w.off.begin(), w.off.end());
++		}
++		const auto fixed = std::count_if(pattern.begin(), pattern.end(), [](int b) { return b >= 0; });
++		int        best  = -1;
++		int        ties  = 0;
++		uint64_t   best_at = 0;
++		for (const auto s: shifts) {
++			std::pair<uint64_t, uint64_t> r;
++			const int64_t                 center = static_cast<int64_t>(w.source_address) + s;
++			if (!segment(center, &r)) {
++				continue;
++			}
++			const uint64_t from = std::max<int64_t>(static_cast<int64_t>(r.first), center - Window);
++			const uint64_t to   = std::min<int64_t>(static_cast<int64_t>(r.second - n), center + Window);
++			for (uint64_t at = from; at <= to; at++) {
++				const auto* b     = reinterpret_cast<const uint8_t*>(program.base_vaddr + at);
++				int         score = 0;
++				for (size_t k = 0; k < n; k++) {
++					score += pattern[k] >= 0 && b[k] == pattern[k] ? 1 : 0;
++				}
++				if (score > best) {
++					best = score, best_at = at, ties = 0;
++				} else if (score == best && at != best_at) {
++					ties++;
++				}
++			}
++		}
++		if (best < 0) {
++			continue;
++		}
++		std::pair<uint64_t, uint64_t> r;
++		segment(static_cast<int64_t>(best_at), &r);
++		const uint64_t from = std::max<uint64_t>(r.first, best_at - std::min<uint64_t>(best_at, Around));
++		const uint64_t to   = std::min<uint64_t>(r.second, best_at + n + Around);
++		::printf("Game cheat port: %s at 0x%llx: best %d of %lld at 0x%llx (%lld bytes away%s), bytes from 0x%llx: %s\n",
++		         w.mod.c_str(), static_cast<unsigned long long>(w.source_address), best,
++		         static_cast<long long>(fixed), static_cast<unsigned long long>(best_at),
++		         static_cast<long long>(best_at) - static_cast<long long>(w.source_address),
++		         ties > 0 ? (", " + std::to_string(ties) + " ties").c_str() : "",
++		         static_cast<unsigned long long>(from), hex(from, to).c_str());
++	}
++}
++
++// Pace v3 for the game versions before 01.006, known to work there: the same clock patch (real frame
++// time, at most 2 steps a frame) with its code in a zero area. From the UFC 6 cheats for 01.004.000
++// and 01.005.000 by github.com/Danteh3-lab/kytyps5-2player-patch. Used when the cheat file's Pace v3
++// does not fit this copy and every byte check of the version's rows matches.
++struct KnownEdit {
++	const char* version;
++	uint64_t    address;
++	const char* off;
++	const char* on;
++};
++constexpr KnownEdit KnownPace[] = {
++	    {"01.004.000", 0x7ED8640, "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "4D89EC4C2B63384C89E0488B4B20488D14094839D0480F4FC24885C0480F4EC1488945C0488D7DC8488945C8E9F8CA15F8"},
++	    {"01.004.000", 0x7ED86C0, "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "488B7B28BE01000000488B07FF10482B4338488B4B20488D14094839D0480F4FC24885C0480F4EC1488945C0C4C17A104704E99ECC15F8"},
++	    {"01.004.000", 0x35156, "488B43204D89EC4C2B6338488D7DC8488945C8", "E9E534EA079090909090909090909090909090"},
++	    {"01.004.000", 0x3517B, "488B4320", "488B45C0"},
++	    {"01.004.000", 0x3538F, "C4C17A104704", "E92C33EA0790"},
++	    {"01.005.000", 0x7EE9D00, "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "4D89EC4C2B63384C89E0488B4B20488D14094839D0480F4FC24885C0480F4EC1488945C0488D7DC8488945C8E938B414F8"},
++	    {"01.005.000", 0x7EE9D80, "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "488B7B28BE01000000488B07FF10482B4338488B4B20488D14094839D0480F4FC24885C0480F4EC1488945C0C4C17A104704E9DEB514F8"},
++	    {"01.005.000", 0x35156, "488B43204D89EC4C2B6338488D7DC8488945C8", "E9A54BEB079090909090909090909090909090"},
++	    {"01.005.000", 0x3517B, "488B4320", "488B45C0"},
++	    {"01.005.000", 0x3538F, "C4C17A104704", "E9EC49EB0790"},
++};
++
++std::vector<uint8_t> FromHex(const char* text) {
++	std::vector<uint8_t> out;
++	for (; text[0] != 0 && text[1] != 0; text += 2) {
++		out.push_back(static_cast<uint8_t>(std::stoi(std::string(text, 2), nullptr, 16)));
++	}
++	return out;
++}
++
++// Puts the known Pace v3 rows for this game version in place of the cheat file's, if they all fit.
++bool UseKnownPace(Plan* plan, const Program& program, size_t first) {
++	std::string version;
++	SystemContentParamSfoGetString("APP_VER", &version);
++	std::vector<Write> rows;
++	for (const auto& k: KnownPace) {
++		if (version != k.version) {
++			continue;
++		}
++		Write w;
++		w.source_address = k.address;
++		w.off            = FromHex(k.off);
++		w.on             = FromHex(k.on);
++		w.mod            = "Pace v3: known " + version;
++		// A zero check past the module's end is a code cave in new memory (AllocateCave).
++		const uint64_t at     = program.base_vaddr + w.source_address;
++		const bool     inside = IsInsideProgram(program, at, w.off.size());
++		if ((inside || !IsZero(w.off)) &&
++		    (!inside || std::memcmp(reinterpret_cast<const void*>(at), w.off.data(), w.off.size()) != 0)) {
++			::printf("Game cheat: known Pace v3 for %s does not fit at 0x%llx\n", version.c_str(),
++			         static_cast<unsigned long long>(k.address));
++			return false;
++		}
++		rows.push_back(std::move(w));
++	}
++	if (rows.empty()) {
++		return false;
++	}
++	plan->writes.erase(std::remove_if(plan->writes.begin() + static_cast<ptrdiff_t>(first), plan->writes.end(),
++	                                  [](const Write& w) { return FeatureOf(w.mod) == "Pace v3"; }),
++	                   plan->writes.end());
++	plan->writes.insert(plan->writes.end(), rows.begin(), rows.end());
++	::printf("Game cheat: Pace v3 from the known %s edits (%zu)\n", version.c_str(), rows.size());
++	return true;
++}
++
+ bool DropMismatchedFeatures(Plan* plan, const Program& program) {
+ 	auto                     feature = FeatureOf;
+ 	const size_t             hooks = plan->log_hooks.size();
+@@ -470,14 +788,32 @@ bool DropMismatchedFeatures(Plan* plan, const Program& program) {
+ 	}
+ 	std::sort(bad.begin(), bad.end());
+ 	bad.erase(std::unique(bad.begin(), bad.end()), bad.end());
++	std::vector<int64_t> shifts;
+ 	bad.erase(std::remove_if(bad.begin(), bad.end(),
+ 	                         [&](const std::string& name) {
+-		                         return RelocateFeature(plan, program, name, hooks);
++		                         if (name == "Pace v3") {
++			                         // The general move is tried on a copy too, only for the log (a
++			                         // later version has no known rows).
++			                         Plan probe = *plan;
++			                         const bool moved = RelocateFeature(&probe, program, name, hooks, &shifts);
++			                         if (UseKnownPace(plan, program, hooks)) {
++				                         return true;
++			                         }
++			                         if (moved) {
++				                         *plan = std::move(probe);
++			                         }
++			                         return moved;
++		                         }
++		                         return RelocateFeature(plan, program, name, hooks, &shifts);
+ 	                         }),
+ 	          bad.end());
+ 	auto is_bad = [&](const std::string& mod) {
+ 		return std::find(bad.begin(), bad.end(), feature(mod)) != bad.end();
+ 	};
++	std::vector<Write> missed;
++	std::copy_if(plan->writes.begin() + static_cast<ptrdiff_t>(hooks), plan->writes.end(),
++	             std::back_inserter(missed), [&](const Write& write) { return is_bad(write.mod); });
++	LogPortHelp(program, missed, shifts);
+ 	plan->writes.erase(std::remove_if(plan->writes.begin() + static_cast<ptrdiff_t>(hooks),
+ 	                                  plan->writes.end(),
+ 	                                  [&](const Write& write) { return is_bad(write.mod); }),
+@@ -624,12 +960,258 @@ bool Apply(const std::filesystem::path& plan_path, Program* main_program,
+ 	return true;
+ }
+ 
++namespace {
++
++// UFC 6 game-speed meter, so a play log shows how fast the game's own time moved (all on by default,
++// KYTY_GAME_SPEED=0: off). Times are ns (the clocks' step is 1e9 / rate: 16666666 at 60).
++//
++// 1. The clock Pace v3 patches (eboot 0x35100, the same in 01.004-01.006) stores the game time it
++// advances this tick at [r14+8] (the fixed step [rbx+0x20] without Pace v3; the guest-clock time
++// since the last tick, at most 2 steps, with it) and the guest-clock time since the last tick
++// ([rbx+0x38] = last tick) beside it. A jump after those stores adds both to counters.
++// 2. The game has more clock classes (0x458e660/760/860: real time, fixed step, paced; 0x2a46810;
++// others) that Pace v3 does not touch. Every one converts its advance with 0x14ff390 (rdi = &time,
++// xmm0 = scale), so a hook on that function's entry sums time x scale per return address: which
++// clock code ran in a window and how much game time it handed out.
++struct GameSpeed {
++	uint64_t advance;  // game time the ticks advanced
++	uint64_t real;     // guest-clock time between the ticks
++	uint64_t ticks;
++	uint64_t clamped;  // ticks that advanced less than the real time (Pace v3: a frame over 2 steps)
++	uint64_t fixed;    // ticks that advanced exactly the fixed step (frame-tied)
++	uint64_t switches; // ticks on another clock object (rbx) than the tick before
++	uint64_t clock;    // the last tick's clock object
++	uint64_t step;     // the last tick's fixed step, [rbx+0x20]
++	uint64_t overflow; // 0x14ff390 calls from more return addresses than Sites has
++	uint64_t pad[7];
++	struct Site {
++		uint64_t ret; // return address, 0 = free
++		uint64_t calls;
++		double   time; // sum of time x scale, ns
++	} sites[32];
++};
++GameSpeed*  g_speed       = nullptr;
++uint64_t    g_speed_base  = 0;
++const char* g_speed_patch = "";
++
++void InstallGameSpeed(const Program* program) {
++	using namespace Xbyak::util;
++	const char* env = KYTY_GETENV("KYTY_GAME_SPEED");
++	if (program == nullptr || program->base_vaddr == 0 || (env != nullptr && std::strcmp(env, "0") == 0)) {
++		return;
++	}
++	const uint64_t base = program->base_vaddr;
++	const auto     is   = [&](uint64_t offset, std::initializer_list<uint8_t> bytes) {
++        return IsInsideProgram(*program, base + offset, bytes.size()) &&
++               std::memcmp(reinterpret_cast<const void*>(base + offset), bytes.begin(), bytes.size()) == 0;
++	};
++	// Mode 0/1 tick: mov [r14+8], rax; mov [r14+0x10], r12; mov [r14+0x18], r12 (rax advance, r12 real).
++	// Mode 2 tick: sub rax, [rbx+0x38]; lea rdi, [rbp-0x38] (then rax real; the advance is at [r14+8]).
++	// 0x14ff390 entry: push rbp; mov rbp, rsp; push r15; push r14.
++	constexpr uint64_t A = 0x3517F, AEnd = 0x3518B, B = 0x353CA, BEnd = 0x353D2, C = 0x14FF390, CEnd = 0x14FF398;
++	if (!is(A, {0x49, 0x89, 0x46, 0x08, 0x4D, 0x89, 0x66, 0x10, 0x4D, 0x89, 0x66, 0x18}) ||
++	    !is(B, {0x48, 0x2B, 0x43, 0x38, 0x48, 0x8D, 0x7D, 0xC8}) ||
++	    !is(C, {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56})) {
++		std::string title;
++		if (!SystemContentParamSfoGetString("TITLE_ID", &title) || title == "PPSA23566") {
++			::printf("Game speed meter: off (the UFC 6 clock code differs in this game)\n");
++		}
++		return;
++	}
++	// Pace v3's three clock hooks: in place (jmp, mov rax, [rbp-0x40], jmp), or the game's own code.
++	const bool hooked   = is(0x35156, {0xE9}) && is(0x3517B, {0x48, 0x8B, 0x45, 0xC0}) && is(0x3538F, {0xE9});
++	const bool original = is(0x35156, {0x48, 0x8B, 0x43, 0x20}) && is(0x3517B, {0x48, 0x8B, 0x43, 0x20}) &&
++	                      is(0x3538F, {0xC4, 0xC1, 0x7A, 0x10, 0x47, 0x04});
++	g_speed_patch = hooked ? "active" : original ? "missing" : "partial";
++
++	constexpr uint64_t Size = 0x4000;
++	constexpr uint64_t Code = 0x1000; // counters below, code above
++	static_assert(sizeof(GameSpeed) <= Code);
++	const uint64_t memory = Libs::LibKernel::Memory::AllocateRuntimeMemory(
++	    (base + program->mapped_size + Size - 1) & ~(Size - 1), Size,
++	    Common::VirtualMemory::Mode::ExecuteReadWrite, "game_speed_meter");
++	if (memory == 0) {
++		::printf("Game speed meter: off (no memory for its code)\n");
++		return;
++	}
++	auto* speed = reinterpret_cast<GameSpeed*>(memory);
++	*speed      = {};
++	const auto at = [](const void* field) { return qword[rip + field]; };
++	uint64_t   stub_a = 0;
++	uint64_t   stub_b = 0;
++	uint64_t   stub_c = 0;
++	{
++		Xbyak::ClearError();
++		Xbyak::CodeGenerator c(Size - Code, reinterpret_cast<void*>(memory + Code));
++		const auto           count = [&](const Xbyak::Reg64& advance, const Xbyak::Reg64& real) {
++            Xbyak::Label full, moved, same;
++            c.add(at(&speed->advance), advance);
++            c.add(at(&speed->real), real);
++            c.inc(at(&speed->ticks));
++            c.cmp(advance, real);
++            c.jge(full);
++            c.inc(at(&speed->clamped));
++            c.L(full);
++            c.cmp(advance, qword[rbx + 0x20]);
++            c.jne(moved);
++            c.inc(at(&speed->fixed));
++            c.L(moved);
++            c.cmp(at(&speed->clock), rbx);
++            c.je(same);
++            c.mov(at(&speed->clock), rbx);
++            c.inc(at(&speed->switches));
++            c.L(same);
++		};
++		const auto a = c.getCurr<uint64_t>();
++		c.mov(qword[r14 + 8], rax);
++		c.mov(qword[r14 + 0x10], r12);
++		c.mov(qword[r14 + 0x18], r12);
++		count(rax, r12);
++		c.mov(rax, qword[rbx + 0x20]); // rax is dead here (its next use is a load)
++		c.mov(at(&speed->step), rax);
++		c.jmp(reinterpret_cast<const void*>(base + AEnd));
++
++		const auto b = c.getCurr<uint64_t>();
++		c.sub(rax, qword[rbx + 0x38]);
++		c.mov(rdi, qword[r14 + 8]); // rdi is set by the lea below
++		count(rdi, rax);
++		c.mov(rdi, qword[rbx + 0x20]);
++		c.mov(at(&speed->step), rdi);
++		c.lea(rdi, qword[rbp - 0x38]);
++		c.jmp(reinterpret_cast<const void*>(base + BEnd));
++
++		// 0x14ff390 entry (arguments rdi and xmm0 only, so rax, rcx, r10, r11 and xmm1 are free): find or
++		// take the return address's slot, add 1 call and [rdi] x xmm0. ponytail: linear scan of 32
++		// slots, a few ns a call; a hash if the game ever calls this thousands of times a frame.
++		const auto  cc = c.getCurr<uint64_t>();
++		Xbyak::Label scan, next, take, hit, full, done;
++		c.mov(r10, qword[rsp]);
++		c.lea(r11, at(&speed->sites[0]));
++		c.mov(ecx, 32);
++		c.L(scan);
++		c.mov(rax, qword[r11]);
++		c.cmp(rax, r10);
++		c.je(hit);
++		c.test(rax, rax);
++		c.jz(take);
++		c.L(next);
++		c.add(r11, sizeof(GameSpeed::Site));
++		c.dec(ecx);
++		c.jnz(scan);
++		c.L(full);
++		c.inc(at(&speed->overflow));
++		c.jmp(done);
++		c.L(take);
++		c.lock();
++		c.cmpxchg(qword[r11], r10); // rax = 0: claim the free slot; else rax = its new owner
++		c.je(hit);
++		c.cmp(rax, r10);
++		c.jne(next);
++		c.L(hit);
++		c.inc(qword[r11 + 8]);
++		c.vcvtsi2sd(xmm1, xmm1, qword[rdi]);
++		c.vmulsd(xmm1, xmm1, xmm0);
++		c.vaddsd(xmm1, xmm1, qword[r11 + 16]);
++		c.vmovsd(qword[r11 + 16], xmm1);
++		c.L(done);
++		c.push(rbp);
++		c.mov(rbp, rsp);
++		c.push(r15);
++		c.push(r14);
++		c.jmp(reinterpret_cast<const void*>(base + CEnd));
++		stub_a = a;
++		stub_b = b;
++		stub_c = cc;
++	}
++	(void)Common::VirtualMemory::FlushInstructionCache(memory, Size);
++
++	const auto jump_a = ModLog::Stub::Jump(base + A, stub_a, AEnd - A);
++	const auto jump_b = ModLog::Stub::Jump(base + B, stub_b, BEnd - B);
++	const auto jump_c = ModLog::Stub::Jump(base + C, stub_c, CEnd - C);
++	if (Xbyak::GetError() != 0 || stub_c == 0 || jump_a.empty() || jump_b.empty() || jump_c.empty()) {
++		Libs::LibKernel::Memory::FreeGuestMemory(memory, Size);
++		::printf("Game speed meter: off (its code could not be placed)\n");
++		return;
++	}
++	g_speed      = speed;
++	g_speed_base = base;
++	const auto put = [base](uint64_t offset, const std::vector<uint8_t>& jump) {
++		std::memcpy(reinterpret_cast<void*>(base + offset), jump.data(), jump.size());
++		(void)Common::VirtualMemory::FlushInstructionCache(base + offset, jump.size());
++	};
++	put(A, jump_a);
++	put(B, jump_b);
++	put(C, jump_c);
++	::printf("Game speed meter: on (clock pace patch %s)\n", g_speed_patch);
++}
++
++} // namespace
++
++std::string GameSpeedLine() {
++	if (g_speed == nullptr) {
++		return {};
++	}
++	const auto read = [](const uint64_t& field) { return *reinterpret_cast<const volatile uint64_t*>(&field); };
++	constexpr int   N = 6;
++	static uint64_t last[N] {};
++	const uint64_t  now[N] = {read(g_speed->advance), read(g_speed->real),  read(g_speed->ticks),
++	                          read(g_speed->clamped), read(g_speed->fixed), read(g_speed->switches)};
++	uint64_t        d[N];
++	for (int i = 0; i < N; i++) {
++		d[i]    = now[i] - last[i];
++		last[i] = now[i];
++	}
++	char line[320];
++	if (d[2] == 0) {
++		std::snprintf(line, sizeof(line), "  game-speed: no game clock ticks, patch=%s\n", g_speed_patch);
++	} else {
++		const auto advance = static_cast<double>(static_cast<int64_t>(d[0])) / 1e9;
++		const auto real    = static_cast<double>(static_cast<int64_t>(d[1])) / 1e9;
++		std::snprintf(line, sizeof(line),
++		              "  game-speed: game advanced %.1f s in %.1f s real (%.1f%%), ticks=%llu, clamped=%llu, "
++		              "fixed-step=%llu, step=%.2fms, clock-changes=%llu, patch=%s\n",
++		              advance, real, real > 0.0 ? 100.0 * advance / real : 0.0,
++		              static_cast<unsigned long long>(d[2]), static_cast<unsigned long long>(d[3]),
++		              static_cast<unsigned long long>(d[4]), static_cast<double>(read(g_speed->step)) / 1e6,
++		              static_cast<unsigned long long>(d[5]), g_speed_patch);
++	}
++	std::string text = line;
++	// Every clock's conversion call (0x14ff390) in this window: call site, calls, time x scale handed out.
++	static uint64_t last_calls[32] {};
++	static double   last_time[32] {};
++	std::string     sites;
++	for (int i = 0; i < 32; i++) {
++		const auto& site = g_speed->sites[i];
++		const auto  ret  = read(site.ret);
++		if (ret == 0) {
++			break;
++		}
++		const auto   calls = read(site.calls);
++		const double time  = *reinterpret_cast<const volatile double*>(&site.time);
++		if (calls != last_calls[i]) {
++			std::snprintf(line, sizeof(line), " 0x%llx n=%llu %.1fs", static_cast<unsigned long long>(ret - 5 - g_speed_base),
++			              static_cast<unsigned long long>(calls - last_calls[i]), (time - last_time[i]) / 1e9);
++			sites += line;
++		}
++		last_calls[i] = calls;
++		last_time[i]  = time;
++	}
++	if (const auto overflow = read(g_speed->overflow); overflow != 0) {
++		sites += " other-sites-total=" + std::to_string(overflow);
++	}
++	if (!sites.empty()) {
++		text += "  game-clocks:" + sites + "\n";
++	}
++	return text;
++}
++
+ // ASTRO BOT 01.007.000 picks its render size from five modes (0: 1920x1080, 1 and 2: 2432x1368,
+ // 3: 3328x1872, 4: 3840x2160) by GPU time; two functions take the mode, one for levels and one
+ // for the galaxy map. With KYTY_ASTRO_FIXED_RESOLUTION=1 the window size chosen for the game fixes
+ // the mode instead: up to 1080 lines 1080p, up to 1440 lines 2432x1368, above 3840x2160. Off by
+ // default: the same patch is a cheat file (_Patches/PPSA21564.json, chosen in the launcher).
+ void ApplyBuiltIn(Program* main_program) {
++	InstallGameSpeed(main_program);
+ 	std::string title_id;
+ 	std::string version;
+ 	const char* enabled = KYTY_GETENV("KYTY_ASTRO_FIXED_RESOLUTION");
+@@ -692,9 +1274,10 @@ bool ApplyPending(Program* program) {
+ 			return true;
+ 		}
+ 	}
+-	::printf("Game cheat: matched %s with source base 0x%llx\n",
++	::printf("Game cheat: matched %s with source base 0x%llx (loaded at 0x%llx)\n",
+ 	         program->file_name.filename().string().c_str(),
+-	         static_cast<unsigned long long>(source_base));
++	         static_cast<unsigned long long>(source_base),
++	         static_cast<unsigned long long>(program->base_vaddr));
+ 
+ 	std::string error;
+ 	if (!ApplyWrites(g_pending_plan.get(), *program, &error)) {
+diff --git a/src/loader/gamePatch.h b/src/loader/gamePatch.h
+index 726297a..ff14829 100644
+--- a/src/loader/gamePatch.h
++++ b/src/loader/gamePatch.h
+@@ -4,6 +4,7 @@
+ #include "common/common.h"
+ 
+ #include <filesystem>
++#include <string>
+ #include <vector>
+ 
+ namespace Loader {
+@@ -28,6 +29,9 @@ void              SetPssrQuality(int quality) noexcept;
+ // "gpu_timestamp_scale" field, 25-1000), or 0: e.g. a fixed-resolution patch that needs the game's
+ // dynamic resolution on its top step. Read before the game starts.
+ [[nodiscard]] uint32_t TimestampScale(const std::filesystem::path& plan_path);
++// UFC 6: how far the game's own clock moved since the last call, as a drain-stats line ("  game-speed: ...");
++// empty when the meter is not installed (another game, or KYTY_GAME_SPEED=0).
++[[nodiscard]] std::string GameSpeedLine();
+ 
+ } // namespace GamePatch
+ 
 diff --git a/src/main.cpp b/src/main.cpp
 index c457c84..1aab822 100644
 --- a/src/main.cpp
