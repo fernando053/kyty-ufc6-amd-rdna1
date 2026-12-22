@@ -61,3 +61,6 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 
 ## Fidelity pass (2026-12-21)
 - Restored PS5-style post effects (filmic pass, vignette, lens dirt, motion blur, film grain) and dynamic shadows (Shadows High quarter + `KYTY_SHADOW_INTERVAL=2`); measured tutorial ~55.4-56.0 fps vs 57.7-57.9 warm baseline, 0 errors; details docs/FIDELITY-AB.md.
+
+## Hair white/flicker fix (2026-12-22)
+- Replaced the faulty 5429ea1e hair-lighting compute rewrite with the verified cloud-16 cube-swap shader (agnostic subgroup metadata); tutorial hair is dark/normal, no white crown/flicker; smoke 0 Error/Fatal, ~50-55 fps cold-host vs ~53-57 before.

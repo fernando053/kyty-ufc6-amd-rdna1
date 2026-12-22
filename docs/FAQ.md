@@ -35,3 +35,7 @@ release is specifically for AMD RDNA1 drivers exposing `VK_AMD_shader_explicit_v
 Emulator changes are in `source/kytyps5-ufc6-rdna1.patch` (with rebuild notes); the Vulkan layer
 source is in `rdna1/`. The GPL-2.0 license applies to project code; third-party notices are in the
 root files and `fsr/`.
+
+
+**Hair/top-of-head white or flickering (5429ea1e replacement)?**
+The newer wave-size-agnostic rewrite of the hair-lighting compute `5429ea1e` produced a pale/white crown and temporal flicker on RDNA1. The shipped `shaders/5429ea1e35018eb5_iface_*.spv` are now the bit-exact cloud-16 verified replacement (cube probe swap, `min_subgroup=1/max_subgroup=128`, no forced wave32); with the same config the left fighter hair renders dark/normal and fps stays near the 0.7 profile range. Do not reintroduce the older rewritten 5429 SPIR-V.

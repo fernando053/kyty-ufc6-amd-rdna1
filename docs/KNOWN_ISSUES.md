@@ -17,3 +17,5 @@
   on RDNA1 (slow-motion/artifacts or PSSR cost).
 - **One emulator instance at a time.** A stale `kyty_emulator.exe` blocks/confuses new launches;
   `jogar.ps1 -ForceClose` closes only the emulator (never browsers).
+
+- **Hair white/flicker fix:** use the shipped `5429ea1e` replacement (verified cloud-16 bit-exact shader, wave-size agnostic metadata). The earlier wave-size-agnostic rewrite caused a white crown/flicker; it was replaced.
