@@ -33,3 +33,4 @@ spv_*.spv
 /_Diagnostics/
 
 /rdna1/*.dll
+_start_stdout.txt
