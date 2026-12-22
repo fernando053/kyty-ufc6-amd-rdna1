@@ -3436,7 +3436,7 @@ index c457c84..1aab822 100644
  		// The interim 200 of 2026-10-18 kept the dynamic resolution on one step.
  		// A frame of ~29 ms waited for the second vblank (fixed 30 fps): show it when ready
 diff --git a/ufc6/launcher/launch.c b/ufc6/launcher/launch.c
-index 5a30c6f..22d3fee 100644
+index 5a30c6f..8cb236e 100644
 --- a/ufc6/launcher/launch.c
 +++ b/ufc6/launcher/launch.c
 @@ -2,6 +2,9 @@
@@ -3652,7 +3652,7 @@ index 5a30c6f..22d3fee 100644
 +    Env(L"KYTY_PRO_SKIP_SHADERS", L"939730bf775eaf46,4136896e866848ff");
 +    Env(L"KYTY_DEBUG_SKIP_SHADERS", NULL);
 +    Env(L"KYTY_SHADOW_INTERVAL", L"2");
-+    Env(L"KYTY_FSR_SHARPNESS", L"1.0");
++    Env(L"KYTY_FSR_SHARPNESS", L"0.0");
 +    Env(L"KYTY_FSR_VERSION", L"3");
 +    if (PathExists(fsrDir)) Env(L"KYTY_FSR_DIR", fsrDir);
 +    static const wchar_t *const OFF[] = { L"KYTY_GLOBAL_BARRIER_LITE", L"KYTY_SHADER_BARRIER_NARROW", L"KYTY_UPLOAD_BATCH_NARROW",

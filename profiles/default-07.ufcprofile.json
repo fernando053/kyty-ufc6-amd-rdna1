@@ -37,7 +37,7 @@
     "KYTY_DYNAMIC_STATE_CHAIN": "1",
     "KYTY_FILL_BATCH": "1",
     "KYTY_FILL_BATCH_NARROW": "0",
-    "KYTY_FSR_SHARPNESS": "1.0",
+    "KYTY_FSR_SHARPNESS": "0.0",
     "KYTY_FSR_VERSION": "3",
     "KYTY_GC_DIRTY_INTERVAL": "30",
     "KYTY_GLOBAL_BARRIER_LITE": "0",
@@ -91,6 +91,6 @@
     "KYTY_WRITE_DATA_SPLIT": "1"
   },
   "patch_files": {
-    "ufc6-visual-01.004.json": "7c7a5ffbb7111c01c2a2ce389932c6333527c22fcff031abcb401ef45c1eb3c8"
+    "ufc6-visual-01.004.json": "e61ec195785d6b54d04e34f9ffa7214655b5b360463e30d7b0c2283a3b7466fa"
   }
 }

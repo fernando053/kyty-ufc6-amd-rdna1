@@ -39,3 +39,5 @@ root files and `fsr/`.
 
 **Hair/top-of-head white or flickering (5429ea1e replacement)?**
 The newer wave-size-agnostic rewrite of the hair-lighting compute `5429ea1e` produced a pale/white crown and temporal flicker on RDNA1. The shipped `shaders/5429ea1e35018eb5_iface_*.spv` are now the bit-exact cloud-16 verified replacement (cube probe swap, `min_subgroup=1/max_subgroup=128`, no forced wave32); with the same config the left fighter hair renders dark/normal and fps stays near the 0.7 profile range. Do not reintroduce the older rewritten 5429 SPIR-V.
+
+**Hair sparkle/flicker (FSR sharpening):** the FSR RCAS sharpness=1.0 amplified specular sparkle and film-grain noise on fine hair. The shipped profile now uses  and re-enables ; this removes the white specks/flicker with no fps cost (slightly softer FSR output).

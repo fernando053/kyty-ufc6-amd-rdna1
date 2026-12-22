@@ -31,7 +31,7 @@
     {
       "name": "No film grain",
       "type": "checkbox",
-      "enabled": false,
+      "enabled": true,
       "memory": [
         {
           "off": "807838010F8555030000498B86482B000080B86C030000010F85410300000FB6",

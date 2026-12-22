@@ -64,3 +64,6 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 
 ## Hair white/flicker fix (2026-12-22)
 - Replaced the faulty 5429ea1e hair-lighting compute rewrite with the verified cloud-16 cube-swap shader (agnostic subgroup metadata); tutorial hair is dark/normal, no white crown/flicker; smoke 0 Error/Fatal, ~50-55 fps cold-host vs ~53-57 before.
+
+## Hair sparkle/flicker mitigation
+- Set FSR sharpness to 0.0 and re-enabled No film grain across scripts/launcher/profiles/visual presets to remove white specular sparkle/flicker on hair without fps loss.

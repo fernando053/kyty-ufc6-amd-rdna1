@@ -193,7 +193,7 @@ $fsrDir = Join-Path $root 'fsr'
 if (Test-Path $fsrDir) {
     $env:KYTY_FSR_DIR = $fsrDir
     $env:KYTY_FSR_VERSION = '3'
-    $env:KYTY_FSR_SHARPNESS = '1.0'
+    $env:KYTY_FSR_SHARPNESS = '0.0'
 }
 $shaderMap = Join-Path $root 'shader_map.json'
 if (Test-Path $shaderMap) {
