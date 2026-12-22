@@ -77,7 +77,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 ## Diagnostics, benchmarks and contributing
 
 - Summarize any launch log: `python tools/bench.py _Logs/jogar_YYYYMMDD_HHMMSS.log` (prints fps, busy/gap, p50/p95, game-time; `--selftest` for CI).
-- Run local invariant/launcher tests: `python tools/smoke_check.py` and `python tools/test_launchers.py` (hermetic dry-run tests, 24 checks, no game launch).
+- Run local validation: **`Validar-Repositorio.cmd`** (or `tools/validate_all.ps1`), which runs `release.py --validate-only`, PowerShell AST parsing and `game_smoke.ps1` dry-run — no GitHub Actions/billing needed. Individual tests: `python tools/smoke_check.py`, `python tools/test_launchers.py`.
 - Collect GPU/driver/env/logs into a zip: `powershell -File tools/diagnose.ps1`; review before sharing (no game files/keys).
 - Verify patch offsets against your own 01.004 `eboot.bin` before playing: `python tools/verify-patches.py <game-folder>` (warns on mismatches; `--strict` fails).
 - Double-click entries: `UFC6-Launcher.exe` (native AMD profile + Settings > Graphics > AMD visual quality selector 0.7/0.5/0.8), `Iniciar-UFC6-AMD.cmd` (prompts 0.7/0.5 and forwards optional game path; use `jogar.ps1 -Quality 0.8` for experimental 0.8/extra options), or `Otimizar-Jogar.cmd` (one-click system/patch checks, optional prewarm and launch; see `docs/OPTIMIZER.md`); more in `docs/UX-GUIDE.md`.
