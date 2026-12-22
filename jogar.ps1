@@ -215,7 +215,7 @@ Remove-Item Env:\KYTY_DEBUG_SKIP_SHADERS -ErrorAction SilentlyContinue
 $env:KYTY_PRO_SKIP_SHADERS = '939730bf775eaf46,4136896e866848ff'
 $env:KYTY_SUBMIT_MIN_INTERVAL_US = '1000'
 $env:KYTY_UNMAP_DRAIN_NEEDED = '3'
-$env:KYTY_SHADOW_INTERVAL = '0'
+$env:KYTY_SHADOW_INTERVAL = '2'
 $env:KYTY_GC_DIRTY_INTERVAL = '30'
 # Switch set the Womack launcher enables for every play (tested defaults in test-1.3.5)
 $on = @(

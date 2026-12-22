@@ -5,7 +5,7 @@ public Womack1127/KytyPS5-UFC6 `test-1.3.5` snapshot used as the base.
 
 - Upstream base: `https://github.com/Womack1127/KytyPS5-UFC6` commit
   `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e` (v1.3.5-testing3 base).
-- Patched tree commit: `02beadfead75a8f0f73c710752f29d7c2a8e37de` (42 files; includes launcher AMD profile/quality selector, AMD PR #2873/#2893 and Womack v1.3.6 gamePatch/GameSpeedLine).
+- Patched tree commit: `5f835512ce5dec5a72cc51ac3200af2fea393558` (42 files; includes launcher AMD profile/quality selector, AMD PR #2873/#2893 and Womack v1.3.6 gamePatch/GameSpeedLine).
 
 The patch includes:
 - image release/idle texture cache changes ported from upstream PRs #2551/#1395;

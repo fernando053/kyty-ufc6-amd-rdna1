@@ -158,7 +158,7 @@ o que pode causar engasgos/stutter durante alguns minutos. Para reduzir isso:
 3. O script arranca o emulador em modo de pre-carregamento (`KYTY_PRELOAD_ONLY=1`, sem jogar),
    mostra o progresso e guarda a cache. Usa o mesmo modo base e o mesmo patch visual/qualidade
    do arranque normal (`KYTY_TRINITY_MODE=0`, `ufc6-visual-01.004.json` por defeito, par seguro
-   de skips `939730bf775eaf46,4136896e866848ff`, `KYTY_SHADOW_INTERVAL=0`, DCE roots, FSR 3.1.6),
+   de skips `939730bf775eaf46,4136896e866848ff`, `KYTY_SHADOW_INTERVAL=2`, DCE roots, FSR 3.1.6),
    para aquecer a mesma cache de shaders/pipelines. O modo PS5 Pro (`KYTY_TRINITY_MODE=1`) muda
    os hashes de traducao dos shaders e encheria a cache errada, por isso o pre-carregamento mantem
    sempre `0`. Pode demorar alguns minutos; por defeito para ao fim de 300 segundos
@@ -363,7 +363,7 @@ cause stutter for a while. To reduce that:
 3. The script starts the emulator in preload-only mode (`KYTY_PRELOAD_ONLY=1`, no gameplay),
    shows progress and saves the cache. It uses the same base mode and visual patch/quality as a
    normal launch (`KYTY_TRINITY_MODE=0`, `ufc6-visual-01.004.json` by default, safe skip pair
-   `939730bf775eaf46,4136896e866848ff`, `KYTY_SHADOW_INTERVAL=0`, DCE roots, FSR 3.1.6) so it
+   `939730bf775eaf46,4136896e866848ff`, `KYTY_SHADOW_INTERVAL=2`, DCE roots, FSR 3.1.6) so it
    warms the same shader/pipeline cache. PS5 Pro mode (`KYTY_TRINITY_MODE=1`) changes shader
    translation hashes and would fill the wrong cache, so prewarm always keeps it at `0`. It can
    take a few minutes; it stops after 300 seconds by default

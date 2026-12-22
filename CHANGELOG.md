@@ -58,3 +58,6 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 
 ## Upstream AMD integration (2026-12-21)
 - Adopted Womack v1.3.6 gamePatch KnownPace/GameSpeedLine and AMD shader fixes PR #2893/#2873; candidate smoke PASS 0 errors (55.7 fps median cold cache). Source patch updated; launcher UI 0.7/0.5/0.8 and PR/overlay audit docs added.
+
+## Fidelity pass (2026-12-21)
+- Restored PS5-style post effects (filmic pass, vignette, lens dirt, motion blur, film grain) and dynamic shadows (Shadows High quarter + `KYTY_SHADOW_INTERVAL=2`); measured tutorial ~55.4-56.0 fps vs 57.7-57.9 warm baseline, 0 errors; details docs/FIDELITY-AB.md.

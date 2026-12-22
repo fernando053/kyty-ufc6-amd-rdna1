@@ -19,7 +19,7 @@
     {
       "name": "No motion blur",
       "type": "checkbox",
-      "enabled": true,
+      "enabled": false,
       "memory": [
         {
           "off": "80BAE6C40B0001752C4180BD580200000175204180BD8502000000B001751648",
@@ -31,7 +31,7 @@
     {
       "name": "No film grain",
       "type": "checkbox",
-      "enabled": true,
+      "enabled": false,
       "memory": [
         {
           "off": "807838010F8555030000498B86482B000080B86C030000010F85410300000FB6",
@@ -43,7 +43,7 @@
     {
       "name": "No film effects: filmic pass",
       "type": "checkbox",
-      "enabled": true,
+      "enabled": false,
       "memory": [
         {
           "off": "4180BDB9070000010F859A0000000FB68389000000E9900000004D8DB4242002",
@@ -55,7 +55,7 @@
     {
       "name": "No film effects: vignette",
       "type": "checkbox",
-      "enabled": true,
+      "enabled": false,
       "memory": [
         {
           "off": "807954010F854B010000498B86482B000080B869030000010F8537010000C685",
@@ -67,7 +67,7 @@
     {
       "name": "No film effects: lens dirt",
       "type": "checkbox",
-      "enabled": true,
+      "enabled": false,
       "memory": [
         {
           "off": "4C89EF4C89F6410FB685B30700004889DA888541FFFFFFE877A1CCFF83F80389",
@@ -127,7 +127,7 @@
     {
       "name": "Shadows quarter (01.004): High (mode 12)",
       "type": "checkbox",
-      "enabled": false,
+      "enabled": true,
       "memory": [
         {
           "off": "498D9610050000833A000F89B4000000E9DF000000",
@@ -139,7 +139,7 @@
     {
       "name": "Shadows quarter (01.004): High (fallback)",
       "type": "checkbox",
-      "enabled": false,
+      "enabled": true,
       "memory": [
         {
           "off": "8B11B90004000085D20F49CA8988D0050000",
