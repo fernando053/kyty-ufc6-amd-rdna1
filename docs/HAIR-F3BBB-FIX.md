@@ -19,7 +19,7 @@ Added:
 | File | Size | SHA-256 |
 |---|---:|---|
 | `shaders/5429ea1e35018eb5_iface_f3bbb940ab64083b.spv` | 491004 B | `e01c45574a52b1ad7bee4b0c84c0220d53459fa3f801df381858ac83fd6ee63c` |
-| `shaders/5429ea1e35018eb5_iface_f3bbb940ab64083b.meta` | 32 B | `437fd487ec3f465e14405f717ddf965d67f3e29f5ebe70a32bf251a71f8d4531` |
+| `shaders/5429ea1e35018eb5_iface_f3bbb940ab64083b.meta` | 32 B | `c758eeac37e102e1718cfb48ea439f66b4f625cc09f38ca629de334219aa944c` |
 
 SPV MD5: `f3c3077f0502d0115b5c2b0d5e7ea577`. Meta content is the same agnostic
 32-byte file as the other 5429 variants (`min_subgroup=1\nmax_subgroup=128\n`),
@@ -239,3 +239,6 @@ required before considering the fix fully validated.
    `shaders/5429ea1e35018eb5_iface_f3bbb940ab64083b.spv` and `.meta`; the engine
    then logs `kept: no valid replacement ... (iface f3bbb940ab64083b)` again. No
    other file was modified.
+
+
+Note: the f3bbb .meta was later extended with `features=bda,float_controls_f32` (64 B, SHA-256 `c758eeac37e102e1718cfb48ea439f66b4f625cc09f38ca629de334219aa944c`) by docs/META-FEATURES-FIX.md; the .spv hash is unchanged.
