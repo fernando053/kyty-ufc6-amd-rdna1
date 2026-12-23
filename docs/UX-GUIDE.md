@@ -140,7 +140,7 @@ precarregar-cache.cmd -Profile profiles\default-07.ufcprofile.json -DryRun
 | **0.8** (experimental) | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` (`CDCC4C3F`, valor original) | ~1536x864 + FSR 3.1.6 | Mais nitido | ~49-53 em combate (mais pesado que 0.7; nao e o padrao) |
 
 Os numeros de 0.7 sao com `KYTY_PORTABILITY_FORCE=1` (aplicado pelo launcher e pelo `jogar.ps1`).
-Todos usam fullscreen 1920x1080, FSR 3.1.6 com sharpness 1.0 e resolucao dinamica desligada.
+Todos usam fullscreen 1920x1080, FSR 3.1.6 com sharpness 0.0 (RCAS desligado), film grain off, sombras High quarter (`KYTY_SHADOW_INTERVAL=2`) e resolucao dinamica desligada.
 Podes escolher 0.7 ou 0.5 em cada arranque (0.8 experimental via `jogar.ps1 -Quality 0.8`);
 nao precisas de editar ficheiros. Os tres presets incluem o mesmo mod de retarget `Render scale
 fixed 0.5 (retarget 08 -> 0x94E3138)` (o nome refere-se ao patch de retarget, nao a escala
@@ -345,7 +345,7 @@ precarregar-cache.cmd -Profile profiles\default-07.ufcprofile.json -DryRun
 | **0.8** (experimental) | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` (`CDCC4C3F`, original value) | ~1536x864 + FSR 3.1.6 | Sharper | ~49-53 in fights (heavier than 0.7; not default) |
 
 The 0.7 numbers are with `KYTY_PORTABILITY_FORCE=1` (applied by both the launcher and `jogar.ps1`).
-All use 1920x1080 fullscreen output, FSR 3.1.6 sharpness 1.0 and dynamic resolution off.
+All use 1920x1080 fullscreen output, FSR 3.1.6 sharpness 0.0 (RCAS off), film grain off, High quarter shadows (`KYTY_SHADOW_INTERVAL=2`) and dynamic resolution off.
 You can choose 0.7 or 0.5 on each launch (experimental 0.8 via `jogar.ps1 -Quality 0.8`); no file
 editing needed. All three presets include the same retarget mod `Render scale fixed 0.5
 (retarget 08 -> 0x94E3138)` (its name refers to the retarget patch, not the final scale); the

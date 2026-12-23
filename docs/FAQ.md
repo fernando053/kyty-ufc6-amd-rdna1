@@ -15,7 +15,7 @@ or in `HKCU\Software\UFC6-Kyty-Launcher` value `launch.path_game`; `jogar.ps1 -G
 
 **How do I choose quality vs FPS?**
 `jogar.ps1 -Quality 0.7` (default, sharper: 1344×756 + FSR) or `jogar.ps1 -Quality 0.5`
-(960×540 + FSR, softer, faster). Both target the 1920×1080 output via FSR 3.1.6 sharpness 1.0.
+(960×540 + FSR, softer, faster). Both target the 1920×1080 output via FSR 3.1.6 (RCAS sharpness 0.0, sharpening disabled).
 
 **Why did my game freeze on the intro/title?**
 Usually a stale emulator instance, or experimental shader-skip lists beyond
@@ -40,4 +40,4 @@ root files and `fsr/`.
 **Hair/top-of-head white or flickering (5429ea1e replacement)?**
 The newer wave-size-agnostic rewrite of the hair-lighting compute `5429ea1e` produced a pale/white crown and temporal flicker on RDNA1. The shipped `shaders/5429ea1e35018eb5_iface_*.spv` are now the bit-exact cloud-16 verified replacement (cube probe swap, `min_subgroup=1/max_subgroup=128`, no forced wave32); with the same config the left fighter hair renders dark/normal and fps stays near the 0.7 profile range. Do not reintroduce the older rewritten 5429 SPIR-V.
 
-**Hair sparkle/flicker (FSR sharpening):** the FSR RCAS sharpness=1.0 amplified specular sparkle and film-grain noise on fine hair. The shipped profile now uses  and re-enables ; this removes the white specks/flicker with no fps cost (slightly softer FSR output).
+**Hair sparkle/flicker (FSR sharpening):** the FSR RCAS sharpness=1.0 amplified specular sparkle and film-grain noise on fine hair. The shipped profile now uses `KYTY_FSR_SHARPNESS=0.0` and re-enables `No film grain`; this reduces white specks/flicker with no fps cost (slightly softer FSR output). If the gray/white crown persists, the hair-lighting replacement `5429ea1e` is still under investigation (see docs/HAIR-FIDELITY-ANALYSIS.md when available).

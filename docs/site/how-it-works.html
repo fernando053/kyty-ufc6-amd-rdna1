@@ -91,7 +91,7 @@
           <article class="card">
             <span class="card-kicker">Stage 5</span>
             <h3>FSR 3.1.6 + visual patch</h3>
-            <p><code>fsr/</code> provides the AMD FidelityFX runtime (<code>KYTY_FSR_VERSION=3</code>, sharpness 1.0). The visual JSON disables dynamic resolution, motion blur, film grain, filmic pass, vignette, lens dirt, depth of field and crowd rendering, and sets the fixed render scale for the chosen preset (0.7 / 0.5 / experimental 0.8).</p>
+            <p><code>fsr/</code> provides the AMD FidelityFX runtime (<code>KYTY_FSR_VERSION=3</code>, sharpness 0.0). The visual JSON disables dynamic resolution, film grain, depth of field and crowd rendering; restores filmic pass, vignette, lens dirt, motion blur and High quarter shadows; and sets the fixed render scale for the chosen preset (0.7 / 0.5 / experimental 0.8).</p>
           </article>
         </div>
       </div>
@@ -188,10 +188,10 @@ OpDecorate %bary BuiltIn BaryCoordSmoothAMD  ; 4995, %bary is vec2 (w1, w2)
             <h3>The rest of the profile</h3>
             <ul>
               <li><code>KYTY_PORTABILITY_FORCE=1</code>, <code>KYTY_PORTABILITY_TIER=default</code>, <code>KYTY_TRINITY_MODE=0</code>.</li>
-              <li><code>KYTY_DCE_PLAN_ROOTS=1</code> with hashes <code>47e9336dc80f381f,a8faef16ddd2db27</code>; <code>KYTY_SHADOW_INTERVAL=0</code>.</li>
+              <li><code>KYTY_DCE_PLAN_ROOTS=1</code> with hashes <code>47e9336dc80f381f,a8faef16ddd2db27</code>; <code>KYTY_SHADOW_INTERVAL=2</code>.</li>
               <li>Safe shader skips only: <code>939730bf775eaf46,4136896e866848ff</code>. Never skip <code>5429ea1e</code> (hair) or <code>0df40019</code> (SSS).</li>
               <li>Barrier-narrowing flags forced to <code>0</code> (they left stale resources and flicker on AMD).</li>
-              <li>FSR 3.1.6, sharpness 1.0, FXAA off, 1920&times;1080 fullscreen, 60 fps menus.</li>
+              <li>FSR 3.1.6, sharpness 0.0, FXAA off, 1920&times;1080 fullscreen, 60 fps menus.</li>
             </ul>
           </div>
         </div>

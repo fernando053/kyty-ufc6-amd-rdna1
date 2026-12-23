@@ -28,7 +28,7 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
   - Release ZIP: https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest
   - Game support: `PPSA23566`, update `01.004.000` only (your own legally obtained dump).
 - **Verified host:** Radeon RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600,
-  16 GB RAM, Windows 10/11 x64, 1920×1080 fullscreen output, FSR 3.1.6 sharpness 1.0.
+  16 GB RAM, Windows 10/11 x64, 1920×1080 fullscreen output, FSR 3.1.6 sharpness 0.0.
 - **Performance with default `KYTY_PORTABILITY_FORCE=1` (0.7 preset):**
   - Tutorial fights: **59.5 fps median / 60.0 fps mean** (A/B without FORCE: 43.8 median /
     41.6 mean; gpu-busy 21.35 → 15.45 ms/frame; p95 35 → 19 ms; 0 Error/Fatal).
@@ -68,7 +68,7 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
 > emulator path needed `VK_KHR_fragment_shader_barycentric`, which the AMD proprietary
 > driver does not expose, so I added an implicit Vulkan layer that rewrites those SPIR-V
 > modules to `VK_AMD_shader_explicit_vertex_parameter` (plus narrow amdvlk driver guards).
-> The package also includes 44 precompiled 64-lane wave shaders, FSR 3.1.6 sharpness 1.0,
+> The package also includes 44 precompiled 64-lane wave shaders, FSR 3.1.6 sharpness 0.0,
 > tuned visual patches (post-fx off, dynamic res off) and a cache-prewarm script.
 >
 > Tested on RX 5700 XT + amdvlk 26.12.1, Ryzen 5 5600, 16 GB, 1920×1080 fullscreen:
@@ -103,7 +103,7 @@ dump" — never post links or offers.
 > `VK_KHR_fragment_shader_barycentric`, which the AMD driver doesn't expose. I wrote an
 > implicit Vulkan layer that rewrites those SPIR-V modules to
 > `VK_AMD_shader_explicit_vertex_parameter`, added 44 AMD 64-lane optimized shaders and
-> tuned the settings (0.7 render scale + FSR 3.1.6 sharpness 1.0).
+> tuned the settings (0.7 render scale + FSR 3.1.6 sharpness 0.0).
 >
 > Measured on an RX 5700 XT + amdvlk 26.12.1 at 1920×1080 output: menus ~60 fps, intro
 > ~56 fps (CPU-bound), tutorial fights **~59.5 fps median / 60.0 mean** with the default
@@ -169,7 +169,7 @@ Never mention, request or link dump sources.
 >
 > Running UFC 6 (PS5, update 01.004.000) at 1920×1080 output through KytyPS5 with a custom
 > Vulkan barycentric layer (KHR → AMD explicit vertex parameter), 44 AMD 64-lane shaders,
-> FSR 3.1.6 sharpness 1.0 and tuned visual patches (post-fx off, dynamic resolution off).
+> FSR 3.1.6 sharpness 0.0 and tuned visual patches (post-fx off, dynamic resolution off).
 >
 > Settings shown: default 0.7 render scale + KYTY_PORTABILITY_FORCE=1, 60 Hz cap. Measured
 > on RX 5700 XT + amdvlk 26.12.1: menus ~60 fps, intro ~56 fps (CPU-bound), tutorial fights

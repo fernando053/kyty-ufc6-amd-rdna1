@@ -1,4 +1,6 @@
 # Fidelity restoration A/B: post-fx and shadows on the shipped 0.7 config
+> Historical note: measurements below used FSR sharpness 1.0 and film grain enabled. Current shipped defaults are sharpness 0.0 and film grain off (see FAQ/CHANGELOG); the relative A/B conclusions about post-fx and shadow intervals remain informative but the absolute fps may differ on today's host.
+
 
 Date: 2026-12-22. Machine: AMD Radeon RX 5700 XT, AMD proprietary driver 26.12.1, 12 CPU threads,
 `rebar=0`, 1920x1080 fullscreen, render scale 0.7 (1344x756 internal), FSR 3.1.6 sharpness 1.0,

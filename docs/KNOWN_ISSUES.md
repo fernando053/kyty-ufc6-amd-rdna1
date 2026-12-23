@@ -4,7 +4,7 @@
   43–57 fps depending on scene/host load; menus stay at 60. Extra compute skips tested for the intro
   froze the transition to the title screen and were reverted. Do not add them.
 - **Fight fps depends on render scale.** With `KYTY_PORTABILITY_FORCE=1` (default in `jogar.ps1`)
-  and 0.7 scale + FSR 3.1.6 sharpness 1.0, tutorial median is ~59.5 fps (from 43.8 without FORCE);
+  and 0.7 scale + FSR 3.1.6 (sharpness 0.0), tutorial median is ~59.5 fps (from 43.8 without FORCE);
   mixed host load/scenes can still vary. `jogar.ps1 -Quality 0.5` is softer/faster.
 - **Tested on one GPU/driver family:** RX 5700 XT, amdvlk 26.12.1 (Windows). RX 5600/5700/5700 XT
   reports with logs are welcome; NVIDIA instructions belong to the upstream Womack build.

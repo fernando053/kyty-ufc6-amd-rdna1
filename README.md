@@ -43,7 +43,7 @@ Check the SHA-256 in `SHA256SUMS.txt` inside the release assets if you want to v
 
 ## Performance measured
 
-Tested on **Radeon RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600, 16 GB**, 1920×1080 output with 1344×756 internal render scale and FSR 3.1.6 sharpness 1.0:
+Tested on **Radeon RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600, 16 GB**, 1920×1080 output with 1344×756 internal render scale and FSR 3.1.6 (RCAS sharpness 0.0, i.e. sharpening disabled; measured before the sharpness/grain mitigation, fps impact of sharpness 0 is negligible):
 
 | Scene | FPS (typical) | Notes |
 |---|---:|---|
@@ -60,8 +60,8 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 | **RDNA1 Vulkan layer** | `rdna1/ufc6_barycentric_layer.{cpp,dll,json}`: rewrites `SPV_KHR_fragment_shader_barycentric` to `VK_AMD_shader_explicit_vertex_parameter`, reports the KHR feature without crashing the AMD driver, and guards the FSR frame-generation draw-without-bind crash. |
 | **AMD shaders** | `shaders/`: 44 optimized SPIR-V + `.meta` pairs for 64-lane waves (don’t mix with NVIDIA/main-build sets). |
 | **Emulator fixes** | `kyty_emulator.exe` includes the image-release/clean-read fallback and SRT DCE plan-roots handling that remove the white-hair/flicker artifacts in fights. |
-| **Visual config** | `ufc6-visual-01.004.json`: dynamic resolution off, filmic pass/vignette/lens dirt/motion blur/film grain restaurados; shadows High quarter; depth of field off, no crowd + crowd animation, real-time pace v3, render scale 0.7. |
-| **Runtime config** | `jogar.ps1`: FSR 3.1.6 sharpness 1.0, FXAA off, safe compute shader skips (`939730bf775eaf46, 4136896e866848ff`), DCE roots, barrier-narrowing opt-out, shadow interval 0. |
+| **Visual config** | `ufc6-visual-01.004.json`: dynamic resolution off; filmic pass/vignette/lens dirt/motion blur restored; **film grain off**; **shadows High quarter + `KYTY_SHADOW_INTERVAL=2`**; depth of field off; no crowd + crowd animation; real-time pace v3; render scale 0.7. |
+| **Runtime config** | `jogar.ps1`: FSR 3.1.6 sharpness 0.0 (RCAS disabled), FXAA off, safe compute shader skips (`939730bf775eaf46, 4136896e866848ff`), DCE roots, barrier-narrowing opt-out, shadow interval 2. |
 | **FSR runtime** | `fsr/`: AMD FidelityFX runtime DLLs (loader/upscaler for FSR 3.1.6 + 2.3.4, plus the framegeneration DLL which is shipped but not used because FG is disabled). License text is `fsr/LICENSE-AMD-FidelityFX.txt`; check component notices before redistribution. |
 | **Helpers** | `UFC6-Launcher.exe` (rebuilt; applies the tuned AMD profile and `ufc6-visual-01.004.json` natively), `ufc6_menu_*.exe`, `ufc6_menu_layer.dll/json`, `precarregar-cache`, `jogar`. |
 

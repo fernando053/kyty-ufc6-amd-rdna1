@@ -1,0 +1,311 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a55da3bfcf7..91846e67f1f 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -962,6 +962,8 @@ if(BUILD_TESTING)
+ 	add_test(NAME color_render_target_1d
+ 		COMMAND $<TARGET_FILE:shader_recompiler_compute_tests> --rt1d-only)
+ 
++	add_test(NAME texture_cache_image_unmap
++		COMMAND $<TARGET_FILE:shader_recompiler_compute_tests> --image-unmap-only)
+ 	add_test(NAME texture_cache_image_overlap
+ 		COMMAND $<TARGET_FILE:shader_recompiler_compute_tests> --image-overlap-only)
+ 	add_test(NAME texture_cache_htile_clear
+diff --git a/src/graphics/host_gpu/renderer/cache/textureCache.cpp b/src/graphics/host_gpu/renderer/cache/textureCache.cpp
+index b2671cd93ff..1562809b387 100644
+--- a/src/graphics/host_gpu/renderer/cache/textureCache.cpp
++++ b/src/graphics/host_gpu/renderer/cache/textureCache.cpp
+@@ -582,7 +582,7 @@ void TextureCache::CopyImage(ImageId destination_id, ImageId source_id) {
+ 		destination.CopyImageWithBuffer(source, copy_buffer, m_tiler);
+ 	}
+ 	if (source.IsGpuModified()) {
+-		destination.MarkGpuModified();
++		destination.MarkGpuModified(source.LastGpuWrite());
+ 	}
+ 	destination.ClearBufferModified();
+ }
+@@ -601,7 +601,7 @@ void TextureCache::CopyImageMip(ImageId destination_id, ImageId source_id, uint3
+ 	}
+ 	destination.CopyMip(source, mip, layer);
+ 	if (source.IsGpuModified()) {
+-		destination.MarkGpuModified();
++		destination.MarkGpuModified(source.LastGpuWrite());
+ 	}
+ }
+ 
+@@ -1605,7 +1605,7 @@ void TextureCache::CommitGpuWrite(Image& image) {
+ 	}
+ 	image.ClearBufferModified();
+ 	image.RefreshComplete();
+-	image.MarkGpuModified();
++	image.MarkGpuModified(++m_gpu_writes);
+ }
+ 
+ bool TextureCache::ClearImageFromBuffer(CommandBuffer& command, uint64_t address, uint64_t size,
+@@ -2122,19 +2122,31 @@ bool TextureCache::IsRegionRegistered(uint64_t address, uint64_t size) {
+ 	return registered;
+ }
+ 
+-void TextureCache::UnmapMemory(uint64_t address, uint64_t size) {
++bool TextureCache::UnmapMemory(uint64_t address, uint64_t size) {
+ 	std::scoped_lock lock {m_lock};
+ 	m_surface_metas.erase(m_surface_metas.lower_bound(address),
+ 	                      m_surface_metas.lower_bound(address + size));
+-	Common::SmallVector<ImageId, 16> deleted_images;
++	std::vector<ImageId> deleted_images;
+ 	ForEachImageInRegion(address, size, [&](ImageId id, Image&) { deleted_images.push_back(id); });
++	std::ranges::stable_sort(deleted_images, {},
++	                         [&](ImageId id) { return m_slot_images[id].LastGpuWrite(); });
++	bool write_back = false;
+ 	for (const auto id: deleted_images) {
+ 		auto owner = m_slot_images.try_get(id);
+ 		if (owner == nullptr) {
+ 			continue;
+ 		}
++		if (m_scheduler.Active() && owner->registered && owner->IsGpuModified()) {
++			if (owner->IsMaybeCpuDirty()) {
++				TrackImage(id);
++				owner->ResolveMaybeCpuHash(owner->HashGuestEdges());
++			}
++			MarkDirtyIfEdgesModified(*owner);
++			write_back |= DownloadImageMemory(id);
++		}
+ 		FreeImage(id);
+ 	}
++	return write_back;
+ }
+ 
+ void TextureCache::RunGarbageCollector() {
+diff --git a/src/graphics/host_gpu/renderer/cache/textureCache.h b/src/graphics/host_gpu/renderer/cache/textureCache.h
+index 2e9a97135e5..c241413580c 100644
+--- a/src/graphics/host_gpu/renderer/cache/textureCache.h
++++ b/src/graphics/host_gpu/renderer/cache/textureCache.h
+@@ -86,7 +86,7 @@ class TextureCache {
+ 	[[nodiscard]] bool ClearMeta(uint64_t address);
+ 	[[nodiscard]] bool TouchMeta(uint64_t address, uint32_t slice, bool is_clear);
+ 
+-	void UnmapMemory(uint64_t address, uint64_t size);
++	bool UnmapMemory(uint64_t address, uint64_t size);
+ 	void ProcessDownloadImages();
+ 	// With storage readback, a GL2 writeback makes GPU-written images visible to the CPU; returns
+ 	// whether a download was recorded.
+@@ -284,6 +284,7 @@ class TextureCache {
+ 	uint64_t                                          m_pressure_gc_memory = 1536ull * 1024 * 1024;
+ 	uint64_t m_critical_gc_memory      = 3ull * 1024 * 1024 * 1024;
+ 	uint64_t m_gc_tick                 = 0;
++	uint64_t m_gpu_writes              = 0;
+ 	bool     m_readback_linear_images  = false;
+ 	bool     m_readback_tiled_images   = false;
+ 	bool     m_readback_storage_images = false;
+diff --git a/src/graphics/host_gpu/renderer/image/image.h b/src/graphics/host_gpu/renderer/image/image.h
+index e59b9ec8b0a..21ec469c586 100644
+--- a/src/graphics/host_gpu/renderer/image/image.h
++++ b/src/graphics/host_gpu/renderer/image/image.h
+@@ -7,6 +7,7 @@
+ #include "graphics/host_gpu/graphicContext.h"
+ #include "graphics/host_gpu/renderer/image/imageInfo.h"
+ 
++#include <algorithm>
+ #include <atomic>
+ #include <compare>
+ #include <limits>
+@@ -96,7 +97,11 @@ class Image final {
+ 	}
+ 
+ 	[[nodiscard]] bool IsGpuModified() const noexcept { return m_gpu_modified; }
+-	void               MarkGpuModified() noexcept { m_gpu_modified = true; }
++	void               MarkGpuModified(uint64_t write) noexcept {
++		m_gpu_modified   = true;
++		m_last_gpu_write = std::max(m_last_gpu_write, write);
++	}
++	[[nodiscard]] uint64_t LastGpuWrite() const noexcept { return m_last_gpu_write; }
+ 	void               ClearGpuModified() noexcept { m_gpu_modified = false; }
+ 
+ 	[[nodiscard]] bool IsBufferModified() const noexcept { return m_buffer_modified; }
+@@ -173,6 +178,7 @@ class Image final {
+ 	GraphicContext&   m_graphics;
+ 	CommandScheduler& m_scheduler;
+ 	uint64_t          m_maybe_cpu_hash  = 0;
++	uint64_t          m_last_gpu_write  = 0;
+ 	bool              m_cpu_dirty       = false;
+ 	bool              m_maybe_cpu_dirty = false;
+ 	bool              m_gpu_modified    = false;
+diff --git a/src/graphics/host_gpu/renderer/renderContext.cpp b/src/graphics/host_gpu/renderer/renderContext.cpp
+index ee6651a644d..31112942e25 100644
+--- a/src/graphics/host_gpu/renderer/renderContext.cpp
++++ b/src/graphics/host_gpu/renderer/renderContext.cpp
+@@ -128,19 +128,24 @@ void RenderContext::UnmapMemory(uint64_t vaddr, uint64_t size) {
+ 		     "addr=0x%016" PRIx64 " size=0x%016" PRIx64 "\n",
+ 		     vaddr, size);
+ 	}
+-	const auto unmap = [this, vaddr, size] {
++	const auto finish = [this] {
++		const auto tick = m_command_scheduler.CurrentTick();
++		m_command_scheduler.Finish();
++		m_command_scheduler.WaitPriorityOperations(tick);
++	};
++	const auto unmap = [this, vaddr, size, finish] {
+ 		// Check cache ownership on the GPU thread. Guest-memory callbacks can still
+ 		// access a range with no cached data, so they must finish before it is unmapped.
+ 		if (m_command_scheduler.Active() &&
+ 		    (m_buffer_cache.IsRegionRegistered(vaddr, size) ||
+ 		     m_texture_cache.IsRegionRegistered(vaddr, size) ||
+ 		     m_command_scheduler.HasPendingPriorityOperations())) {
+-			const auto tick = m_command_scheduler.CurrentTick();
+-			m_command_scheduler.Finish();
+-			m_command_scheduler.WaitPriorityOperations(tick);
++			finish();
+ 		}
+ 		m_buffer_cache.InvalidateMemory(vaddr, size);
+-		m_texture_cache.UnmapMemory(vaddr, size);
++		if (m_texture_cache.UnmapMemory(vaddr, size)) {
++			finish();
++		}
+ 		m_image_heap.UnmapMemory(vaddr, size);
+ 		std::lock_guard lock(m_mapped_ranges_mutex);
+ 		m_mapped_ranges.Subtract(vaddr, size);
+diff --git a/tests/ShaderRecompilerComputeTests.cpp b/tests/ShaderRecompilerComputeTests.cpp
+index 1d18e8694af..ca1f2e615f8 100644
+--- a/tests/ShaderRecompilerComputeTests.cpp
++++ b/tests/ShaderRecompilerComputeTests.cpp
+@@ -15554,6 +15554,120 @@ class VulkanHarness {
+     std::printf("[gpu]     %-32s ok\n", name);
+   }
+ 
++  void CheckUnmapKeepsImageWrites() {
++    constexpr const char *name = "UnmapKeepsImageWrites";
++    constexpr uintptr_t first_base = 0x0000000205000000ull;
++    constexpr uintptr_t second_base = 0x0000000206000000ull;
++    constexpr uint64_t size = 0x10000;
++    constexpr uint32_t written = 0x5a3c5a3cu;
++    struct Target {
++      uint64_t offset;
++      uint32_t extent;
++    };
++    constexpr std::array targets{Target{0, 64}, Target{0x8000, 16}};
++    constexpr std::array<uint64_t, 2> overlap_offsets{0xa000, 0xa800};
++    constexpr uint64_t overlap_bytes = 1024 * sizeof(uint32_t);
++    constexpr uint64_t edge_offset = 0xd800;
++    constexpr uint32_t guest_written = 0x13572468u;
++    EnsureRuntimeContext();
++    int64_t physical = -1;
++    Require(name, "allocate",
++            LibKernel::Memory::KernelAllocateDirectMemory(
++                0, LibKernel::Memory::KernelGetDirectMemorySize(), size, size, 0, &physical) == 0,
++            "direct memory allocation failed");
++    RenderContext context(m_runtime_context);
++    context.InitializeGpu(nullptr);
++    LibKernel::Memory::InstallGpuResources(&context);
++    const auto map = [&](uintptr_t address) {
++      void *mapped = reinterpret_cast<void *>(address);
++      Require(name, "map",
++              LibKernel::Memory::KernelMapDirectMemory(&mapped, size, 0x33, 0x10, physical,
++                                                       size) == 0 &&
++                  mapped == reinterpret_cast<void *>(address),
++              "direct memory mapping failed");
++    };
++    map(first_base);
++    std::memset(reinterpret_cast<void *>(first_base), 0, size);
++    context.GetGpu().SendCommandSync([&] {
++      CommandProcessor processor(context, 0);
++      processor.BufferInit();
++      auto &textures = context.GetTextureCache();
++      for (const auto &target : targets) {
++        const uint64_t bytes = uint64_t{target.extent} * target.extent * sizeof(uint32_t);
++        auto desc = MakeLinearDesc(first_base + target.offset, bytes, vk::Format::eR8G8B8A8Unorm,
++                                   Prospero::BufferFormat::k8_8_8_8UNorm,
++                                   Prospero::ImageType::kColor2D,
++                                   {target.extent, target.extent, 1}, 1, 4, 1);
++        (void)textures.FindImage(desc);
++        Require(name, "GPU write",
++                textures.ClearImageFromBuffer(context.GetCommandScheduler().Current(),
++                                              first_base + target.offset, bytes, written),
++                "failed to write the image");
++        textures.InvalidateMemory(first_base + target.offset + bytes, sizeof(uint32_t));
++      }
++      std::array<ImageId, 2> overlapping{};
++      for (u32 index = 0; index < overlapping.size(); ++index) {
++        auto desc = MakeLinearDesc(first_base + overlap_offsets[index], overlap_bytes,
++                                   vk::Format::eR32Uint, Prospero::BufferFormat::k32UInt,
++                                   Prospero::ImageType::kColor2D, {1024, 1, 1}, 1, 4, 1);
++        overlapping[index] = textures.FindImage(desc);
++        (void)textures.FindTexture(overlapping[index], desc);
++      }
++      for (const auto &[index, texel] :
++           {std::pair{0u, 7u}, std::pair{1u, 9u}, std::pair{0u, 11u}}) {
++        Require(name, "overlapping images",
++                TextureCacheTestAccess::Contains(textures, overlapping[index]),
++                "the cache kept only one of two overlapping images");
++        vk::ClearValue clear{};
++        clear.color.uint32 = std::array{texel, 0u, 0u, 0u};
++        TextureCacheTestAccess::ClearImage(textures, context.GetCommandScheduler().Current(),
++                                           overlapping[index],
++                                           {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1}, clear);
++        textures.MarkGpuWritten(overlapping[index]);
++      }
++      auto edge = MakeLinearDesc(first_base + edge_offset, 2048 * sizeof(uint32_t),
++                                 vk::Format::eR32Uint, Prospero::BufferFormat::k32UInt,
++                                 Prospero::ImageType::kColor2D, {2048, 1, 1}, 1, 4, 1);
++      const auto edge_image = textures.FindImage(edge);
++      (void)textures.FindTexture(edge_image, edge);
++      textures.MarkGpuWritten(edge_image);
++      textures.InvalidateMemory(Common::AlignDown(first_base + edge_offset, TRACKER_PAGE_SIZE),
++                                sizeof(uint32_t));
++      LibKernel::Memory::WriteBacking(first_base + edge_offset, &guest_written,
++                                      sizeof(guest_written));
++    });
++    Require(name, "unmap", LibKernel::Memory::KernelMunmap(first_base, size) == 0,
++            "the first mapping was not released");
++    map(second_base);
++    const auto read = [&](uint64_t offset) {
++      uint32_t value = 0;
++      std::memcpy(&value, reinterpret_cast<void *>(second_base + offset), sizeof(value));
++      return value;
++    };
++    const auto shared_texel = read(overlap_offsets[1]);
++    const auto last_texel = read(overlap_offsets[0] + overlap_bytes);
++    Require(name, "overlapping images after the unmap", shared_texel == 11u && last_texel == 9u,
++            fmt::format("the shared texel holds {} and the one behind it {}", shared_texel,
++                        last_texel));
++    Require(name, "guest write on an untracked edge", read(edge_offset) == guest_written,
++            fmt::format("the unmap left {:08x} in place of the guest's write", read(edge_offset)));
++    for (const auto &target : targets) {
++      uint32_t value = 0;
++      std::memcpy(&value, reinterpret_cast<void *>(second_base + target.offset), sizeof(value));
++      Require(name, "image contents after the unmap", value == written,
++              fmt::format("a {}x{} image left {:08x} in its memory", target.extent, target.extent,
++                          value));
++    }
++    Require(name, "unmap", LibKernel::Memory::KernelMunmap(second_base, size) == 0,
++            "the second mapping was not released");
++    context.ShutdownGpu();
++    LibKernel::Memory::InstallGpuResources(nullptr);
++    Require(name, "release",
++            LibKernel::Memory::KernelReleaseDirectMemory(physical, size) == 0,
++            "direct memory release failed");
++    std::printf("[gpu]     %-32s ok\n", name);
++  }
++
+   // Cyberpunk 2077 clears a rect of an MSAA color target from compute, one sample per store.
+   void CheckMsaaStorageClear() {
+     constexpr const char *name = "MsaaStorageClear";
+@@ -59499,6 +59613,11 @@ int main(int argc, char **argv) {
+     vulkan.CheckLargeSparseImageUpload();
+     return 0;
+   }
++  if (argc == 2 && std::strcmp(argv[1], "--image-unmap-only") == 0) {
++    VulkanHarness vulkan;
++    vulkan.CheckUnmapKeepsImageWrites();
++    return 0;
++  }
+   if (argc == 2 && std::strcmp(argv[1], "--image-overlap-only") == 0) {
+     CheckDepthAttachmentWrites();
+     CheckDepthFeedbackAspects();
+@@ -59891,6 +60010,7 @@ int main(int argc, char **argv) {
+     vulkan.CheckImageEdgeWrites();
+     vulkan.CheckSampledSrgbViews();
+     vulkan.CheckMsaaStorageClear();
++    vulkan.CheckUnmapKeepsImageWrites();
+     vulkan.CheckRenderExecutorColorStandardTileDiscovery();
+     vulkan.CheckRenderExecutorColorDepthTileDiscovery();
+     vulkan.CheckRenderExecutorStencilBindingDiscovery();
