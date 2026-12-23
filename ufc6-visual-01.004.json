@@ -127,7 +127,7 @@
     {
       "name": "Shadows quarter (01.004): High (mode 12)",
       "type": "checkbox",
-      "enabled": true,
+      "enabled": false,
       "memory": [
         {
           "off": "498D9610050000833A000F89B4000000E9DF000000",
@@ -139,7 +139,7 @@
     {
       "name": "Shadows quarter (01.004): High (fallback)",
       "type": "checkbox",
-      "enabled": true,
+      "enabled": false,
       "memory": [
         {
           "off": "8B11B90004000085D20F49CA8988D0050000",

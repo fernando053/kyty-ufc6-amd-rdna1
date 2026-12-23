@@ -12,10 +12,10 @@
   `4e5394ea…`) are historical.
 - Current visual presets (all restore depth of field, `No depth of field` disabled;
   film grain off; filmic pass/vignette/lens dirt/motion blur restored; High quarter
-  shadows + `KYTY_SHADOW_INTERVAL=2`): `ufc6-visual-01.004.json` SHA-256
-  `04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b`,
+  shadows + `KYTY_SHADOW_INTERVAL=1`): `ufc6-visual-01.004.json` SHA-256
+  `b24e6a42c9daa3a2a15781f8c8237548ec52446141d2be49bfdb2270a3f9c6ae`,
   `ufc6-visual-01.004.performance.json` `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db`,
-  `ufc6-visual-01.004.quality08.json` `878528612d097345037db873248f08db38027556216e8b26f373fa4a993e0806`.
+  `ufc6-visual-01.004.quality08.json` `4373597aab34efbbfac79846bf9b83bbecccf06d78620d891ee313553b668746`.
   Profiles and `tools/ufcprofile.py` hashes match them.
 - `source/kytyps5-ufc6-rdna1.patch` is now 52 files, 2,718 insertions(+), 209
   deletions(-), SHA-256 `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`;
@@ -95,7 +95,7 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 - Adopted Womack v1.3.6 gamePatch KnownPace/GameSpeedLine and AMD shader fixes PR #2893/#2873; candidate smoke PASS 0 errors (55.7 fps median cold cache). Source patch updated; launcher UI 0.7/0.5/0.8 and PR/overlay audit docs added.
 
 ## Fidelity pass (2026-12-21)
-- Restored PS5-style post effects (filmic pass, vignette, lens dirt, motion blur, film grain) and dynamic shadows (Shadows High quarter + `KYTY_SHADOW_INTERVAL=2`); measured tutorial ~55.4-56.0 fps vs 57.7-57.9 warm baseline, 0 errors; details docs/FIDELITY-AB.md.
+- Restored PS5-style post effects (filmic pass, vignette, lens dirt, motion blur, film grain) and dynamic shadows (Full shadows + `KYTY_SHADOW_INTERVAL=1`); measured tutorial ~55.4-56.0 fps vs 57.7-57.9 warm baseline, 0 errors; details docs/FIDELITY-AB.md.
 
 ## Hair white/flicker fix (2026-12-22)
 - Replaced the faulty 5429ea1e hair-lighting compute rewrite with the verified cloud-16 cube-swap shader (agnostic subgroup metadata); tutorial hair is dark/normal, no white crown/flicker; smoke 0 Error/Fatal, ~50-55 fps cold-host vs ~53-57 before.

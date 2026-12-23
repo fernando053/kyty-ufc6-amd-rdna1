@@ -112,9 +112,9 @@ python tools/release.py --require-clean
       hidden/disabled, no `--hdr`); visual JSONs all restore depth of field (`No depth of field`
       disabled), film grain off, filmic/vignette/lens dirt/motion blur restored, High quarter
       shadows + interval 2 — hashes
-      `04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b` (0.7),
+      `b24e6a42c9daa3a2a15781f8c8237548ec52446141d2be49bfdb2270a3f9c6ae` (0.7),
       `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db` (0.5),
-      `878528612d097345037db873248f08db38027556216e8b26f373fa4a993e0806` (0.8);
+      `4373597aab34efbbfac79846bf9b83bbecccf06d78620d891ee313553b668746` (0.8);
       `KYTY_BC_STORAGE_ALIAS` default on; intro T1/T2 probes remain off/reverted.
 - [ ] Current Release ZIP SHA-256 (2026-12-23): compare the uploaded asset against the release `SHA256SUMS.txt` (hashes are updated on upload; do not hardcode in docs);
       refresh `dist/SHA256SUMS.txt` if anything is rebuilt.

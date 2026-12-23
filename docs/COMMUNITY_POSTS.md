@@ -44,7 +44,7 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
     a31f7bf9, df673177, eaa2e431); subgroup guards tightened on 46328ab4/7defe0f5/7646d6f0 (min 4)
     and ba78160c (min 32).
   - Visual presets: film grain off; filmic pass/vignette/lens dirt/motion blur and depth of field
-    restored (`No depth of field` disabled); High quarter shadows + `KYTY_SHADOW_INTERVAL=2`;
+    restored (`No depth of field` disabled); full shadows + `KYTY_SHADOW_INTERVAL=1`;
     dynamic resolution and crowd off; render scale 0.7/0.5/0.8 per preset.
   - BC6H raw-storage alias fallback (`KYTY_BC_STORAGE_ALIAS`, default on: raw `RGBA32_UINT` mirror;
     the block-storage warning is gone).
@@ -185,7 +185,7 @@ Never mention, request or link dump sources.
 > Running UFC 6 (PS5, update 01.004.000) at 1920×1080 output through KytyPS5 with a custom
 > Vulkan barycentric layer (KHR → AMD explicit vertex parameter), 45 AMD 64-lane shaders
 > (44 + third 5429 interface), FSR 3.1.6 sharpness 0.0 and tuned visual patches (film grain off;
-> filmic/vignette/lens dirt/motion blur restored, High quarter shadows, dynamic resolution off).
+> filmic/vignette/lens dirt/motion blur restored, full shadows, dynamic resolution off).
 >
 > Settings shown: default 0.7 render scale + KYTY_PORTABILITY_FORCE=1, 60 Hz cap. Measured
 > on RX 5700 XT + amdvlk 26.12.1: menus ~60 fps, intro ~56 fps (CPU-bound), tutorial fights

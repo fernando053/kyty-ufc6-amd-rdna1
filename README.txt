@@ -72,8 +72,8 @@ CURRENT BUILD NOTES (2026-12-23)
   HDR-to-SDR tonemap or HDR metadata). Keep SDR output. See docs/HDR-SDR-COLOR-AUDIT.md
   and docs/LAUNCHER-HDR-GUARD.md.
 - Visual presets restore depth of field (No depth of field disabled), filmic pass,
-  vignette, lens dirt and motion blur, and use High quarter shadows +
-  KYTY_SHADOW_INTERVAL=2; film grain and dynamic resolution are off.
+  vignette, lens dirt and motion blur, and use full shadows +
+  KYTY_SHADOW_INTERVAL=1; film grain and dynamic resolution are off.
 - BC6H raw-storage views use a separate raw RGBA32_UINT mirror by default
   (KYTY_BC_STORAGE_ALIAS, default on; leave it on); the block-storage warning is gone.
   See docs/BC6H-STORAGE-FIX.md and docs/BC5-VIEW-AUDIT.md.

@@ -64,7 +64,7 @@
     "KYTY_SAMPLE_DEPTH_CLEAN": "1",
     "KYTY_SAMPLE_GENERAL": "1",
     "KYTY_SHADER_BARRIER_NARROW": "0",
-    "KYTY_SHADOW_INTERVAL": "2",
+    "KYTY_SHADOW_INTERVAL": "1",
     "KYTY_SKIP_SAME_REGS": "1",
     "KYTY_SORT_PREFETCH": "1",
     "KYTY_STAGE_RECORD_FAST": "1",
@@ -91,6 +91,6 @@
     "KYTY_WRITE_DATA_SPLIT": "1"
   },
   "patch_files": {
-    "ufc6-visual-01.004.json": "04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b"
+    "ufc6-visual-01.004.json": "b24e6a42c9daa3a2a15781f8c8237548ec52446141d2be49bfdb2270a3f9c6ae"
   }
 }

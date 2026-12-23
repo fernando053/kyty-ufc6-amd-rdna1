@@ -4392,7 +4392,7 @@ index 159cbbd..71c3fc9 100644
  | Graphics | Upscaling / PS5 Pro | `pro` | Env `KYTY_TRINITY_MODE`, `KYTY_DLSS_DIR` + 21 `ProMods` | No | `[verified]` `launch.c:74-91,187-188` |
  | Graphics | DLSS quality mode | `dlss` | Patch `DLSS: quality mode` (`DLSS_Q[]`) | No | `[verified]` `launch.c:79,86-87` |
 diff --git a/ufc6/launcher/launch.c b/ufc6/launcher/launch.c
-index 5a30c6f..d4bc8df 100644
+index 5a30c6f..dd665d4 100644
 --- a/ufc6/launcher/launch.c
 +++ b/ufc6/launcher/launch.c
 @@ -2,6 +2,9 @@
@@ -4663,7 +4663,7 @@ index 5a30c6f..d4bc8df 100644
 +    Env(L"KYTY_DCE_PLAN_ROOTS_HASHES", L"47e9336dc80f381f,a8faef16ddd2db27");
 +    Env(L"KYTY_PRO_SKIP_SHADERS", L"939730bf775eaf46,4136896e866848ff");
 +    Env(L"KYTY_DEBUG_SKIP_SHADERS", NULL);
-+    Env(L"KYTY_SHADOW_INTERVAL", L"2");
++    Env(L"KYTY_SHADOW_INTERVAL", L"1");
 +    Env(L"KYTY_FSR_SHARPNESS", L"0.0");
 +    Env(L"KYTY_FSR_VERSION", L"3");
 +    if (PathExists(fsrDir)) Env(L"KYTY_FSR_DIR", fsrDir);

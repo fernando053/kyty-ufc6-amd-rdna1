@@ -191,7 +191,19 @@ def check_performance_json_diff():
 
     on_diffs = [d for d in diffs if d[0] and d[0][-1] == "on"]
     name_diffs = [d for d in diffs if d[0] and d[0][-1] == "name"]
-    other_diffs = [d for d in diffs if d[0] and d[0][-1] not in ("on", "name")]
+    # The performance preset intentionally keeps quarter shadows while the default
+    # preset uses full-resolution shadows for better visual quality.
+    shadow_diffs = []
+    other_diffs = []
+    for d in diffs:
+        path = d[0] or ()
+        if path and path[-1] == "enabled" and len(path) >= 2 and isinstance(path[1], int):
+            mod = perf.get("mods", [])[path[1]] if path[0] == "mods" else None
+            if isinstance(mod, dict) and "Shadows quarter" in str(mod.get("name", "")):
+                shadow_diffs.append(d)
+                continue
+        if path and path[-1] not in ("on", "name"):
+            other_diffs.append(d)
     if other_diffs:
         rendered = ", ".join("/".join(map(str, p)) for p, _, _ in other_diffs)
         raise AssertionError(

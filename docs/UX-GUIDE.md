@@ -143,7 +143,7 @@ precarregar-cache.cmd -Profile profiles\default-07.ufcprofile.json -DryRun
 | **0.8** (experimental) | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` (`CDCC4C3F`, valor original) | ~1536x864 + FSR 3.1.6 | Mais nitido | ~49-53 em combate (mais pesado que 0.7; nao e o padrao) |
 
 Os numeros de 0.7 sao com `KYTY_PORTABILITY_FORCE=1` (aplicado pelo launcher e pelo `jogar.ps1`).
-Todos usam fullscreen 1920x1080, FSR 3.1.6 com sharpness 0.0 (RCAS desligado), film grain off, sombras High quarter (`KYTY_SHADOW_INTERVAL=2`), resolucao dinamica desligada e **depth of field restaurado** (`No depth of field` desativado; A/B neutro 55.6 vs 55.3 fps).
+Todos usam fullscreen 1920x1080, FSR 3.1.6 com sharpness 0.0 (RCAS desligado), film grain off, sombras High quarter (`KYTY_SHADOW_INTERVAL=1`), resolucao dinamica desligada e **depth of field restaurado** (`No depth of field` desativado; A/B neutro 55.6 vs 55.3 fps).
 Podes escolher 0.7 ou 0.5 em cada arranque (0.8 experimental via `jogar.ps1 -Quality 0.8`);
 nao precisas de editar ficheiros. Os tres presets incluem o mesmo mod de retarget `Render scale
 fixed 0.5 (retarget 08 -> 0x94E3138)` (o nome refere-se ao patch de retarget, nao a escala
@@ -169,7 +169,7 @@ o que pode causar engasgos/stutter durante alguns minutos. Para reduzir isso:
 3. O script arranca o emulador em modo de pre-carregamento (`KYTY_PRELOAD_ONLY=1`, sem jogar),
    mostra o progresso e guarda a cache. Usa o mesmo modo base e o mesmo patch visual/qualidade
    do arranque normal (`KYTY_TRINITY_MODE=0`, `ufc6-visual-01.004.json` por defeito, par seguro
-   de skips `939730bf775eaf46,4136896e866848ff`, `KYTY_SHADOW_INTERVAL=2`, DCE roots, FSR 3.1.6),
+   de skips `939730bf775eaf46,4136896e866848ff`, `KYTY_SHADOW_INTERVAL=1`, DCE roots, FSR 3.1.6),
    para aquecer a mesma cache de shaders/pipelines. O modo PS5 Pro (`KYTY_TRINITY_MODE=1`) muda
    os hashes de traducao dos shaders e encheria a cache errada, por isso o pre-carregamento mantem
    sempre `0`. Pode demorar alguns minutos; por defeito para ao fim de 300 segundos
@@ -359,7 +359,7 @@ precarregar-cache.cmd -Profile profiles\default-07.ufcprofile.json -DryRun
 | **0.8** (experimental) | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` (`CDCC4C3F`, original value) | ~1536x864 + FSR 3.1.6 | Sharper | ~49-53 in fights (heavier than 0.7; not default) |
 
 The 0.7 numbers are with `KYTY_PORTABILITY_FORCE=1` (applied by both the launcher and `jogar.ps1`).
-All use 1920x1080 fullscreen output, FSR 3.1.6 sharpness 0.0 (RCAS off), film grain off, High quarter shadows (`KYTY_SHADOW_INTERVAL=2`), dynamic resolution off and **depth of field restored** (`No depth of field` disabled; neutral A/B 55.6 vs 55.3 fps).
+All use 1920x1080 fullscreen output, FSR 3.1.6 sharpness 0.0 (RCAS off), film grain off, full shadows (`KYTY_SHADOW_INTERVAL=1`), dynamic resolution off and **depth of field restored** (`No depth of field` disabled; neutral A/B 55.6 vs 55.3 fps).
 You can choose 0.7 or 0.5 on each launch (experimental 0.8 via `jogar.ps1 -Quality 0.8`); no file
 editing needed. All three presets include the same retarget mod `Render scale fixed 0.5
 (retarget 08 -> 0x94E3138)` (its name refers to the retarget patch, not the final scale); the
@@ -384,7 +384,7 @@ cause stutter for a while. To reduce that:
 3. The script starts the emulator in preload-only mode (`KYTY_PRELOAD_ONLY=1`, no gameplay),
    shows progress and saves the cache. It uses the same base mode and visual patch/quality as a
    normal launch (`KYTY_TRINITY_MODE=0`, `ufc6-visual-01.004.json` by default, safe skip pair
-   `939730bf775eaf46,4136896e866848ff`, `KYTY_SHADOW_INTERVAL=2`, DCE roots, FSR 3.1.6) so it
+   `939730bf775eaf46,4136896e866848ff`, `KYTY_SHADOW_INTERVAL=1`, DCE roots, FSR 3.1.6) so it
    warms the same shader/pipeline cache. PS5 Pro mode (`KYTY_TRINITY_MODE=1`) changes shader
    translation hashes and would fill the wrong cache, so prewarm always keeps it at `0`. It can
    take a few minutes; it stops after 300 seconds by default
