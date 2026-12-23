@@ -476,5 +476,5 @@ Confirm in particular:
 
 
 ## Runtime integration (2026-12-23)
-- The hard `EXIT` in `ValidateStorageColorView` was replaced with a one-time warning because the game legitimately creates a BC7/BC5 storage view on a non-storage image (format=143 view=107); the warning is non-fatal and matches legacy behavior while keeping per-format probes and `KYTY_DEBUG_BC_STORAGE`.
+- The hard `EXIT` in `ValidateStorageColorView` was replaced with a one-time warning because the game legitimately creates a BC6H_UFLOAT_BLOCK (143) -> RGBA32_UINT (107) storage block-texel view on a non-storage image (see docs/BC5-VIEW-AUDIT.md; this is not BC5/BC7); the warning is non-fatal and matches legacy behavior while keeping per-format probes and `KYTY_DEBUG_BC_STORAGE`.
 - Candidate built and smoke-tested: all three 5429 interfaces loaded, 0 Error/Fatal, tutorial 59.5-59.6 fps, visual_guard exit 0.
