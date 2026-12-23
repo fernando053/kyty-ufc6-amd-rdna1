@@ -7,7 +7,7 @@
   raw-storage alias fallback); `UFC6-Launcher.exe` = 516,608 B, SHA-256
   `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853` (HDR toggle
   hidden/disabled, `--hdr` stripped, `--selftest` passes). Release ZIP SHA-256
-  `6709f06f6cb59d361bc9e47ffccee1d4087c04954b1f298f90c2e00656473fbf`.
+  See the release asset `SHA256SUMS.txt` for the current ZIP hash (verified at upload).
   Earlier hashes in the entries below (`6c27a5a2…`, `488624ce…`, `d05e01c7…`,
   `4e5394ea…`) are historical.
 - Current visual presets (all restore depth of field, `No depth of field` disabled;

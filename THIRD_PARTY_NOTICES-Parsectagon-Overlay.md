@@ -1,6 +1,6 @@
 # Credits and third-party notices
 
-UFC 6 Actions Overlay is released under **GPL-2.0-only**; see [LICENSE](LICENSE). The installer, overlay, controller hooks, and verification fixtures are supplied as source in this repository and in the full release ZIP.
+UFC 6 Actions Overlay is released under **GPL-2.0-only**; see [LICENSE](LICENSE.txt). The installer, overlay, controller hooks, and verification fixtures are supplied as source in this repository and in the full release ZIP.
 
 ## Vulkan headers
 

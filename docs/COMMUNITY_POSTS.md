@@ -71,7 +71,7 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
 - **Current release artifacts (2026-12-23):** `kyty_emulator.exe` 35,234,816 B SHA-256
   `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe`
   516,608 B SHA-256 `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853`;
-  Release ZIP SHA-256 `6709f06f6cb59d361bc9e47ffccee1d4087c04954b1f298f90c2e00656473fbf`.
+  Release ZIP SHA-256: see the release asset `SHA256SUMS.txt` (updated on upload).
 
 ## Reddit — r/emulation (technical post)
 

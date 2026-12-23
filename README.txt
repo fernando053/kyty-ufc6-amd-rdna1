@@ -138,8 +138,7 @@ LICENSE AND CREDITS
   7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853 (--selftest OK).
   Source patch 52 files, 2,718 insertions(+), 209 deletions(-), SHA-256
   f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29; patched tree
-  commit afe6e52 (source/README.md). Release ZIP SHA-256
-  6709f06f6cb59d361bc9e47ffccee1d4087c04954b1f298f90c2e00656473fbf.
+  commit afe6e52 (source/README.md). Release ZIP SHA-256: verify against the release asset's attached SHA256SUMS.txt (hashes are updated on upload).
 - Project code: GPL-2.0 (LICENSE.txt). Emulator delta source:
   source/kytyps5-ufc6-rdna1.patch; Vulkan layer source:
   rdna1/ufc6_barycentric_layer.cpp.

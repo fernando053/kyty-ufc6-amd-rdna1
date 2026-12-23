@@ -505,7 +505,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## 7. Optimized shaders and `shader_map.json` — provenance pending
 
-- **In the local payload:** `shaders/` contains 44 `.spv` + 44 `.meta` files (gitignored,
+- **In the local payload:** `shaders/` contains 45 `.spv` + 45 `.meta` files (gitignored,
   included in `PAYLOAD`); the `.meta` comments describe rewrites of PS5 shaders for 64-lane
   waves. `shader_map.json` (gitignored, in `PAYLOAD`) contains game CAS paths/offsets/sizes,
   shader hashes/digests and a `meta_b64` metadata field (see `docs/LEGAL-AUDIT.md` §4.5); the

@@ -115,7 +115,7 @@ python tools/release.py --require-clean
       `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db` (0.5),
       `878528612d097345037db873248f08db38027556216e8b26f373fa4a993e0806` (0.8);
       `KYTY_BC_STORAGE_ALIAS` default on; intro T1/T2 probes remain off/reverted.
-- [ ] Current Release ZIP SHA-256 (2026-12-23): `6709f06f6cb59d361bc9e47ffccee1d4087c04954b1f298f90c2e00656473fbf`;
+- [ ] Current Release ZIP SHA-256 (2026-12-23): compare the uploaded asset against the release `SHA256SUMS.txt` (hashes are updated on upload; do not hardcode in docs);
       refresh `dist/SHA256SUMS.txt` if anything is rebuilt.
 - [ ] ZIP verification reports no forbidden game files (e.g. `eboot.bin`, `param.sfo`, `.pfs`,
       `.pkg`, `sce_sys/`, `PPSA23566-app0/`), no logs/caches, no `ufc6_pthread_original.dll` /
