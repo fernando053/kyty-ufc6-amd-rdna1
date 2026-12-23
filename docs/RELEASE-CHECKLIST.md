@@ -83,9 +83,10 @@ Error/Fatal/materialize-failed lines, and reports median/max fps.
       (plus `DOCS-AUDIT`/`LEGAL-AUDIT`/`LIVE-VALIDATION` marked as historical snapshots).
 - [ ] Review and update `THIRD_PARTY_NOTICES-Additional.md`,
       `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`, `CHANGES-Parsectagon-Overlay.txt`,
-      `LICENSE-Parsectagon-Overlay.txt` and runtime license files (`fsr/LICENSE-AMD-FidelityFX.txt`).
-- [ ] Re-check `docs/LEGAL-AUDIT.md` §7/§8 before publishing; address or explicitly carry forward
-      pending legal items (see §7 below).
+      `LICENSE-Parsectagon-Overlay.txt`, `LICENSE-AMD-FidelityFX.txt` (tracked root mirror)
+      and runtime license files (`fsr/LICENSE-AMD-FidelityFX.txt`).
+- [ ] Re-check `docs/LEGAL-AUDIT.md` §10 and `docs/LEGAL-FINAL.md` before publishing; address
+      or explicitly carry forward pending legal items (see §7 below).
 - [ ] Commit all changes before building (see step 1).
 
 ## 5. Build and verify the Release ZIP
@@ -128,8 +129,11 @@ python tools/release.py --require-clean
       GitHub Actions is disabled (account billing lock; workflows are archived in
       `docs/ci-disabled/`). Run `Validar-Repositorio.cmd` (or `tools/validate_all.ps1`) /
       `python tools/release.py --validate-only` locally; attach the **source snapshot**
-      `kyty-ufc6-source-<tag>.zip` + `SHA256SUMS-source.txt` manually if needed (with a note that
-      the full runtime ZIP is local-only). The archived workflow never builds the payload ZIP.
+      referenced by current `source/README.md` (`kytyps5-ufc6-rdna1-source-edfe9314.tar.gz`,
+      commit `edfe9314`, tree `afe6e52c...`) as a release asset if it is not already attached
+      and verify its SHA-256; it is not tracked in Git (removed from the tree by `4fc3eb5`).
+      The archived workflow never builds the payload ZIP. Update this name if the patched tree
+      changes.
 - [ ] Upload the runtime ZIP and checksum from the validated local build:
 
   ```powershell
@@ -152,20 +156,64 @@ python tools/release.py --require-clean
 
 ## 7. Legal pending items (do not silently skip)
 
-Tracked in `docs/LEGAL-AUDIT.md` §7–§8; resolve or explicitly list as known pending before
-redistribution:
+Status as of 2026-12-23: detailed inventory, hashes and evidence are in `docs/LEGAL-AUDIT.md` §10,
+`THIRD_PARTY_NOTICES-Additional.md` (§1–§10) and `docs/LEGAL-FINAL.md`. Notice text/links are in
+place for the runtime/header items below and launcher defaults were re-verified; **external
+permissions and legal decisions remain open** and must not be represented as cleared.
 
-- [ ] AMD FidelityFX license text/version labels cover all shipped DLLs, including
-      `amd_fidelityfx_framegeneration_vk.dll` (or stop shipping it), and align README/notices.
-- [ ] Parsectagon overlay: pin upstream commit/tag, verify source/license coverage for shipped
-      helper binaries (`version.dll`, `winmm.dll`, `ufc6_menu_*.exe`, `ufc6_menu_layer.dll`),
-      and confirm artwork permission for `parsectagon.png`.
-- [ ] PORTHEON/community memory-patch JSON permission/license and provenance of `shaders/`
-      SPIR-V + build scripts, `shader_map.json`, cheat JSONs, screenshots, and naming/trademark
-      usage.
-- [ ] MinGW-w64 winpthreads notice/license (`libwinpthread-1.dll`) and Microsoft Visual C++
-      runtime redistributable terms/notices for `msvcp140*.dll` / `vcruntime140*.dll`.
-- [ ] Khronos Vulkan-Headers notice requirement for the compiled barycentric layer.
-- [ ] Launcher fork defaults (`E:\Games\...`, generic demo user path) and unbuilt/unverified Qt
-      launcher target.
-- [ ] Final legal review of notices/claims in README, CHANGELOG and `docs/LEGAL-AUDIT.md`.
+Notice/link items present (keep these files with the package):
+- [x] MinGW-w64 winpthreads notice: upstream `COPYING` (MIT + Lockless BSD-3-Clause parts) is
+      in `THIRD_PARTY_NOTICES-Additional.md` §1 for the user-supplied original runtime; the
+      shipped `libwinpthread-1.dll` is a 135-export forwarder to `ufc6_pthread_original.*`
+      (original not shipped; forbidden in Release ZIP). Record bridge source/terms and original
+      revision if exact attribution is required.
+- [x] Microsoft Visual C++ runtime: terms summary, EULA link, file list/versions, signatures
+      and SHA-256 hashes are in `THIRD_PARTY_NOTICES-Additional.md` §2 (EULA not reproduced).
+      Confirm the maintainer's licensed Visual Studio basis and unmodified copies before release.
+- [x] Khronos Vulkan-Headers: upstream Apache-2.0 + MIT texts and copyright lines are in
+      `THIRD_PARTY_NOTICES-Additional.md` §3; headers are not bundled. Record the header
+      revision used to build the layer DLL and obtain the legal decision on any compiled-DLL
+      notice obligation / license election.
+- [x] Launcher defaults verified: current source patch and `UFC6-Launcher.exe` contain **no**
+      `E:\Games`; only generic `C:\Users\Demo\...` / `C:\Users\Public` test/demo literals remain
+      (9 wide `C:\Users\` hits in the launcher). `ufc6_menu_config.exe` has 2 wide
+      `C:\Users\PrivateName\...` test-fixture strings ("must never be included"); emulator 0.
+      No personal paths found.
+
+External permission/license/source items still **PENDING** (obtain, remove/withhold, or carry
+as known pending; do not fabricate permission or licenses):
+- [ ] **AMD FidelityFX:** license note and inventory identify all three DLLs and their upstream
+      v2.4.0 match, including `amd_fidelityfx_framegeneration_vk.dll` (`README.md` says shipped
+      but unused; `README.txt` wording "FSR frame generation" under "Not included" needs
+      clarification). Upstream MIT listing vs binary-only default section caveat is unresolved.
+      **Recommendation: withhold/remove the framegeneration DLL from PAYLOAD while FG is
+      disabled**, or confirm AMD's governing terms and include full upstream
+      `docs/license.md` binary-redistribution terms + `3rdpartynotice.md` if kept.
+- [ ] **Parsectagon overlay:** upstream tag `v0.9.97` observed at `6a63c4b1...` is recorded as a
+      reference only; full source is not mirrored; local helper hashes/provenance are in
+      `THIRD_PARTY_NOTICES-Additional.md` §4 (only `ufc6_menu_icons.exe` matches upstream
+      v0.9.97 per `docs/PARSECTAGON-UPGRADE.md`). `ufc6_menu_icons.exe` is a PyInstaller bundle;
+      its `runtime-licenses/` + `THIRD-PARTY-NOTICES.md` are embedded in the bundle, not shipped
+      loose. **Recommendation: withhold/remove unverified helper binaries until pinned source
+      and third-party notices are provided/verified**; confirm artwork permission for
+      `parsectagon.png` (hash matches upstream artwork) — **withhold/replace it unless documented
+      permission is obtained**.
+- [ ] **PORTHEON/community memory-patch JSONs:** no license/permission file for
+      `portheon-patch.json`, `ufc6-visual-01.004*.json` or `ufc6-perf-01.004.json`;
+      `ufc6-cheats-01.004.json` attribution to `Danteh3-lab/kytyps5-2player-patch`
+      (GPL-2.0 metadata observed in project docs) needs license/notice/source confirmation.
+      Obtain permission/license or remove/withhold the affected files.
+- [ ] **Shaders / `shader_map.json`:** lab notes document external `ufc6/lab` sources/hashes
+      (glslang 16.7.0) but no shader source, rewrite scripts/tooling or license is tracked;
+      provenance/rights for the 45 SPIR-V pairs and `shader_map.json` remain unverified.
+      Withhold/remove or document provenance/rights and corresponding source/rebuild path.
+- [ ] **Screenshots/artwork/names:** 14 tracked `docs/media/*.webp` captures lack recorded
+      permission/license and are not covered by GPL-2.0; disclaimers exist in `README.md`,
+      `README.txt`, `SECURITY.md` and `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` but are not
+      permissions. Obtain permission or replace/withhold; complete trademark/naming review.
+- [ ] **Qt launcher target:** optional `src/launcher` target (Qt 6.8.3 `msvc2022_64`) was not
+      built/verified; shipped `UFC6-Launcher.exe` is the `ufc6/launcher` build. Build/verify it
+      with Qt 6.8.3 or mark/document it as unverified/not shipped; fix stale `source/README.md:45`
+      `E:\Games` wording when source/docs edits are allowed.
+- [ ] **Final legal review:** technical notice pass is complete, but maintainer/legal review of
+      the open external items and final wording remains pending. See `docs/LEGAL-FINAL.md`.

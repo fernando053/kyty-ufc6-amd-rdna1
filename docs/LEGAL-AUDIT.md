@@ -13,6 +13,10 @@ contradictory or still to verify; it draws no legal conclusions.
 - Not independently audited: the published GitHub Release ZIP asset (not downloaded or hashed in
   this pass), binary code-signature validity, or upstream GitHub availability/reproducibility
   (no network verification done here).
+- **Update 2026-12-23 (§10 below):** a final local notice/legal pass re-checked the repository
+  files, binary path strings and helper-binary provenance status. §10 supersedes every earlier
+  "remaining/pending/verify" list in this document where they differ; earlier sections are kept
+  as audit history. Consolidated actions/status are also in `docs/LEGAL-FINAL.md`.
 
 Status legend: **OK (present)** · **GAP** (missing/unclear) · **CONTRADICTION** (statements conflict)
 · **VERIFY** (fact to check before/after publication).
@@ -282,10 +286,10 @@ Verified absent from the working folder (search excluding `.git`/`.crush`):
   was not downloaded/verified in this pass (**VERIFY** after publication).
 
 Other content flags:
-- `docs/media/` contains 4 tracked WebP images (`fight.webp`, `settings.webp`,
-  `cinematic.webp`, `cinematic-action.webp`, ~265 KB total) showing UFC 6 gameplay/settings/
-  cinematics, and they are included in the release ZIP via `git ls-files`. These are game
-  imagery (not game binaries); confirm permission/fair-use position and any attribution.
+- `docs/media/` contains 14 tracked WebP images plus `docs/media/README.md` (see §10 and
+  `THIRD_PARTY_NOTICES-Additional.md` §8 for the file list) showing UFC 6 gameplay/settings/
+  cinematics/captures, and they are included in the release ZIP via `git ls-files`. These are
+  game imagery (not game binaries); confirm permission/fair-use position and any attribution.
 - JSON `name` fields use "EA SPORTS UFC 6" and "PORTHEON"; `README.txt`, `README.md`,
   `SECURITY.md` and `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` include non-affiliation
   statements for EA/Sony/PORTHEON/KytyPS5/Microsoft. Review trademark usage in release/README
@@ -569,3 +573,79 @@ factual inventory, not legal clearance; verify items below are still open.
 
 ## Final QA release note (2026-12-23)
 - Launcher binaries contain 9 wide `C:\Users\` demo/Public test literals (no personal identity); emulator contains 0. Remote tag `v1.3.5-AMD-RDNA1` still points to older divergent commit; release assets match `main` `11f258a` and `SHA256SUMS.txt`. See `docs/FINAL-QA-RELEASE.md`.
+
+## 10. Final legal/notice pass (2026-12-23, local verification; supersedes earlier pending lists)
+
+Starting state: Git HEAD `4fc3eb5` ("Keep source snapshot as release asset only"), clean working
+tree. This pass edited only notice/legal documents plus added root `LICENSE-AMD-FidelityFX.txt`
+(mirror of `fsr/LICENSE-AMD-FidelityFX.txt`) and `docs/LEGAL-FINAL.md`; no source/payload/binary/
+config edit, no commit/push, no game launch, no network verification. This remains a factual
+inventory, not legal advice or clearance.
+
+### 10.1 Repository/payload facts re-verified in this pass
+
+- `source/kytyps5-ufc6-rdna1.patch`: 52 files changed, 2,718 insertions(+), 209 deletions(-),
+  SHA-256 `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; `source/README.md`
+  records patched tree commit `edfe931434ceec9b2757a61f0c69f0879d3beae2` / tree
+  `afe6e52c989f2d54aff61f1e3c39eeca1d743d85` and release snapshot asset
+  `kytyps5-ufc6-rdna1-source-edfe9314.tar.gz`. The tar.gz is **not tracked in this repository**
+  (removed from Git by `4fc3eb5`; release-asset availability was not re-verified here).
+- Root payload hashes re-verified: `kyty_emulator.exe` 35,234,816 B SHA-256
+  `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe`
+  516,608 B SHA-256 `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853`;
+  `rdna1/ufc6_barycentric_layer.dll` SHA-256
+  `8d9b50d06c0190e2d15a8de2f4eca63d705e152c719e9252edfeef0122cf1d9e`;
+  `rdna1/ufc6_barycentric_layer.cpp` SHA-256
+  `64e5458e8afb12decf503afcde15fb173e5592ae7938bd05d57305e2a48fdd17`.
+- `LICENSE.txt` and `LICENSE-Parsectagon-Overlay.txt` are identical GPL-2.0 texts (18,429 B,
+  SHA-256 `11c4a8b414a534365f02da7dad9dc3e471d35b15ed31df9d4006fb2a144c4443`).
+  `fsr/LICENSE-AMD-FidelityFX.txt` is 2,397 B SHA-256
+  `a0532bf4b8fb9df3fee122dea822957e2d309414208bada8b6ce03542dfff05e`, still ignored by
+  `.gitignore` rule `/fsr/`; new tracked root mirror `LICENSE-AMD-FidelityFX.txt` is
+  byte-identical (same SHA-256).
+- Payload path scan (ASCII and UTF-16LE, excluding `.git`/`.crush`/`tmp`): `E:\Games` = 0 hits
+  in `UFC6-Launcher.exe`, `kyty_emulator.exe` and the scanned helper/layer DLLs, and absent from
+  the current source patch. Wide `C:\Users\` hits: `UFC6-Launcher.exe` 9 (8 `C:\Users\Demo\...`
+  + 1 `C:\Users\Public...` test/demo literals), `ufc6_menu_config.exe` **2** wide
+  `C:\Users\PrivateName\...` strings that are explicit upstream test fixtures ("must never be
+  included" / "Unrelated private-game-content"), `kyty_emulator.exe` 0, and 0 in
+  `ufc6_menu_icons.exe`, `ufc6_menu_restart.exe`, `ufc6_menu_layer.dll`, `version.dll`,
+  `winmm.dll`, `rdna1/ufc6_barycentric_layer.dll`. No real personal path or identity found;
+  the earlier audit had not recorded the two `ufc6_menu_config.exe` fixture strings.
+- `shaders/` has 45 `.spv` + 45 `.meta`; `shader_map.json` 2,023,648 B SHA-256
+  `222cd1e95534569cedcf7ac1d4627a8455ed5ede982b2be917e57bd1f8eee24e`.
+- `python tools/validate_repo.py` exit 0 (`repo checks ok`) and `python tools/smoke_check.py`
+  exit 0 (5/5 passed; 52 file diffs in source patch) after the notice/doc edits.
+
+### 10.2 Status by §7 checklist item
+
+| Item | Current status | Evidence / references | Remaining action |
+|---|---|---|---|
+| **AMD FidelityFX framegeneration DLL / license labels** | **NOTICE + INVENTORY PRESENT; PENDING external/legal + payload decision** | Three DLLs are byte-identical to upstream FSR SDK v2.4.0 signedbin; loader 1.0.2.4555, upscaler 4.1.2.4555, framegeneration 4.0.2.4555; MIT text in `fsr/LICENSE-AMD-FidelityFX.txt` and root mirror names all three via inventory note; upstream `docs/license.md` lists all three under MIT but has conflicting binary-only default section. `README.md:65` says framegeneration DLL is shipped but unused (FG disabled); `README.txt` ~line 151 lists "FSR frame generation" under "Not included". | Confirm with AMD which terms govern the three DLLs and whether upstream binary-redistribution text/`3rdpartynotice.md` must accompany them. **Recommendation: withhold/remove `fsr/amd_fidelityfx_framegeneration_vk.dll` from PAYLOAD** while frame generation is disabled until confirmed/needed; if kept include full upstream terms. Clarify `README.txt` wording (README not edited in this pass). |
+| **Parsectagon helper binaries, upstream pin, artwork** | **NOTICE UPDATED; PENDING external/upstream (recommend withhold/replace)** | Upstream public GPL-2.0 repo; tag `v0.9.97` observed at `6a63c4b12afcecded3fbce03427c117afcd7847f`; local helper hashes/provenance table in `THIRD_PARTY_NOTICES-Additional.md` §4; only `ufc6_menu_icons.exe` (`522a3827...`) matches upstream v0.9.97 per `docs/PARSECTAGON-UPGRADE.md`; `version.dll`, `winmm.dll`, `ufc6_menu_layer.dll`, `ufc6_menu_config.exe`, `ufc6_menu_restart.exe` differ/local rebuilds with no pinned source; `ufc6_menu_icons.exe` is a PyInstaller bundle with `runtime-licenses\...` TOC entries but loose notices (`THIRD-PARTY-NOTICES.md`, `runtime-licenses/`) are absent; `parsectagon.png` hash `9d2e1e29...` matches upstream artwork and has no recorded permission. `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` now scopes upstream-only paths. | Pin verified upstream source/revision and mirror/attach matching source + required third-party notices, or obtain permission; **withhold/remove unverified helper binaries and `parsectagon.png` from redistribution** until resolved. Artwork permission is external (do not assume GPL-2.0 covers it). |
+| **PORTHEON/community JSON permission, shader SPIR-V provenance, `shader_map.json`, screenshots, naming** | **PENDING external permission/rights** | `portheon-patch.json` credits PORTHEON, no license/permission file; `ufc6-visual-01.004*.json` credits REA/Ghidra + portheon analog ports, no license; `ufc6-cheats-01.004.json` / `ufc6-perf-01.004.json` credit Kyty 2P session; `docs/UPSTREAM-RADAR.md` identifies `Danteh3-lab/kytyps5-2player-patch` (GPL-2.0 metadata observed) as cheats/pace origin (attribution added in notice §6, not a license copy). Shaders: lab notes reference external `ufc6/lab` sources/glslang 16.7.0 but no shader source/scripts/license tracked; `shader_map.json` has game CAS metadata. 14 tracked `docs/media/*.webp` screenshots listed in notice §8; non-affiliation now in `README.md`, `README.txt`, `SECURITY.md`, overlay notice. | Obtain permission/license and publish corresponding source/rebuild path or **remove/withhold the affected files**; confirm Danteh3-lab GPL-2.0 notice/source obligations for derived cheats; review trademarks/naming; do not represent disclaimers as permission. |
+| **MinGW-w64 winpthreads + MSVC runtime notices** | **NOTICE TEXT/LINKS PRESENT; winpthreads bridge provenance + MSVC licensing basis PENDING** | `THIRD_PARTY_NOTICES-Additional.md` §1 reproduces winpthreads COPYING (MIT + Lockless BSD-3-Clause); shipped `libwinpthread-1.dll` (236,544 B SHA-256 `2e5a66b3...`) is a 135-export forwarder to `ufc6_pthread_original.*` (original not shipped, local copy 90,084 B `78ebbc14...` forbidden in ZIP). §2 lists five MSVC DLLs 14.44.35211.0, SHA-256 hashes, signatures, Microsoft Learn rules and EULA link (EULA not reproduced). | Verify/record bridge source/terms and original winpthreads revision if exact attribution required; confirm maintainer's licensed Visual Studio basis, unmodified copies and any notice requirement for the five MSVC DLLs. |
+| **Khronos Vulkan-Headers notice** | **TEXTS PRESENT; header revision/license election/obligation PENDING** | §3 reproduces upstream Apache-2.0 and MIT texts and copyright lines; headers are not redistributed; build comment shows only `clang ... -I<vulkan-headers>/include`; layer DLL/source hashes in §10.1; `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` upstream `vendor/vulkan-headers` path is not present. | Record exact header revision used to build the layer, decide which offered license was relied on, and obtain legal decision on notice obligation for the compiled DLL. |
+| **Launcher defaults / Qt target** | **DEFAULTS VERIFIED; Qt target PENDING/unverified** | Current patch has no `E:\Games`; `LaunchDetectDefaultPaths` probes `%USERPROFILE%\Games\UFC 6` and leaves empty if absent; `C:\Users\Demo\...`/`C:\Users\Public` literals remain in source patch/binary only as demo/test data; `ufc6_menu_config.exe` has 2 `C:\Users\PrivateName\...` test fixtures. `source/BUILD-VERIFICATION.md` and `source/README.md`: Qt 6.8.3 `src/launcher` target was not built (Qt SDK absent); shipped `UFC6-Launcher.exe` is the `ufc6/launcher` build. `source/README.md:45` still refers to hardcoded `E:\Games` in upstream fork (stale vs current patch). | Optional cleanup: replace demo/test literals with generic placeholders and fix stale `source/README.md` wording; either build/verify the optional Qt `src/launcher` target with Qt 6.8.3 or mark/document it as unverified/not shipped. |
+| **Final legal review of notices/claims** | **TECHNICAL PASS DONE; EXTERNAL LEGAL REVIEW PENDING** | `THIRD_PARTY_NOTICES-Additional.md`, `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`, `docs/RELEASE-CHECKLIST.md` §7, this §10, `docs/LEGAL-FINAL.md`. | Maintainer/legal review of the open external items above and any final wording; no legal clearance is asserted here. |
+
+### 10.3 Changed in this pass
+
+- `THIRD_PARTY_NOTICES-Additional.md`: current hash/forwarder facts (§1), MSVC hash/status (§2),
+  Khronos status (§3), Parsectagon pin/helper table/PyInstaller notice gap/recommendation (§4),
+  AMD root mirror/framegeneration recommendation/status (§5), PORTHEON/Danteh3-lab attribution
+  and pending status (§6), shader lab-notes detail and pending status (§7), 14-image list,
+  updated disclaimers/artwork pending status (§8), consolidated §10.
+- `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`: added local scope note; clarified upstream-only
+  paths, source availability/pin observation, local forwarder/bridge, PyInstaller helper notice
+  gap and artwork permission status.
+- `LICENSE-AMD-FidelityFX.txt`: new tracked root mirror of `fsr/LICENSE-AMD-FidelityFX.txt`.
+- `docs/RELEASE-CHECKLIST.md`: §7 status/checkboxes updated; §6 source-snapshot asset wording
+  aligned with current `source/README.md`.
+- `docs/LEGAL-FINAL.md`: concise final report of verified facts, changes and pending external
+  actions.
+- Deliberately left untouched: `README.md`/`README.txt`/`source/README.md` (stale framegen /
+  `E:\Games` wording noted above), `.gitignore`, `tools/build-release.py`, `tools/release.py`,
+  payload binaries/DLLs/JSONs/shaders, `fsr/LICENSE-AMD-FidelityFX.txt` content itself (root
+  mirror added instead), game/media files. Release ZIP was not rebuilt (commit/tag/upload were
+  out of scope); rebuild and re-verify after these notice edits are committed.

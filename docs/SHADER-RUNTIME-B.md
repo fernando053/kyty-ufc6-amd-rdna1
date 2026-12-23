@@ -373,3 +373,7 @@ Common pass criteria for every candidate:
 
 ## Runtime adoption (2026-12-23)
 - `5f131363` and `683ae5d7` upgraded in shipped payload after 260s smoke: both `shader-replace` lines loaded (5f131363 subgroup 32, 683ae5d7 subgroup 0), 0 Error/Fatal, visual_guard clean, tutorial ~55-57 fps (median 52.9 vs 53.5 baseline).
+
+
+## 32-lane candidates test (2026-12-23)
+- Compiled 935361a7/d50a4cc1 candidates and tested with `required_subgroup=32`: both loaded (`subgroup 32`), 0 Error/Fatal, smoke PASS, but tutorial dropped to ~50-51 fps (median 46.1 vs ~53 baseline). Reverted to previous 64-meta versions; keep held pending a dedicated perf/visual A/B.

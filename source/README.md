@@ -42,7 +42,7 @@ git apply ../source/kytyps5-ufc6-rdna1.patch
 `source/build.ps1 -Source <checked-out-tree>` imports `vcvars64.bat`, requires Ninja and builds
 `kyty_emulator` with clang-cl; add `-QtRoot <Qt-msvc2022_64> -WithLauncher` on a machine with Qt 6.8
 to also build the Qt launcher. Use `-DryRun` to print commands without building. The verification
-build log is in `BUILD-VERIFICATION.md`; hardcoded `E:\Games\...` launcher paths in the upstream
+build log is in `BUILD-VERIFICATION.md`; hardcoded `<game-folder>\...` launcher paths in the upstream
 fork are maintainer defaults, not used by `jogar.ps1`.
 
 License: GPL-2.0, same as the upstream project (`../LICENSE.txt`). If you redistribute the binary,
