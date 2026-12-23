@@ -37,7 +37,7 @@ O `0.8` experimental (`ufc6-visual-01.004.quality08.json`) pode ser gerado com
   "schema": "ufcprofile/v1",
   "metadata": {
     "name": "default-07",
-    "author": "UFC6-Kyty-v1.3.4-AMD contributors",
+    "author": "UFC6-Kyty-v1.3.5-AMD-RDNA1 contributors",
     "description": "Perfil AMD RDNA1 para render scale 0.7.",
     "target_gpu": "AMD RDNA1 (RX 5600/5700)",
     "game_version": "01.004.000",
@@ -53,7 +53,7 @@ O `0.8` experimental (`ufc6-visual-01.004.quality08.json`) pode ser gerado com
     "KYTY_PRO_SKIP_SHADERS": "939730bf775eaf46,4136896e866848ff"
   },
   "patch_files": {
-    "ufc6-visual-01.004.json": "5a09131887f2aa1157123a92d6283223a26a0d677a88ec0b443a48e2aca45ab9"
+    "ufc6-visual-01.004.json": "04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b"
   }
 }
 ```

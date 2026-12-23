@@ -174,7 +174,7 @@ Notas:
 ### 4. Testes feitos nesta entrega
 
 - `python tools/creator_card.py --selftest` &rarr; `selftest ok (...)` (Pillow 12.3.0, Python 3.14).
-- Parser AST do PowerShell (mesmo método do CI) em `Instalar-UFC6-AMD.ps1` &rarr; sem erros.
+- Parser AST do PowerShell (mesmo metodo do `Validar-Repositorio.cmd`/validacao local) em `Instalar-UFC6-AMD.ps1` &rarr; sem erros.
 - `Instalar-UFC6-AMD.ps1 -DryRun` na pasta do repositório &rarr; runtime OK, código `0`.
 - `-DryRun -CheckUpdate -CreateShortcut -CleanCaches` e `-DryRun -Uninstall -CleanCaches` &rarr;
   planos impressos, sem alterações nem rede.
@@ -354,7 +354,7 @@ Notes:
 ### 4. Tests run for this change
 
 - `python tools/creator_card.py --selftest` &rarr; `selftest ok (...)` (Pillow 12.3.0, Python 3.14).
-- PowerShell AST parse (same approach as CI) on `Instalar-UFC6-AMD.ps1` &rarr; no errors.
+- PowerShell AST parse (same approach as `Validar-Repositorio.cmd`/local validation) on `Instalar-UFC6-AMD.ps1` &rarr; no errors.
 - `Instalar-UFC6-AMD.ps1 -DryRun` in the repository folder &rarr; runtime OK, exit `0`.
 - `-DryRun -CheckUpdate -CreateShortcut -CleanCaches` and `-DryRun -Uninstall -CleanCaches` &rarr;
   plans printed, no changes, no network.

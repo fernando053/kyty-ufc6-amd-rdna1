@@ -2,7 +2,7 @@
   "schema": "ufcprofile/v1",
   "metadata": {
     "name": "fast-05",
-    "author": "UFC6-Kyty-v1.3.4-AMD contributors",
+    "author": "UFC6-Kyty-v1.3.5-AMD-RDNA1 contributors",
     "description": "Performance AMD RDNA1 profile matching jogar.ps1 -Quality 0.5: same tuned AMD environment with render scale 0.5 performance visual patch.",
     "target_gpu": "AMD RDNA1 (RX 5600/5700)",
     "game_version": "01.004.000",

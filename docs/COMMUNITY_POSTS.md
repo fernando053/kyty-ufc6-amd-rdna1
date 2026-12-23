@@ -39,7 +39,10 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
 - **What's included:**
   - RDNA1 Vulkan layer (KHR fragment-shader barycentrics → AMD explicit vertex parameter),
     source in `rdna1/`.
-  - 44 precompiled 64-lane wave shaders + `shader_map.json`.
+  - 45 precompiled 64-lane wave shaders (44 original + the third 5429ea1e interface) + `shader_map.json`.
+  - Visual presets: film grain off; filmic pass/vignette/lens dirt/motion blur restored; High quarter
+    shadows + `KYTY_SHADOW_INTERVAL=2`; dynamic resolution, depth of field and crowd off; render scale
+    0.7/0.5/0.8 per preset.
   - FSR 3.1.6 upscaling and three visual presets (0.7 default, 0.5 fast/soft, 0.8
     experimental). FSR frame generation and PS5 Pro/Trinity mode are disabled.
   - Rebuilt `UFC6-Launcher.exe`: applies the tuned AMD profile natively and exposes
@@ -60,7 +63,7 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
 
 ## Reddit — r/emulation (technical post)
 
-**Title:** `KytyPS5 UFC 6 on AMD RDNA1 (RX 5700 XT): Vulkan barycentric layer, 44 wave64 shaders, FSR 3.1.6`
+**Title:** `KytyPS5 UFC 6 on AMD RDNA1 (RX 5700 XT): Vulkan barycentric layer, 45 wave64 shaders, FSR 3.1.6`
 
 **Body:**
 
@@ -68,7 +71,7 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
 > emulator path needed `VK_KHR_fragment_shader_barycentric`, which the AMD proprietary
 > driver does not expose, so I added an implicit Vulkan layer that rewrites those SPIR-V
 > modules to `VK_AMD_shader_explicit_vertex_parameter` (plus narrow amdvlk driver guards).
-> The package also includes 44 precompiled 64-lane wave shaders, FSR 3.1.6 sharpness 0.0,
+> The package also includes 45 precompiled 64-lane wave shaders (44 original + third 5429 interface), FSR 3.1.6 sharpness 0.0,
 > tuned visual patches (filmic/vignette/lens dirt/motion blur restored, film grain off, dynamic res off) and a cache-prewarm script.
 >
 > Tested on RX 5700 XT + amdvlk 26.12.1, Ryzen 5 5600, 16 GB, 1920×1080 fullscreen:
@@ -102,7 +105,7 @@ dump" — never post links or offers.
 > Hobby project for RDNA1 owners: the emulator path for UFC 6 required
 > `VK_KHR_fragment_shader_barycentric`, which the AMD driver doesn't expose. I wrote an
 > implicit Vulkan layer that rewrites those SPIR-V modules to
-> `VK_AMD_shader_explicit_vertex_parameter`, added 44 AMD 64-lane optimized shaders and
+> `VK_AMD_shader_explicit_vertex_parameter`, added 45 AMD 64-lane optimized shaders (44 original + third 5429 interface) and
 > tuned the settings (0.7 render scale + FSR 3.1.6 sharpness 0.0).
 >
 > Measured on an RX 5700 XT + amdvlk 26.12.1 at 1920×1080 output: menus ~60 fps, intro
@@ -148,13 +151,13 @@ Never mention, request or link dump sources.
 
 **Short version (fits the 280-character limit):**
 
-> UFC 6 at 1080p on a 2019 RX 5700 XT (RDNA1) via KytyPS5: Vulkan layer, 44 wave64 shaders, FSR 3.1.6. ~59.5 median/60 mean fps fights, ~56 intro, 60 menus. Launcher+wrapper+Otimizar-Jogar. BYO dump, no game files: https://github.com/fernando053/kyty-ufc6-amd-rdna1 #UFC6 #AMD
+> UFC 6 at 1080p on a 2019 RX 5700 XT (RDNA1) via KytyPS5: Vulkan layer, 45 wave64 shaders, FSR 3.1.6. ~59.5 median/60 mean fps fights, ~56 intro, 60 menus. Launcher+wrapper+Otimizar-Jogar. BYO dump, no game files: https://github.com/fernando053/kyty-ufc6-amd-rdna1 #UFC6 #AMD
 
 **Longer version (Threads/Mastodon/X Premium):**
 
 > UFC 6 (PS5, update 01.004.000) running at 1080p on a 2019 AMD RX 5700 XT (RDNA1) via
 > KytyPS5. Added a Vulkan barycentric layer that rewrites KHR barycentrics to AMD explicit
-> vertex parameters, 44 wave64 optimized shaders, FSR 3.1.6 and tuned visual presets.
+> vertex parameters, 45 wave64 optimized shaders (44 original + third 5429 interface), FSR 3.1.6 and tuned visual presets.
 > Default 0.7 + FORCE: ~59.5 fps median / 60 mean in fights, ~56 intro, 60 menus.
 > Experimental 0.8: ~49–53 fps in one run. Rebuilt launcher applies the AMD profile natively
 > with a 0.7/0.5/0.8 visual quality selector; wrapper and one-click Otimizar-Jogar helper
@@ -168,8 +171,9 @@ Never mention, request or link dump sources.
 > **UFC 6 on PC on a 2019 RX 5700 XT (RDNA1) via KytyPS5 — RDNA1 community build**
 >
 > Running UFC 6 (PS5, update 01.004.000) at 1920×1080 output through KytyPS5 with a custom
-> Vulkan barycentric layer (KHR → AMD explicit vertex parameter), 44 AMD 64-lane shaders,
-> FSR 3.1.6 sharpness 0.0 and tuned visual patches (post-fx off, dynamic resolution off).
+> Vulkan barycentric layer (KHR → AMD explicit vertex parameter), 45 AMD 64-lane shaders
+> (44 + third 5429 interface), FSR 3.1.6 sharpness 0.0 and tuned visual patches (film grain off;
+> filmic/vignette/lens dirt/motion blur restored, High quarter shadows, dynamic resolution off).
 >
 > Settings shown: default 0.7 render scale + KYTY_PORTABILITY_FORCE=1, 60 Hz cap. Measured
 > on RX 5700 XT + amdvlk 26.12.1: menus ~60 fps, intro ~56 fps (CPU-bound), tutorial fights
@@ -192,8 +196,8 @@ Never mention, request or link dump sources.
 ## Discord / forum blurb
 
 > **UFC 6 on AMD RDNA1 (KytyPS5) — public release for RX 5600/5700/5700 XT**
-> RDNA1 build with a Vulkan barycentric layer (KHR → AMD explicit vertex parameter), 44
-> AMD 64-lane shaders, FSR 3.1.6 and visual presets (0.7 default / 0.5 faster-softer / 0.8
+> RDNA1 build with a Vulkan barycentric layer (KHR → AMD explicit vertex parameter), 45
+> AMD 64-lane shaders (44 original + third 5429 interface), FSR 3.1.6 and visual presets (0.7 default / 0.5 faster-softer / 0.8
 > experimental). On RX 5700 XT + amdvlk 26.12.1 at 1080p output: ~60 fps menus, ~56 fps
 > intro, ~59.5 fps median / 60.0 mean in tutorial fights with default 0.7 +
 > `KYTY_PORTABILITY_FORCE=1`; experimental 0.8 measured ~49–53 fps in one tutorial run.

@@ -2,7 +2,8 @@
 
 Date: 2026-12-23. Scope: static source work in the source clone
 `<source-clone>`
-(branch `integration/amd-prs-bundle`, base local HEAD `554b8f65`). No build, no game launch,
+(branch `integration/amd-prs-bundle`, base local HEAD `554b8f65` at analysis time; current
+`source/README.md` patched tree is `e6f7b413…`). No build, no game launch,
 no commit/push. Only these files were edited by this task:
 
 - `src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp`

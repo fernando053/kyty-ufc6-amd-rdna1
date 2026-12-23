@@ -5,7 +5,8 @@ diagnostics, plus this document in the release repository. No build, no game lau
 commit/push, no `.crush`/payload access.
 
 Source clone: `<source-clone>`
-(branch `integration/amd-prs-bundle`, HEAD `554b8f6`).
+(branch `integration/amd-prs-bundle`, HEAD `554b8f6` at analysis time; current `source/README.md`
+patched tree is `e6f7b413…`).
 Release repository: `<repo>`.
 
 Files edited by this task (all in the source clone unless noted):

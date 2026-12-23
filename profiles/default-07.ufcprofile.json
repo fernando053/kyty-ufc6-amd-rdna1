@@ -2,7 +2,7 @@
   "schema": "ufcprofile/v1",
   "metadata": {
     "name": "default-07",
-    "author": "UFC6-Kyty-v1.3.4-AMD contributors",
+    "author": "UFC6-Kyty-v1.3.5-AMD-RDNA1 contributors",
     "description": "Default AMD RDNA1 profile matching jogar.ps1 -Quality 0.7: tuned AMD switches, FSR 3, DCE plan roots, approved safe shader-skip pair and render scale 0.7.",
     "target_gpu": "AMD RDNA1 (RX 5600/5700)",
     "game_version": "01.004.000",

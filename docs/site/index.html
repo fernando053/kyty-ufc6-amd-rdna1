@@ -84,7 +84,7 @@
           <span>fps in tutorial fights at 0.7 + FORCE (mean 60.0)</span>
         </div>
         <div class="stat">
-          <strong>44 shader pairs</strong>
+          <strong>45 shader pairs</strong>
           <span>precompiled SPIR-V + .meta tuned for 64-lane AMD waves</span>
         </div>
         <div class="stat">
@@ -116,7 +116,7 @@
           <article class="card">
             <span class="card-kicker">Shaders</span>
             <h3>AMD wave64 shader set</h3>
-            <p><code>shaders/</code> contains 44 optimized SPIR-V + <code>.meta</code> pairs for 64-lane waves. They are loaded through <code>KYTY_SHADER_REPLACE</code> and matched with <code>shader_map.json</code>. Do not mix them with NVIDIA or main-build shader sets.</p>
+            <p><code>shaders/</code> contains 45 optimized SPIR-V + <code>.meta</code> pairs (44 original + the third <code>5429ea1e</code> interface <code>f3bbb940ab64083b</code>) for 64-lane waves. They are loaded through <code>KYTY_SHADER_REPLACE</code> and matched with <code>shader_map.json</code>. Do not mix them with NVIDIA or main-build shader sets.</p>
           </article>
 
           <article class="card">
@@ -134,7 +134,7 @@
           <article class="card">
             <span class="card-kicker">Visual patches</span>
             <h3>Three render presets</h3>
-            <p><code>ufc6-visual-01.004.json</code> is the sharper 0.7 default; <code>.performance.json</code> is the softer, faster 0.5; <code>.quality08.json</code> is the experimental 0.8. All disable dynamic resolution, motion blur, film grain, vignette, depth of field, lens dirt and crowd rendering.</p>
+            <p><code>ufc6-visual-01.004.json</code> is the sharper 0.7 default; <code>.performance.json</code> is the softer, faster 0.5; <code>.quality08.json</code> is the experimental 0.8. All disable dynamic resolution, film grain, crowd rendering; restore the filmic pass, vignette, lens dirt, motion blur and High quarter shadows; and set the fixed render scale for the chosen preset.</p>
           </article>
 
           <article class="card">
@@ -215,6 +215,8 @@
               <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/PERF-AB-RESULTS.md">docs/PERF-AB-RESULTS.md</a> &mdash; A/B methodology and results</li>
               <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/KNOWN_ISSUES.md">docs/KNOWN_ISSUES.md</a> &mdash; known limits</li>
               <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/ROADMAP.md">docs/ROADMAP.md</a> &mdash; next performance work</li>
+              <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/FAQ.md">docs/FAQ.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/FIDELITY-AB.md">docs/FIDELITY-AB.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/HAIR-FIDELITY-ANALYSIS.md">docs/HAIR-FIDELITY-ANALYSIS.md</a></li>
+              <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LIVE-VALIDATION.md">docs/LIVE-VALIDATION.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/RELEASE-CHECKLIST.md">docs/RELEASE-CHECKLIST.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/ci-disabled/README.md">docs/ci-disabled/README.md</a></li>
             </ul>
             <p class="small muted">No performance number is guaranteed for your machine; other GPUs and drivers are untested.</p>
           </div>

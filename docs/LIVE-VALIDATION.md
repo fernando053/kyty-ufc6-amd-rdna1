@@ -83,9 +83,11 @@ either run.
 
 ## 2. Native launcher quality selector (`UFC6-Launcher.exe`)
 
-Artifact checked: `<repo>/UFC6-Launcher.exe`, 516,608 bytes, SHA-256
+Artifact checked (2026-12-21 snapshot): `<repo>/UFC6-Launcher.exe`, 516,608 bytes, SHA-256
 `6231e1a3f6376d67d106f62a81716a0b71478f85d40b10a88e0b46f7188b6de2` (matches
-`source/LAUNCHER-UI-REPORT.md`).
+`source/LAUNCHER-UI-REPORT.md`). The launcher has since been rebuilt; the current root
+`UFC6-Launcher.exe` is 516,608 bytes, SHA-256
+`4e5394ea1b8b42f6d7b9b29ff5e0e3b736f6f07795c8cb7a5397c0e16f6ebfef`.
 
 ### Self-test
 
@@ -183,8 +185,9 @@ Not run behaviourally (root exe was not swapped). Recorded metadata only:
 
 | File | Size | SHA-256 | Env/marker strings |
 |---|---|---|---|
-| `<repo>\kyty_emulator.exe` (root, clean rebuild) | 35,165,184 | `6c27a5a226a5f65237123aa802e05a4b065c9bc3e0bcc6c08f9f22315674d006` | all three env names and marker strings present |
-| `<temp>\kyty_emulator.root-old.exe` (backup) | 35,173,376 | `35c5c86408bb323bb054e7649175bd698b46538da41ece1e58cd11f4dd7051b4` | all three env names and marker strings present |
+| `<repo>\kyty_emulator.exe` (root, clean rebuild at validation time — historical snapshot) | 35,165,184 | `6c27a5a226a5f65237123aa802e05a4b065c9bc3e0bcc6c08f9f22315674d006` | all three env names and marker strings present |
+| `<temp>\kyty_emulator.root-old.exe` (backup at validation time — historical snapshot) | 35,173,376 | `35c5c86408bb323bb054e7649175bd698b46538da41ece1e58cd11f4dd7051b4` | all three env names and marker strings present |
+| Current root `kyty_emulator.exe` (after later rebuilds) | 35,228,160 | `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed` | not part of the 2026-12-21 validation run; see CHANGELOG |
 
 No startup or tutorial fps comparison against the old backup was made; doing so would require
 launching the backup with the full shipped env/argument set or swapping the root exe, which was left

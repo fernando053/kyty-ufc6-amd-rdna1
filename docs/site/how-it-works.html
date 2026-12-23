@@ -69,7 +69,7 @@
           </li>
           <li>
             <strong>AMD driver + wave64 shaders</strong>
-            amdvlk executes the rewritten shaders and the 44 optimized 64-lane replacements loaded via <code>KYTY_SHADER_REPLACE</code>.
+            amdvlk executes the rewritten shaders and the 45 optimized 64-lane replacements (44 original + third 5429 interface) loaded via <code>KYTY_SHADER_REPLACE</code>.
           </li>
           <li>
             <strong>FSR 3.1.6 &rarr; 1080p</strong>
@@ -81,17 +81,17 @@
           <article class="card">
             <span class="card-kicker">Stage 2</span>
             <h3>Emulator fixes</h3>
-            <p>The clean rebuild adds an image-release/clean-read fallback and SRT materialization fixes that remove white-hair/flicker artifacts in fights, plus DCE plan-roots handling for the missing-shorts shaders. The full delta is in <code>source/kytyps5-ufc6-rdna1.patch</code> (42 files, ~1287 lines) against upstream <code>Womack1127/KytyPS5-UFC6</code> base <code>5a09ff29d6ecac072c028e9270c2e247c8cf3e7e</code>.</p>
+            <p>The clean rebuild adds an image-release/clean-read fallback and SRT materialization fixes that remove white-hair/flicker artifacts in fights, plus DCE plan-roots handling for the missing-shorts shaders. The full delta is in <code>source/kytyps5-ufc6-rdna1.patch</code> (50 files, 2451 insertions(+), 191 deletions(-)) against upstream <code>Womack1127/KytyPS5-UFC6</code> base <code>5a09ff29d6ecac072c028e9270c2e247c8cf3e7e</code>.</p>
           </article>
           <article class="card">
             <span class="card-kicker">Stage 4</span>
             <h3>Wave64 shader set</h3>
-            <p><code>shaders/</code> holds 44 optimized SPIR-V modules with matching <code>.meta</code> files built for 64-lane waves, keyed through <code>shader_map.json</code>. Only the two safe post-process skips (<code>939730bf775eaf46,4136896e866848ff</code>) are applied; hair (<code>5429ea1e</code>) and SSS (<code>0df40019</code>) compute shaders must stay enabled.</p>
+            <p><code>shaders/</code> holds 45 optimized SPIR-V modules (44 original + the third <code>5429ea1e</code> interface <code>f3bbb940ab64083b</code>) with matching <code>.meta</code> files built for 64-lane waves, keyed through <code>shader_map.json</code>. Only the two safe post-process skips (<code>939730bf775eaf46,4136896e866848ff</code>) are applied; hair (<code>5429ea1e</code>) and SSS (<code>0df40019</code>) compute shaders must stay enabled. The shipped <code>5429ea1e</code> files already attenuate the white glint (x0.25) and R lobe (x0.5), and the fixed <code>r20b-fixed</code> skin shaders <code>2398a94b</code>/<code>72122c80</code> are included.</p>
           </article>
           <article class="card">
             <span class="card-kicker">Stage 5</span>
             <h3>FSR 3.1.6 + visual patch</h3>
-            <p><code>fsr/</code> provides the AMD FidelityFX runtime (<code>KYTY_FSR_VERSION=3</code>, sharpness 0.0). The visual JSON disables dynamic resolution, film grain, depth of field and crowd rendering; restores filmic pass, vignette, lens dirt, motion blur and High quarter shadows; and sets the fixed render scale for the chosen preset (0.7 / 0.5 / experimental 0.8).</p>
+            <p><code>fsr/</code> provides the AMD FidelityFX runtime (<code>KYTY_FSR_VERSION=3</code>, sharpness 0.0). The visual JSON disables dynamic resolution, film grain, crowd rendering; restores filmic pass, vignette, lens dirt, motion blur and High quarter shadows; and sets the fixed render scale for the chosen preset (0.7 / 0.5 / experimental 0.8).</p>
           </article>
         </div>
       </div>
@@ -334,7 +334,7 @@ OpDecorate %bary BuiltIn BaryCoordSmoothAMD  ; 4995, %bary is vec2 (w1, w2)
           <div class="card">
             <h3>What is published</h3>
             <ul>
-              <li><strong>Emulator delta:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/source/kytyps5-ufc6-rdna1.patch">source/kytyps5-ufc6-rdna1.patch</a> &mdash; 42 files, ~1287 insertions against upstream <code>Womack1127/KytyPS5-UFC6</code> commit <code>5a09ff29d6ecac072c028e9270c2e247c8cf3e7e</code> (v1.3.5-testing3 base; patched tree <code>dbe90d01c2ea9e83bb231df9da4ba70b6b73742d</code>). Build notes: <code>source/README.md</code> and <code>source/build.ps1</code>.</li>
+              <li><strong>Emulator delta:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/source/kytyps5-ufc6-rdna1.patch">source/kytyps5-ufc6-rdna1.patch</a> &mdash; 50 files, 2451 insertions(+), 191 deletions(-) against upstream <code>Womack1127/KytyPS5-UFC6</code> commit <code>5a09ff29d6ecac072c028e9270c2e247c8cf3e7e</code> (v1.3.5-testing3 base; patched tree <code>e6f7b413995362b7dace9700a588ff83a7cd2ee8</code>). Build notes: <code>source/README.md</code> and <code>source/build.ps1</code>.</li>
               <li><strong>Vulkan layer:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/rdna1/ufc6_barycentric_layer.cpp">rdna1/ufc6_barycentric_layer.cpp</a> + manifest + <code>.def</code> (GPL-2.0-only).</li>
               <li><strong>Configs &amp; scripts:</strong> visual/perf JSONs, <code>jogar.ps1</code>, <code>precarregar-cache.ps1</code>, <code>UFC6-Launcher</code> sources/notes, <code>Instalar-UFC6-AMD.ps1</code>, <code>tools/creator_card.py</code>.</li>
               <li><strong>Runtime payload:</strong> emulator EXE, layer DLL, <code>shaders/</code>, <code>fsr/</code>, <code>shader_map.json</code> and overlay helpers live in the GitHub Release ZIP, built from the tracked configs/scripts plus the patch above.</li>

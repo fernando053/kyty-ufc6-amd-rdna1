@@ -4,8 +4,10 @@ Scope: factual inventory of the repository and the local extracted runtime paylo
 project's own licensing/notice statements. This document lists what is present, missing,
 contradictory or still to verify; it draws no legal conclusions.
 
-- Audited repository state: Git HEAD `4753a57` ("ci: initialize PowerShell parser error variable"),
-  44 tracked files before the new wrapper/docs, version `v1.3.5-AMD-RDNA1` (`version.txt`).
+- **Audited repository state (2026-12-21 snapshot):** Git HEAD `4753a57` ("ci: initialize PowerShell parser error variable"),
+  44 tracked files before the new wrapper/docs, version `v1.3.5-AMD-RDNA1` (`version.txt`). See
+  `CHANGELOG.md` and the current-state notes below for changes since this audit (HEAD advanced; the
+  source patch and payload were updated on 2026-12-23).
 - Audited runtime payload: the gitignored files present in the working folder, which match the
   `PAYLOAD` list in `tools/build-release.py`.
 - Not independently audited: the published GitHub Release ZIP asset (not downloaded or hashed in
@@ -19,7 +21,7 @@ Status legend: **OK (present)** · **GAP** (missing/unclear) · **CONTRADICTION*
 
 | Area | Status | Key fact |
 |---|---|---|
-| GPL-2.0 emulator source | OK + VERIFY | Full 42-file patch tracked (`source/kytyps5-ufc6-rdna1.patch`), base/patched commit hashes documented; base/patched trees and submodule pins not hosted here |
+| GPL-2.0 emulator source | OK + VERIFY | Full 50-file patch tracked (`source/kytyps5-ufc6-rdna1.patch`; 2451 insertions(+), 191 deletions(-) at the 2026-12-23 state), base/patched commit hashes documented; base/patched trees and submodule pins not hosted here |
 | Release binary cleanliness | RESOLVED in §8 + VERIFY | Originally: `kyty_emulator.exe` embedded 214 source-path strings with a local user profile (`C:\Users\<local-user>\...`) while CHANGELOG said no personal/local paths were included. §8 records an in-place overwrite to generic `C:\CI\build\agent...` paths and 0 `C:\Users\` strings; re-verify after any rebuild — see §9 |
 | RDNA1 Vulkan layer source | OK (partly resolved) | Complete `rdna1/ufc6_barycentric_layer.cpp` + `.def` + `.json` tracked; SPDX GPL-2.0-only header added (see §8); Khronos Vulkan headers not in repo although notice references `vendor/vulkan-headers`; upstream Apache-2.0 OR MIT texts/copyright lines added to `THIRD_PARTY_NOTICES-Additional.md` §3, header revision used still unrecorded — see §9 |
 | Parsectagon overlay | GAP + CONTRADICTION | GPL-2.0 notice + 7-file patch tracked, but overlay full source is not in this repo or the release PAYLOAD; notice claims source is supplied here; binary `version.dll` (0.9.97) and helper binaries are in PAYLOAD; upstream public GPL-2.0 repo confirmed 2026-12-21 and tag `v0.9.97` exists (commit observed, not pinned in repo) — see §9 |
@@ -27,9 +29,9 @@ Status legend: **OK (present)** · **GAP** (missing/unclear) · **CONTRADICTION*
 | Winpthreads | RESOLVED (payload + notice) + VERIFY | `ufc6_pthread_original.dll` removed from PAYLOAD (local gitignored copy only); `libwinpthread-1.dll` stays; upstream winpthreads COPYING (MIT + Lockless BSD-3-Clause parts) reproduced in `THIRD_PARTY_NOTICES-Additional.md` §1; shipped DLL's revision/toolchain is not identifiable from the binary — see §9 |
 | MSVC runtime DLLs | TERMS LINKED + VERIFY | `msvcp140*.dll` / `vcruntime140*.dll` (14.44.35211.0, Microsoft-signed) in PAYLOAD; redistributable terms summarized and linked (EULA not reproduced) in `THIRD_PARTY_NOTICES-Additional.md` §2; verify licensed Visual Studio build and any notice requirement — see §9 |
 | PORTHEON / game patches | GAP + VERIFY | `portheon-patch.json` + 4 memory-patch JSONs tracked with PORTHEON/REA/Kyty credits; no PORTHEON license or permission file in repo |
-| Optimized shaders / shader map | PENDING + VERIFY | 44 `.spv` + 44 `.meta` (gitignored, in PAYLOAD) describe rewritten PS5 shaders; no shader build sources/scripts tracked; `shader_map.json` has CAS paths/offsets/hashes + base64 metadata; provenance/rights and rebuild path still undocumented (noted in `THIRD_PARTY_NOTICES-Additional.md` §7) — see §9 |
+| Optimized shaders / shader map | PENDING + VERIFY | 45 `.spv` + 45 `.meta` (44 original pairs + third `5429ea1e` interface `f3bbb940ab64083b`; gitignored, in PAYLOAD) describe rewritten PS5 shaders; no shader build sources/scripts tracked; `shader_map.json` has CAS paths/offsets/hashes + base64 metadata; provenance/rights and rebuild path still undocumented (noted in `THIRD_PARTY_NOTICES-Additional.md` §7) — see §9 |
 | Game files / DLSS absence | OK (local) | No `eboot.bin`, `.pkg`, `.cas`, firmware, keys, `nvngx_dlss.dll`, `nvngx_dlssg.dll`, Streamline or MFGUnlocker found; `dlss/` is placeholder-only |
-| Screenshots / artwork / names | VERIFY + PENDING | 4 UFC 6 gameplay screenshots under `docs/media/`, `parsectagon.png`, and "EA SPORTS UFC 6" names in JSON; no permission recorded for game imagery/artwork (noted in `THIRD_PARTY_NOTICES-Additional.md` §8); disclaimers exist in README.txt/SECURITY.md/overlay notice but not README.md — see §9 |
+| Screenshots / artwork / names | VERIFY + PENDING | 14 UFC 6 gameplay captures under `docs/media/` (+ `docs/media/README.md`), `parsectagon.png`, and "EA SPORTS UFC 6" names in JSON; no permission recorded for game imagery/artwork (noted in `THIRD_PARTY_NOTICES-Additional.md` §8); non-affiliation disclaimers now exist in `README.md` (added after this audit), `README.txt`, `SECURITY.md` and overlay notice — see §9 |
 
 ## 2. GPL-2.0 emulator source availability
 
@@ -37,28 +39,33 @@ Present:
 - `LICENSE.txt` and `LICENSE-Parsectagon-Overlay.txt` are byte-identical copies of the GNU GPL
   v2 text (338 lines). Both contain only the standard FSF license text; no project-specific
   copyright holder, program name or author line appears in either file.
-- `source/kytyps5-ufc6-rdna1.patch` is tracked and applies as a 42-file delta
-  (`git apply --stat`: **42 files changed, 1287 insertions(+), 79 deletions(-)**). It contains
-  41 modified files plus 1 new file (`src/graphics/host_gpu/renderer/pipeline/pipelinePreloadStats.h`);
+- `source/kytyps5-ufc6-rdna1.patch` is tracked and, at audit time, applied as a 42-file delta
+  (`git apply --stat`: **42 files changed, 1287 insertions(+), 79 deletions(-)**); the current
+  patch (2026-12-23) is 50 files, 2451 insertions(+), 191 deletions(-), SHA-256
+  `d37fa62ff9b1f3f980d2f602513658bf2ad638c7f465cca6eedbe5f9869a50d5`. It contains
+  41 modified files plus 1 new file (`src/graphics/host_gpu/renderer/pipeline/pipelinePreloadStats.h`) at
+  that snapshot (now also `tests/ResourceMaterializationTests.cpp` and `src/loader/gamePatch.cpp`);
   it also modifies existing `ufc6/launcher/{launch.c,launch.h,make_release.py,ui.cpp}` files
   (not new files).
 - `source/README.md` documents the upstream base and patched commit:
   - upstream: `https://github.com/Womack1127/KytyPS5-UFC6` commit
     `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e` (v1.3.5-testing3 base);
-  - patched tree: commit `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d` (42 files, ~1287 insertions);
+  - patched tree: commit `e6f7b413995362b7dace9700a588ff83a7cd2ee8` per current `source/README.md`
+    (at audit time it was `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d`, 42 files, ~1287 insertions;
+    current patch stats are in `source/README.md`/`git apply --stat`);
   - rebuild notes and `source/build.ps1` (CMake + Ninja/VS, clang-cl, Qt 6.8.3, Git submodules;
     build date 2026-12-19/21).
 - `README.md` repeats the base/patched hashes and states the patch is the full delta against
   upstream.
-- `docs/RDNA1-ADAPTATION.diff` is a separate earlier standalone RDNA1 shader-profile delta
-  (8 files, +180/-30) retained in the repo; `source/README.md` calls it superseded by the full
-  patch. No base commit is recorded for this earlier diff.
+- `docs/RDNA1-ADAPTATION.diff` was a separate earlier standalone RDNA1 shader-profile delta
+  (8 files, +180/-30); it **was removed** (see §8) and only `source/kytyps5-ufc6-rdna1.patch` is
+  shipped. No base commit is recorded for the earlier diff.
 
 Flags:
 - **VERIFY**: the upstream base commit and its git submodules must remain publicly retrievable
   for the patch to be a usable corresponding-source reference; nothing in this repo pins the
   submodule commits separately (relies on the upstream commit tree).
-- **VERIFY**: the patched tree commit `dbe90d01...` is cited only as a hash; no branch, tag, fork
+- **VERIFY**: the patched tree commit `dbe90d01...` (historical snapshot) / current `e6f7b413...` is cited only as a hash; no branch, tag, fork
   URL or tarball in this repo points to it. Confirm it is publicly reachable or publish it.
 - **VERIFY**: reproducibility of the released `kyty_emulator.exe` from the base + patch with
   `source/build.ps1` (toolchain versions are described in `source/README.md`, not machine-locked).
@@ -71,12 +78,15 @@ Flags:
 
 ### 2.1 Contradiction: local paths embedded in `kyty_emulator.exe`
 
-- The release payload binary `kyty_emulator.exe` (35,173,376 bytes, gitignored, included via
-  `tools/build-release.py` PAYLOAD) contains **214** strings with the absolute build path
+- At audit time the release payload binary `kyty_emulator.exe` (35,173,376 bytes, gitignored, included via
+  `tools/build-release.py` PAYLOAD) contained **214** strings with the absolute build path
   `C:\Users\<local-user>\Desktop\ufc6rel\...` (e.g.
   `<build-root>\src\graphics\...` and
-  `...\build\kyty-v135\_deps\opus-src\...`). This embeds a real local user name/path in the
-  distributed binary.
+  `...\build\kyty-v135\_deps\opus-src\...`). That build embedded a real local user name/path;
+  it was sanitized in place (§8) and later replaced by the current root payload
+  `kyty_emulator.exe` = 35,228,160 B, SHA-256
+  `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed` (the intermediate sanitized
+  AMD-PR build was 35,219,968 B, `488624ce…`; see `docs/UPSTREAM-AMD-INTEGRATION.md`).
 - `CHANGELOG.md` v1.3.5 says "Distribution cleanup: removed ... local machine paths" and
   "No game files, firmware or personal paths are included"; `SECURITY.md` asks reporters to flag
   "packaging mistakes (accidental local paths ...)". The binary contradicts those statements.
@@ -167,10 +177,11 @@ Flags:
   `amd_fidelityfx_framegeneration_vk.dll` (which is shipped in the same folder and PAYLOAD);
   confirm the MIT notice covers all three DLLs and whether the full AMD FidelityFX SDK license /
   third-party notices file should also be included.
-- **VERIFY**: version labels differ across files: license header says loader 1.0.2 / upscaler
-  4.1.2; `README.md` says "AMD FidelityFX SDK 2.4.0 Vulkan runtime (FSR 3.1.6 + 2.3.4)";
-  `README.txt` says "AMD FidelityFX (FSR SDK 2.4.0)"; `CHANGELOG.md` says "AMD FidelityFX SDK
-  runtime". Check actual DLL file versions and align notices/docs.
+- **VERIFY**: version labels differ across files at audit time: license header says loader 1.0.2 / upscaler
+  4.1.2; the then-`README.md` said "AMD FidelityFX SDK 2.4.0 Vulkan runtime (FSR 3.1.6 + 2.3.4)";
+  the then-`README.txt` said "AMD FidelityFX (FSR SDK 2.4.0)"; `CHANGELOG.md` says "AMD FidelityFX SDK
+  runtime". Current `README.md`/`README.txt` describe `fsr/` as the AMD FidelityFX runtime and point
+  to `fsr/LICENSE-AMD-FidelityFX.txt`. Check actual DLL file versions and align notices/docs.
 - **VERIFY**: `amd_fidelityfx_framegeneration_vk.dll` is distributed even though `README.md`
   says FSR frame generation was "tested and reverted — not viable on this GPU" and
   `KNOWN_ISSUES.md` says FSR frame generation is disabled. Confirm whether the DLL is needed by
@@ -209,10 +220,14 @@ Present:
   `REA/Ghidra + portheon 01.006 analog ports (01.004 byte-verified)`).
 - `ufc6-cheats-01.004.json` (4 mods, credits `Kyty 2P session`) and
   `ufc6-perf-01.004.json` (2 mods, credits `Kyty 2P session`).
-- `README.txt` credits PORTHEON by XAndromedaXR ("the UFC 6 game patch set
-  (portheon-patch.json), the PS5 Pro DLSS patches, two fight cheats, and the launcher this one
-  is modelled on"), Danteh3-lab (two-player patch addresses) and Gabo-111; `README.txt` says
-  "Not affiliated with Sony, EA, PORTHEON or the KytyPS5 developers."
+- At audit time `README.txt` was the upstream launcher help (then 113 lines); the current
+  `README.txt` is the 117-line community-build overview (PPSA23566 01.004.000, AMD RDNA1) and
+  matches the package scope; no stale upstream 01.006/DLSS/Trinity help text remains. The
+  historical audit credit quotes below (PS5 Pro DLSS patches, two fight cheats, "holds no game
+  code") referred to that older README.txt; current `README.txt` credits Womack1127/KytyPS5-UFC6,
+  PORTHEON by XAndromedaXR, Gabo-111, thyaguster and AMD FidelityFX (lines ~108-112), and carries
+  the non-affiliation disclaimer at lines 4-7. `shader_map.json` contains no raw game code, only
+  layout/digests/metadata.
 
 Flags:
 - **GAP**: no license, permission or notice file for PORTHEON's `portheon-patch.json` or for
@@ -228,11 +243,12 @@ Flags:
 ### 4.5 Optimized shaders and `shader_map.json`
 
 Present:
-- `shaders/`: 44 `.spv` + 44 `.meta` files in the local payload (gitignored; included in
-  PAYLOAD). `.meta` comments describe them as rewrites of PS5 shaders, e.g.
+- `shaders/`: at audit time 44 `.spv` + 44 `.meta` files in the local payload (gitignored; included in
+  PAYLOAD); now 45 pairs (44 original + third `5429ea1e` interface `f3bbb940ab64083b`). `.meta` comments describe them as rewrites of PS5 shaders, e.g.
   `# PS5 original is native wave32 ...` and
   `# REWRITE: 64x1x1 wave-size agnostic (removes 4x128 const arrays, swz[4], 3044-line main, ...)`.
-  `README.md` says "44 optimized SPIR-V + `.meta` pairs for 64-lane waves".
+  `README.md` at audit time said "44 optimized SPIR-V + `.meta` pairs for 64-lane waves"; it now says
+  45 pairs (44 original + third interface).
 - `shader_map.json` (2,023,648 B, gitignored and included in the release PAYLOAD): `format_version` 1,
   `journal_version` 10; 1,393 `blobs` entries with game CAS paths
   (`Data/Ps5/superbundlelayout/ufc_installpackage_*/cas_*.cas`), offsets, sizes and segment
@@ -273,10 +289,9 @@ Other content flags:
   `SECURITY.md` and `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` include non-affiliation
   statements for EA/Sony/PORTHEON/KytyPS5/Microsoft. Review trademark usage in release/README
   text if needed.
-- `README.txt` (upstream launcher help, 113 lines) still describes upstream features not present
-  or disabled in this RDNA1 package (e.g., game version 01.006.000 as "best", NVIDIA DLSS /
-  Streamline download, PS5 Pro mode, frame generation, "Cheats" menu). It is not a licensing
-  issue, but it conflicts with this package's AMD-only 01.004.000 scope.
+- `README.txt` is now the 117-line community-build overview (PPSA23566 01.004.000, AMD RDNA1) and
+  matches the package scope; no stale upstream 01.006/DLSS/PS5 Pro/Cheats help text remains (this
+  was the older upstream launcher help at audit time).
 
 ## 6. Build/distribution mechanics relevant to compliance
 
@@ -304,8 +319,8 @@ Before the next publication:
 1. Rebuild `kyty_emulator.exe` from a neutral build path (or strip debug/source path strings) to
    remove the embedded local user profile path, then regenerate the Release ZIP and SHA-256.
 2. Confirm upstream base `5a09ff29...` and its submodules remain public; publish or provide a
-   link/tarball for patched tree `dbe90d01...`; verify `git apply` + `source/build.ps1` reproduce
-   the release binary.
+   link/tarball for the patched tree (current `source/README.md`: `e6f7b413...`; snapshot was
+   `dbe90d01...`); verify `git apply` + `source/build.ps1` reproduce the release binary.
 3. Resolve the Parsectagon notice mismatch: correct `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`
    paths/claims, pin upstream overlay commit/tag for 0.9.97, make full overlay source available
    (or point to it clearly in repo and Release ZIP), and verify source/license coverage for
@@ -347,10 +362,12 @@ points to the new root notice file `THIRD_PARTY_NOTICES-Additional.md`.
 
 ### Resolved / verified in this pass
 
-- **Sanitized release binary:** `kyty_emulator.exe` (35,173,376 bytes, same size after the
-  in-place overwrite) now has **0** `C:\Users\` strings; the former build paths read
+- **Sanitized release binary (audit-time snapshot):** `kyty_emulator.exe` (35,173,376 bytes, same size after the
+  in-place overwrite) then had **0** `C:\Users\` strings; the former build paths read
   `C:\CI\build\agent____________\...` (generic CI-style path). Re-check after any rebuild:
-  source builds can re-embed builder paths unless stripped.
+  source builds can re-embed builder paths unless stripped. Current root payload (2026-12-23):
+  35,228,160 B, SHA-256 `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed`
+  (intermediate sanitized AMD-PR build: 35,219,968 B, `488624ce…`).
 - **Winpthreads payload contradiction:** `ufc6_pthread_original.dll` is no longer in
   `tools/build-release.py` `PAYLOAD` (so it is not in the rebuilt Release ZIP), matching the
   "not distributed" notice wording. `libwinpthread-1.dll` remains as the shipped MinGW-w64
@@ -360,7 +377,8 @@ points to the new root notice file `THIRD_PARTY_NOTICES-Additional.md`.
 - **GPL source reproducibility:** `source/BUILD-VERIFICATION.md` records a clean
   `git apply` of `source/kytyps5-ufc6-rdna1.patch` on public upstream
   `Womack1127/KytyPS5-UFC6` commit `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e`, producing a tree
-  identical to patched commit `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d`, plus a successful
+  identical to the then-patched commit `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d` (current
+  `source/README.md`: `e6f7b413995362b7dace9700a588ff83a7cd2ee8`), plus a successful
   clean `kyty_emulator` build with clang-cl/Ninja (launcher disabled). `ufc6/launcher` built
   separately with MSVC `cl`; the Qt launcher target was not built (Qt 6.8 not installed).
 - **Stale diff removed:** `docs/RDNA1-ADAPTATION.diff` deleted; README/roadmap/source docs now
@@ -404,8 +422,8 @@ points to the new root notice file `THIRD_PARTY_NOTICES-Additional.md`.
   SPIR-V; review of `shader_map.json`, `ufc6-cheats-01.004.json`, screenshots and use of
   "EA SPORTS UFC 6"/PORTHEON names.
 - **Launcher/build gaps:** `E:\Games\...` defaults introduced by the launcher patch, Qt 6.8
-  launcher target not rebuilt/verified, and `README.txt` still describes upstream features not
-  present in this package.
+  launcher target not rebuilt/verified; `README.txt` no longer describes upstream features
+  not present in this package (fixed after the audit).
 - **Release mechanics:** `THIRD_PARTY_NOTICES-Additional.md` and the edits to
   `docs/LEGAL-AUDIT.md` / `rdna1/ufc6_barycentric_layer.cpp` are uncommitted working-tree
   changes; because `tools/build-release.py` uses `git ls-files`, the new notices file enters
@@ -491,13 +509,16 @@ factual inventory, not legal clearance; verify items below are still open.
   items.
 - **PORTHEON / community patch JSONs, SPIR-V shaders, screenshots documented as pending:**
   `THIRD_PARTY_NOTICES-Additional.md` §6 (PORTHEON/REA/Kyty memory-patch JSONs — no
-  license/permission found; keep pending), §7 (44 `.spv`/`.meta` + `shader_map.json` — no
-  shader sources/build scripts/license; provenance pending) and §8 (four `docs/media/*.webp`
-  UFC 6 gameplay screenshots and `parsectagon.png` — no permission recorded; not covered by
+  license/permission found; keep pending), §7 (45 `.spv`/`.meta` — 44 original + third 5429
+  interface — + `shader_map.json` — no
+  shader sources/build scripts/license; provenance pending) and §8 (14 `docs/media/*.webp`
+  UFC 6 gameplay captures and `parsectagon.png` — no permission recorded; not covered by
   GPL-2.0; naming/trademark review pending) now record these items without inventing terms.
-- **Correction — disclaimers:** `README.md` does not currently contain a non-affiliation
-  statement (it was included in the §5 list); `README.txt`, `SECURITY.md` and
-  `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` do.
+- **Correction — disclaimers:** at audit time `README.md` did not contain a non-affiliation
+  statement (`README.txt`, `SECURITY.md`, `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md` did);
+  `README.md` now contains non-affiliation/demo-media disclaimers (added after this audit;
+  lines 14-16 and 118-122), so `README.md`, `README.txt`, `SECURITY.md` and the overlay notice
+  all carry them.
 
 ### Remaining items (not resolved by this pass)
 
@@ -526,13 +547,13 @@ factual inventory, not legal clearance; verify items below are still open.
   derived 01.004 memory-patch JSONs; review of `ufc6-cheats-01.004.json`.
 - **Shaders and shader map:** provenance/rights and rebuild scripts/sources for `shaders/`
   SPIR-V; review of `shader_map.json` (game CAS paths/offsets/hashes/metadata).
-- **Screenshots/imagery/names:** permission or replacement for the four `docs/media/*.webp`
-  game screenshots; trademark/naming review for "EA SPORTS UFC 6"/PORTHEON; consider adding
-  a non-affiliation statement to `README.md`.
+- **Screenshots/imagery/names:** permission or replacement for the 14 `docs/media/*.webp`
+  gameplay captures; trademark/naming review for "EA SPORTS UFC 6"/PORTHEON; the non-affiliation
+  statement in `README.md` is now present (added after this audit).
 - **Other open items carried forward:** `E:\Games\...` defaults introduced by the launcher
-  patch, Qt 6.8 launcher target not rebuilt/verified, `README.txt` still describing upstream
-  features not present in this package, and the stale `docs/RDNA1-ADAPTATION.diff`
-  reference in `README.md` (file was removed).
+  patch, Qt 6.8 launcher target not rebuilt/verified. (Resolved since the audit: `README.txt`
+  no longer describes upstream features, and the stale `docs/RDNA1-ADAPTATION.diff`
+  reference in `README.md` was replaced by `source/kytyps5-ufc6-rdna1.patch`/`rdna1/`.)
 - **Release mechanics:** this pass edited only `THIRD_PARTY_NOTICES-Additional.md`,
   `docs/LEGAL-AUDIT.md` and `fsr/LICENSE-AMD-FidelityFX.txt`; no commit/push was done. The
   two Markdown files are tracked working-tree changes; the `fsr/` license file is untracked

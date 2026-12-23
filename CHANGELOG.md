@@ -6,7 +6,7 @@
 - Published complete GPL emulator delta `source/kytyps5-ufc6-rdna1.patch` with rebuild notes/build helper, base/patched commit hashes.
 - `jogar.ps1`: `-Game`, `-Quality 0.5|0.7`, `-DryRun`, `-ForceClose`, single-instance guard, runtime payload checks and `_Logs` auto-creation; performance preset JSON added.
 - `precarregar-cache.ps1`: payload/process checks and `-DryRun`.
-- Added CI (`.github/workflows/validate.yml`), issue templates, `tools/bench.py`, `tools/diagnose.ps1`, `tools/build-release.py`.
+- Added CI (`.github/workflows/validate.yml`; workflows were later moved to `docs/ci-disabled/` because GitHub Actions is billing-blocked, and validation now runs locally via `Validar-Repositorio.cmd` / `tools/validate_all.ps1`), issue templates, `tools/bench.py`, `tools/diagnose.ps1`, `tools/build-release.py`.
 - Added docs: KNOWN_ISSUES, FAQ, ROADMAP, CONTRIBUTING, SECURITY.
 - Added `Iniciar-UFC6-AMD.cmd`, `docs/UX-GUIDE.md`, `docs/LEGAL-AUDIT.md`, `docs/PERFORMANCE-NEXT.md`, `tools/verify-patches.py`, `source/BUILD-VERIFICATION.md`.
 - Clean patch verification: upstream base + patch reproduces the exact patched tree and builds cleanly with clang-cl/Ninja/Qt-less launcher disabled; launcher Qt build optional.
@@ -16,7 +16,7 @@
 - Added experimental `-Quality 0.8` preset (`ufc6-visual-01.004.quality08.json`, original 0.8 constant; measured ~49–53 fps in one replay run -> not default).
 - **Performance:** `KYTY_PORTABILITY_FORCE=1` enabled by default in `jogar.ps1`/`precarregar-cache.ps1` after interleaved A/B (`docs/PERF-AB-RESULTS.md`): tutorial median 43.8 → 59.5 fps, gpu-busy 21.35 → 15.45 ms/frame, p95 35 → 19 ms, 0 Error/Fatal. Intro unchanged (~56 fps, CPU gap bound).
 - `precarregar-cache.ps1` now mirrors the tuned gameplay profile (`TRINITY_MODE=0`, FSR 3.1.6, safe skips, DCE roots, quality presets); `jogar.ps1` auto-resolves the game folder and validates presets; `Iniciar-UFC6-AMD.cmd` supports named/positional options and `-Help`.
-- Added hermetic launcher/smoke tests (29 checks) and CI steps; added `source/REBUILD-REPORT.md` (clean rebuild artifact + hash), SPDX header in the layer, and `THIRD_PARTY_NOTICES-Additional.md`.
+- Added hermetic launcher/smoke tests (29 checks) and CI steps (now run locally via `Validar-Repositorio.cmd` / `tools/validate_all.ps1` because GitHub Actions is disabled); added `source/REBUILD-REPORT.md` (clean rebuild artifact + hash), SPDX header in the layer, and `THIRD_PARTY_NOTICES-Additional.md`.
 
 ## v1.3.5-AMD-RDNA1 (2026-12-21)
 
@@ -77,3 +77,12 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 - Hardened ResourceMaterialization clean-read fallback (GPU-thread-only, mapped-range validation, capture-safe, exact fallback on block prefetch) and gated unmap image write-back (KYTY_UNMAP_IMAGE_DOWNLOAD) for GPU-written images.
 - Replaced false-positive BC storage exit with per-format probes + non-fatal warning; validated gamma/HDR diagnostics.
 - Smoke PASS: 0 Error/Fatal, tutorial 59.5-59.6 fps, visual_guard 0; hair dark/normal, fixed skin shaders loaded.
+
+## Payload and source refresh (2026-12-23)
+- Adopted the sanitized AMD-PR emulator build (`488624ce87f542b0d1d01b5b060356885d38d36125252b46420d89ae7535be3b`, 35,219,968 B; see `docs/UPSTREAM-AMD-INTEGRATION.md`) and then shipped the rebuilt payload from the updated source: root `kyty_emulator.exe` = 35,228,160 B, SHA-256 `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed`; `UFC6-Launcher.exe` = 516,608 B, SHA-256 `4e5394ea1b8b42f6d7b9b29ff5e0e3b736f6f07795c8cb7a5397c0e16f6ebfef`.
+- `source/kytyps5-ufc6-rdna1.patch` is now 50 files, 2451 insertions(+), 191 deletions(-), SHA-256 `d37fa62ff9b1f3f980d2f602513658bf2ad638c7f465cca6eedbe5f9869a50d5`; `source/README.md` records patched tree `e6f7b413995362b7dace9700a588ff83a7cd2ee8` (its "42 files" note still predates the latest patch).
+- Docs audit corrections applied across README/README.txt/docs/site (stale hashes, historical snapshots, CI-disabled wording, 45 shader pairs, dead links, hair/skin/sharpness/shadow claims).
+
+## DOF restored + docs audit cleanup (2026-12-23)
+- Restored depth of field (`No depth of field` disabled) in all three visual presets after neutral A/B (tutorial 55.6 vs 55.3 fps, 0 errors, clean menus/brightness); profile/ufcprofile hashes updated.
+- Applied docs audit cleanup (50-file patch stats, current payload hashes, 45 shader pairs, three 5429 interfaces, fixed skin shaders, filme grain off, SHADOW_INTERVAL=2, local validation replacing archived Actions, dead links/privacy).

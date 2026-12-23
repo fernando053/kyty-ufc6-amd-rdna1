@@ -11,8 +11,7 @@ Placeholders: `<repo>` = release folder, `<game-folder>` = folder containing `eb
 
 ## Question
 
-The shipped `ufc6-visual-01.004.json` disables motion blur, film grain, the post-fx film pass,
-vignette and lens dirt, and `jogar.ps1` sets `KYTY_SHADOW_INTERVAL=0` (shadow atlas never drawn).
+At the time of this A/B (2026-12-22), the baseline `ufc6-visual-01.004.json` disabled motion blur, film grain, the post-fx film pass, vignette and lens dirt, and `jogar.ps1` set `KYTY_SHADOW_INTERVAL=0` (shadow atlas never drawn).
 Can these be restored without losing the shipped tutorial-HUD frame rate? Measured candidates:
 restore the five post-fx effects; then restore shadows with the `Shadows quarter (01.004): High`
 pair plus `KYTY_SHADOW_INTERVAL=1` and `2`.
@@ -133,14 +132,16 @@ tested effects and must be read alongside every delta below.
 
 ## Recommended exact changes
 
-**Primary recommendation (fidelity restored, ~1-2 fps expected cost vs warm shipped baseline):**
+**Historical recommendation (partly superseded):** the shipped config restores motion blur/filmic/vignette/lens dirt and High quarter shadows at `KYTY_SHADOW_INTERVAL=2`, but keeps `No film grain` enabled (grain OFF) as the hair-sparkle mitigation (commit `5f71e88`). The film-grain row below is kept only as the tested alternative.
+
+**Primary recommendation as tested (fidelity restored, ~1-2 fps expected cost vs warm shipped baseline):**
 use a copy of `ufc6-visual-01.004.json` with only these `enabled` changes, and set
 `KYTY_SHADOW_INTERVAL=2`:
 
 | Mod | Setting |
 |---|---|
 | `No motion blur` | `enabled: false` (restores motion blur) |
-| `No film grain` | `enabled: false` (restores film grain) |
+| `No film grain` | `enabled: false` (restores film grain; tested alternative only — shipped config keeps grain off) |
 | `No film effects: filmic pass` | `enabled: false` (restores filmic pass) |
 | `No film effects: vignette` | `enabled: false` (restores vignette) |
 | `No film effects: lens dirt` | `enabled: false` (restores lens dirt) |

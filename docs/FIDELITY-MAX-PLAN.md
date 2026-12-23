@@ -8,7 +8,7 @@ repo edit was made for this analysis; only this document was added.
 
 ## 0. TL;DR (what is actually true right now)
 
-- **Current shipped state (source of truth, not the stale README text):**
+- **Current shipped state (source of truth; verified against current scripts/configs):**
   - `ufc6-visual-01.004.json`: dynamic resolution off ON; `No motion blur` OFF (motion blur ON);
     `No film grain` **ON (film grain OFF)**; filmic pass / vignette / lens dirt OFF (all three
     effects ON); `No depth of field` ON (DOF OFF); `No crowd` ON (crowd OFF); shadows High
@@ -26,7 +26,7 @@ repo edit was made for this analysis; only this document was added.
     `e61ec195...6fa`.
 - **FSR sharpness `0.0` is almost certainly a no-op in the default base route.** PSSR2 requests are
   emitted by `libPsml_mfsr2`; the source comment says the title calls it **only in PS5 Pro mode**
-  (`KYTY_TRINITY_MODE=1`). `tools/PERF-AB-RESULTS.md` confirms no `FSR inputs:` line in any base
+  (`KYTY_TRINITY_MODE=1`). `docs/PERF-AB-RESULTS.md` confirms no `FSR inputs:` line in any base
   run: "the tutorial upscale appears to come from the game's own path in this route". The base
   upscaler is the game's own TAAU / FSR2-style Lanczos2 temporal accumulate shader
   `37eda09a71af8251` (replaced with a verified-equivalent rewrite, max error 0.00195). Therefore
@@ -130,7 +130,7 @@ still passed. Launcher hard-codes `KYTY_FSR_SHARPNESS=0.0`, `KYTY_FSR_VERSION=3`
   None are color knobs; do not change for fidelity.
 - `KYTY_HALF_UNIFORM=1`, `KYTY_UNIFORM_BUFFERS=1`, `KYTY_WAVE64_PROJECTION=1`, plus the other 50
   `=1`/`=2` switches are shader/perf translations already in the tested profile. Changing them
-  changes shader translations and can invalidate the 44 replacements; keep current values.
+  changes shader translations and can invalidate the 45 shipped replacements (44 original + third 5429 interface); keep current values.
 
 ### 1.3 Shader layer (color/post-fx/shadow relevant)
 
@@ -141,25 +141,27 @@ still passed. Launcher hard-codes `KYTY_FSR_SHARPNESS=0.0`, `KYTY_FSR_VERSION=3`
 | `8c58173ea55386e4` | 5-tap cross edge-aware luminance sharpening + optional IGN dither | yes | game's own sharpen; lab calls it Pro-only in one profile, verify hit lines in base log |
 | `bf924ea020a1e2e4` | height/distance atmospheric fog + panoramic sky fog + dither | yes | verify hit lines |
 | `0df40019f205c72d` | PCF shadow filter / light merge path | yes, wave64 rewrite | pcfbench 0 mismatches, dirty bits equal |
-| `5429ea1e35018eb5` | hair-lighting compute (separate hair agent owns this) | yes, cube-swap (2 iface files) | do not skip; white/pale hair failure if wrong |
-| `2398a94b8882c303`, `72122c802f09d293` | body skin / head skin 6-MRT G-buffer PS | yes, `_iface_` copies | **watch item:** shipped MD5s (`1dc8975c...`, `ea047d0d...`) match the cloud-18d lab files that once caused jet-black skin patches; Dec 21/22 runs with 44/44 loaded looked clean. Verify `shader-replace:` hit lines and skin in menu/select/fight; if black patches appear, test a scratch `KYTY_SHADER_REPLACE` copy without these two. |
+| `5429ea1e35018eb5` | hair-lighting compute (separate hair agent owns this) | yes, attenuated cloud-16 cube-swap, 3 iface files (`ebc6`/`e2f8`/`f3bbb`) | glint*0.25 / R*0.5; MD5 `f58f1922…`/`b00d5423…`/`f3c3077f…`; do not skip; do not reintroduce old rewrite |
+| `2398a94b8882c303`, `72122c802f09d293` | body skin / head skin 6-MRT G-buffer PS | yes, `_iface_` copies | fixed r20b-fixed builds shipped (MD5 `c993025ec30e8671b360e119ae240bbe` / `e9de8a5e1198cd6b8dd9d0f4c667f1fa`); the earlier cloud-18d black-patch risk is removed — verify `shader-replace:` hit lines and skin in menu/select/fight as a regression check. |
 | `KYTY_PRO_SKIP_SHADERS` pair | two compute shaders (`939730bf775eaf46`, 800 B code; `4136896e866848ff`, 2528 B code; stage 4 in `shader_map.json`), docs call them "safe post-processing skips" | skipped | never isolated in FIDELITY-AB; role unverified in repo; approved pair only; do not add/remove casually |
 
 `KYTY_SHADER_REPLACE` is fixed by `jogar.ps1` to `<repo>\shaders`; a shader-fidelity A/B needs a
 scratch copy outside `<repo>` plus a temp wrapper (the same pattern as `SHADER-AB.md`).
 
-### 1.4 Documentation/tool drift (do not use stale text as A/B baseline)
+### 1.4 Documentation/tool drift (historical — resolved after this analysis)
 
-- `README.md`, `docs/FAQ.md`, `docs/UX-GUIDE.md`, `docs/KNOWN_ISSUES.md`, `docs/COMMUNITY_POSTS.md`
-  still say FSR sharpness `1.0`, `KYTY_SHADOW_INTERVAL=0`, and "film grain restored"; the files on
-  disk are `0.0`, `2`, and grain OFF. `docs/FAQ.md` hair-sparkle entry has empty values where the
-  values were stripped.
+- **Resolved 2026-12-23 (commits 03aa671/3bccaed):** `README.md`, `docs/FAQ.md`, `docs/UX-GUIDE.md`,
+  `docs/KNOWN_ISSUES.md` and `docs/COMMUNITY_POSTS.md` now state FSR sharpness `0.0`,
+  `KYTY_SHADOW_INTERVAL=2` and film grain OFF; the earlier stale `1.0`/`0` text and the empty
+  `docs/FAQ.md` entry were fixed.
 - `docs/FIDELITY-AB.md` captures were taken at sharpness 1.0, grain ON, postfx ON, shadows off/i2
-  (before `5f71e88`); they are not a capture of the current grain-off/sharpness-0 state.
-- `tools/ufcprofile.py` `ENV_DIRECT` still defaults `KYTY_FSR_SHARPNESS=1.0` and
-  `KYTY_SHADOW_INTERVAL=0`; `KNOWN_PATCH_SHA256` does not match the current visual JSONs
-  (`e61ec195...` / `631dfedb...` / `d587b8f8...`). `profiles/default-07` `patch_files` does match.
-- `docs/REA-RENDER-ANALYSIS.md` was not found in `<repo>` or `<source-clone>`; this analysis used
+  (before `5f71e88`); it is clearly marked as a historical measurement, not a capture of the current
+  grain-off/sharpness-0 state.
+- `tools/ufcprofile.py` `ENV_DIRECT` now defaults `KYTY_FSR_SHARPNESS=0.0` and
+  `KYTY_SHADOW_INTERVAL=2`, and `KNOWN_PATCH_SHA256` matches the current visual JSONs
+  (`e61ec195...` / `631dfedb...` / `d587b8f8...`); `profiles/default-07` `patch_files` matches.
+- `docs/REA-RENDER-ANALYSIS.md` now exists (added 2026-12-23) and should be included with
+  `docs/TEXTURE-READBACK-ANALYSIS.md` in the analysis baseline; this analysis earlier used
   `docs/FIDELITY-AB.md`, `docs/PERF-AB-RESULTS.md`, `docs/PERF-INTRO-AB.md`, `docs/UX-GUIDE.md`,
   `README.md`, `docs/BENCHMARK.md`, `docs/VISUAL-GUARD.md`, `docs/SHADER-AB.md`, `docs/UFCPROFILE.md`,
   `source/`, and the lab sources listed above.
@@ -206,7 +208,7 @@ unless noted.
 | `KYTY_PRO_SKIP_SHADERS` pair | approved pair | unverified; skipping two tiny compute shaders | docs call them safe post-process skips; unproven visual delta | keep approved pair |
 | `KYTY_DCE_PLAN_ROOTS` + hashes | 1 / pair | required for hair/shorts correctness | fixes missing shorts/hair SRT values; disabling can cause white hair/pale skin | keep |
 | `KYTY_HALF_UNIFORM`, `UNIFORM_BUFFERS`, `WAVE64_PROJECTION`, other ON switches | 1/1/1 etc. | tested perf defaults | change shader translations; keep current tested set | keep |
-| `KYTY_SHADER_REPLACE` | `<repo>\shaders` (44) | replacements speed hair/SSS/TAA/post-fx | post-fx SPVs are hand-written; verify hits; skin SPVs have historical black-patch risk | keep; inspect logs; optional scratch A/B |
+| `KYTY_SHADER_REPLACE` | `<repo>\shaders` (45: 44 original + third 5429 iface) | replacements speed hair/SSS/TAA/post-fx | post-fx SPVs are hand-written; verify hits; skin SPVs are fixed r20b-fixed builds (old black-patch risk removed) | keep; inspect logs; optional scratch A/B |
 | `VideoOutAdjustColor` gamma | ignored | code change needed | in-game brightness calibration has no effect on output | known limitation; no knob |
 
 ### 2.3 Quantified screenshot analysis (PIL, docs/media)
@@ -424,5 +426,9 @@ white hair, flicker, or fps fail.
 - Known limits: open-loop route only reaches tutorial HUD (~225-240 s), no prolonged real fight;
   screenshots are sampled PrintWindow; host drift ~few fps; FSR/RCAS and HDR unmeasured on this
   hardware; post-fx/skin SPV color equivalence is documented by interface/float verification, not
-  proven bit-identical on screen; the historical black-skin SPV risk and stale docs remain
-  watch items.
+  proven bit-identical on screen; the hair/skin SPVs now use the fixed 2026-12-23 builds and the
+  stale docs were refreshed, so keep the shader-replace/skin checks as regressions.
+
+
+## Applied result (2026-12-23)
+- DOF Stage 3 tested: `No depth of field` disabled (DOF ON) in the tutorial gave 0 errors, normal visuals and neutral fps (55.6 vs 55.3 baseline median); boot/menu/brightness screenshots clean. All three visual presets now have DOF restored (`No depth of field` disabled); profiles and `tools/ufcprofile.py` hashes updated.

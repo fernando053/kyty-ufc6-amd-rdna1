@@ -9,51 +9,57 @@ Paths below are relative to the release repo (`<repo>`) or to the source/lab tre
 
 ## TL;DR
 
-1. **Concrete shipped-set gap:** `5429ea1e35018eb5` has **three** runtime interface
-   fingerprints. The repo ships only two (`e2f8c63357d4d37f`, `ebc6bb5a670c5b1c`). Every
-   run log shows the third one falling back to the original translation:
+1. **Concrete shipped-set gap (pre-fix):** `5429ea1e35018eb5` has **three** runtime interface
+   fingerprints. At analysis time the repo shipped only two (`e2f8c63357d4d37f`, `ebc6bb5a670c5b1c`).
+   Every run log showed the third one falling back to the original translation:
    `5429ea1e35018eb5 kept: no valid replacement for translation 282c0f8562fef111
-   (iface f3bbb940ab64083b)`. It is the **only** kept replacement in the smoke log
-   (52 replacement hits, 1 kept). That permutation runs the slow Kyty wave64-projection
-   translation and cannot benefit from the cloud-16 replacement.
+   (iface f3bbb940ab64083b)`. It was the **only** kept replacement in the smoke log
+   (52 replacement hits, 1 kept). That permutation ran the slow Kyty wave64-projection
+   translation and could not benefit from the cloud-16 replacement.
+   **Resolved:** the third interface `shaders/5429ea1e35018eb5_iface_f3bbb940ab64083b.{spv,meta}`
+   was added on 2026-12-23 (491,004 B; MD5 `f3c3077f0502d0115b5c2b0d5e7ea577`; SHA-256
+   `e01c45574a52b1ad7bee4b0c84c0220d53459fa3f801df381858ac83fd6ee63c`); see `docs/HAIR-F3BBB-FIX.md`.
 2. The **539 KB "wave-size-agnostic rewrite"** is not present in the repo or in `lab`; it
    only survives in the older `kyty-new/v135-amd/UFC6-Kyty-v1.3.5-AMD-testing3/shaders/`
    folder. It has the **same** image/probe binding use as the 490 KB cloud-16 shader
    (identical image slot histogram) and is +10% instructions. A refactor bug is plausible
    but is not proven from disk; the cube-probe swap was not the difference.
-3. The current root **is** the old verified 490 KB cloud-16 shader (both interface
-   variants reproduced bit-exactly with glslang from `lab/study16/5429ea1e35018eb5.comp`).
-4. The white/gray crown is still visible in every captured configuration, **including
-   all-replacements-off and after the 17:27 "fix"** (`old_w64`, `no5429`, `norepl`,
+3. Before the 2026-12-23 fix the root **was** the old verified 490 KB cloud-16 shader (both interface
+   variants reproduced bit-exactly with glslang from `lab/study16/5429ea1e35018eb5.comp`); the
+   current shipped files are the attenuated builds in the Applied result below (490,816/490,828 B;
+   MD5 `f58f1922…`/`b00d5423…`) plus the `f3bbb` interface added later.
+4. **Pre-fix evidence (historical; superseded by the 2026-12-23 Applied result):** the white/gray crown
+   was still visible in every captured configuration, **including all-replacements-off and after the 17:27 "fix"** (`old_w64`, `no5429`, `norepl`,
    `old5429`, `now_hair3`, `head_live`, `head_nograin`, `head_sharp0`). It is mid-gray
    (not clipped white), strand-shaped, and either natural salt-and-pepper hair or the
    white Marschner R lobe + glint + probe/skylight reflection. The **flicker** cannot be
    natural diffuse hair color; it matches view-dependent white specular/glint aliasing
-   at 0.7 render scale (spatial FSR, FXAA off, no TAA).
-5. Best low-risk fix preserving fps: first add the missing `f3bbb` interface (Option A,
-   no visual change, saves translation time on that permutation); then attenuate the
-   **white** terms only in `5429` (`out_glint` and optionally `out_r0`) instead of
-   touching base hair color (Option B, zero fps cost). If the base-color dump shows
-   naturally gray hair, keep Option B limited to glint/R and do not recolor base hair.
+   at 0.7 render scale (spatial FSR, FXAA off, no TAA). Current captures show normal dark/normal hair.
+5. **Applied 2026-12-23:** Option B with `out_glint * 0.25` and `out_r0 * 0.5` (shipped interfaces),
+   the fixed `r20b-fixed` skin shaders `2398a94b`/`72122c80`, and the `f3bbb` interface added (see
+   `docs/HAIR-F3BBB-FIX.md` and the Applied result below).
 
 ## 1. What is in `shaders/` today
 
 | File | Size (B) | MD5 | Origin / notes |
 |---|---:|---|---|
-| `5429ea1e35018eb5_iface_ebc6bb5a670c5b1c.spv` | 490 776 | `c4860d48c36c35a5427da2adf424d412` | cloud-16 verified; default variant (`image_3[9]`, `image_4[5]`); equals `lab/amd-audit/replace-amd2/..._d203997696cedabb.spv` and `lab/study5/replace/...`; recompiles bit-exactly with glslang from `lab/study16/5429ea1e35018eb5.comp` |
-| `5429ea1e35018eb5_iface_e2f8c63357d4d37f.spv` | 490 788 | `2980a74c6304b220034a54f8619776d1` | cloud-16 verified; `-DVARIANT_R615` (`image_3[8]`, `image_4[6]`); equals `lab/.../5429..._35a92ce6fe1e78e5.spv` |
-| both `.meta` | 32 | `546f46c1...` | `min_subgroup=1\nmax_subgroup=128\n` (agnostic; no forced wave32). Lab's old meta had `required_subgroup=32`. Run log: `subgroup 0` |
+| `5429ea1e35018eb5_iface_ebc6bb5a670c5b1c.spv` | 490 816 | `f58f192218dcad058bc31e83825b3a09` | **Current** attenuated cloud-16 (glint 0.25/R 0.5 per Applied result); default variant (`image_3[9]`, `image_4[5]`). Pre-fix unattenuated build was 490 776 B / `c4860d48c36c35a5427da2adf424d412` |
+| `5429ea1e35018eb5_iface_e2f8c63357d4d37f.spv` | 490 828 | `b00d5423bda474507288c34e5e7e5917` | **Current** attenuated cloud-16 (glint 0.25/R 0.5); `-DVARIANT_R615` (`image_3[8]`, `image_4[6]`). Pre-fix unattenuated build was 490 788 B / `2980a74c6304b220034a54f8619776d1` |
+| `5429ea1e35018eb5_iface_f3bbb940ab64083b.spv` | 491 004 | `f3c3077f0502d0115b5c2b0d5e7ea577` | **Added 2026-12-23** (12:21) third interface, same attenuation; SHA-256 `e01c45574a52b1ad7bee4b0c84c0220d53459fa3f801df381858ac83fd6ee63c`; see `docs/HAIR-F3BBB-FIX.md` |
+| all three `.meta` | 32 | `546f46c1...` | `min_subgroup=1\nmax_subgroup=128\n` (agnostic; no forced wave32). Lab's old meta had `required_subgroup=32`. Run log: `subgroup 0` |
 | `2ef93a49dbbed099_iface_20234946a427bcad.spv` | 113 416 | `aead205f917ab99d78fbffee6c481ca4` | Dec-10 `testing3` build, `required_subgroup=64`, LocalSize 256x1x1. Does not match `lab/study13b/2ef93a49...comp` output (112 272 B, `83ea181c...`); root source is not in lab |
 | `0df40019f205c72d_iface_c7669257422fe537.spv` | 71 856 | `6798046e189a9aca0ecece8e7668b61d` | Dec-10 `testing3` build, `required_subgroup=64`, LocalSize 64x1x1. Lab `study17` v2 comp gives 66 228 B / `a1e613e4...`; root is a different (larger) build |
 | `eaa2e4314416a692_iface_a79583d754366b13.spv` | 96 768 | `8ac08161373b639de8f6de80893f3ba1` | Dec-10 `testing3`, hair spline binning, `required_subgroup=64` |
 
-Build recipe verified for `5429`:
+Build recipe verified for `5429` (these hashes/sizes are for the pre-fix unattenuated comp; with
+`out_glint * 0.25` / `out_r0 * 0.5` the outputs are 490,816/490,828 B with MD5 `f58f1922…`/`b00d5423…`,
+see Applied result):
 
 ```
 glslang.exe --target-env vulkan1.3 -V -o <out>.spv lab/study16/5429ea1e35018eb5.comp
-# -> c4860d48... / 490 776 B  (r256 / ebc6 interface)
+# -> c4860d48... / 490 776 B  (r256 / ebc6 interface; pre-fix unattenuated)
 glslang.exe --target-env vulkan1.3 -V -DVARIANT_R615 -o <out>.spv lab/study16/5429ea1e35018eb5.comp
-# -> 2980a74c... / 490 788 B  (r615 / e2f8 interface)
+# -> 2980a74c... / 490 788 B  (r615 / e2f8 interface; pre-fix unattenuated)
 ```
 
 Important: `e2f8` is the **R615** variant and `ebc6` is the **r256** variant (do not swap
@@ -86,7 +92,12 @@ SPIR-V comparison (old -> rewrite, e2f8):
   the probe mapping. It cannot be confirmed without its GLSL source or a harness run; no
   rewrite source is saved.
 
-## 3. Missing third interface (`f3bbb940ab64083b`)
+## 3. Missing third interface (`f3bbb940ab64083b`) — resolved 2026-12-23
+
+**Status:** the third interface `shaders/5429ea1e35018eb5_iface_f3bbb940ab64083b.{spv,meta}` was
+added on 2026-12-23 during the audit (491,004 B; MD5 `f3c3077f0502d0115b5c2b0d5e7ea577`; SHA-256
+`e01c45574a52b1ad7bee4b0c84c0220d53459fa3f801df381858ac83fd6ee63c`; `min_subgroup=1/max_subgroup=128`);
+see `docs/HAIR-F3BBB-FIX.md`. The observations below are the historical pre-fix logs.
 
 All logs (`ufc6_live/smoke/jogar.log`, `readme_shots_run1/2/3`, `ufc6_live/ab/*`,
 `prewarm_logs/*`) show:
@@ -101,7 +112,8 @@ shader-replace: 5429ea1e35018eb5 kept: no valid replacement for translation 282c
 `07ddc41846bf9c2970b0ceb38cc411a7`, 24 048 B) whose metadata differs at two dwords:
 offset 560/564 and 800/804 hold 3 or 5 in two slots: rec0 `(3,3)`, rec1 `(3,5)`,
 rec2 `(5,3)`. That matches three game permutations and the three runtime interfaces.
-The repo ships only two. Root `kyty_emulator.exe` does contain the iface loader
+At analysis time the repo shipped only two (the third `f3bbb` file was added on 2026-12-23; see
+above). Root `kyty_emulator.exe` does contain the iface loader
 (strings `_iface_`, `KYTY_REPLACE_PORTABLE_V2`, `... iface ... subgroup ...`), so adding
 `shaders/5429ea1e35018eb5_iface_f3bbb940ab64083b.spv` (+ `.meta`) is the supported
 mechanism. `f3bbb`'s exact descriptor layout has to be determined before picking a
@@ -289,9 +301,10 @@ crown with all replacements off, no clipped colors) does not support this as the
 cause, and it would require a cache-key/rebuild test. Keep as a diagnostic only if the
 `b6`/descriptor dumps show frame-to-frame input changes.
 
-**Recommended order:** A, then B with `out_glint` only (0.25) -> capture/smoke ->
+**Recommended order (historical):** A, then B with `out_glint` only (0.25) -> capture/smoke ->
 if still pale add `out_r0` 0.5 -> if flicker remains consider Section 6 scaling or
-FXAA. A and B are complementary.
+FXAA. A and B are complementary. **Applied 2026-12-23:** Option B with `out_glint * 0.25` and
+`out_r0 * 0.5` (shipped interfaces) and the `f3bbb` interface added (see `docs/HAIR-F3BBB-FIX.md`).
 
 ## 7. Validation plan (reproducible)
 
@@ -308,8 +321,8 @@ FXAA. A and B are complementary.
      <PPSA23566-app0> -Quality 0.7 -DurationSeconds 60 -ScreenshotSeconds
      20,21,22,23,24,25 -ArtifactsDir <dir>`
    - Check no `Error/Fatal`, 0 `materialize-failed`; grep log for `shader-replace:
-     5429ea1e35018eb5` and require all three iface lines (`ebc6`, `e2f8`, `f3bbb`) and no
-     `kept:` line for 5429.
+     5429ea1e35018eb5` and require all three iface lines (`ebc6`, `e2f8`, `f3bbb` — all three files
+     are now shipped) and no `kept:` line for 5429.
 3. **Visual crop / visual_guard**
    - The default visual_guard crop is too wide for a head; use a hair-focused crop, e.g.
      `--hair-crop 0.31,0.14,0.45,0.33 --hair-brightness 150 --hair-saturation 45

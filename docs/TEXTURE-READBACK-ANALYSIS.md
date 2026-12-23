@@ -1,8 +1,8 @@
 # Texture/readback/color pipeline analysis (hair white/flicker, color fidelity)
 
 Date: 2026-12-23. Scope: static source/log/dump analysis only; no game launch, no source edits, no commit/push.
-Source clone: branch `integration/amd-prs-bundle`, HEAD `554b8f65` ("fix(launcher): disable FSR RCAS
-sharpening to stop hair sparkle"). Release patch: `source/kytyps5-ufc6-rdna1.patch`.
+Source clone: branch `integration/amd-prs-bundle`, HEAD `554b8f65` at analysis time ("fix(launcher): disable FSR RCAS
+sharpening to stop hair sparkle"; current `source/README.md` patched tree is `e6f7b413…`). Release patch: `source/kytyps5-ufc6-rdna1.patch`.
 Paths beginning `src/`, `ufc6/`, `tests/` below refer to the source clone; `docs/`, `source/`
 refer to this release repository.
 
@@ -87,7 +87,9 @@ stale/gray/white content). However, the existing evidence does **not** show such
   storage-binding error appears.
 - The known hair/white/flicker causes documented in this repository are elsewhere:
   `docs/KNOWN_ISSUES.md:21` and `CHANGELOG.md:65-69` describe the `5429ea1e` hair-lighting
-  replacement and the later FSR RCAS sharpening mitigation; `README.md:100` states skipping hair
+  replacement and the later FSR RCAS sharpening mitigation; the 2026-12-23 glint/R attenuation
+  and fixed skin shaders (`2398a94b`/`72122c80`, `r20b-fixed`) are documented in `CHANGELOG.md`
+  and `docs/HAIR-FIDELITY-ANALYSIS.md`/`docs/HAIR-F3BBB-FIX.md`; `README.md:100` states skipping hair
   shaders `5429ea1e`/`0df40019` causes white hair. `source/README.md:15` and `CHANGELOG.md:26-27`
   attribute the hair/skin flicker fix to the `ResourceMaterialization.cpp` fallback.
 - The warning appears identically in runs with normal hair/skin and has no per-frame correlation

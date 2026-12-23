@@ -86,8 +86,8 @@ python tools/release.py --require-clean
 
 - [ ] `dist/kyty-ufc6-amd-rdna1-v1.3.5-AMD-RDNA1.zip`
 - [ ] `dist/SHA256SUMS.txt` (matches the printed SHA-256 and ZIP name)
-- [ ] ZIP verification checks required runtime/config/source files (including `shaders/` 44
-      `.spv`/44 `.meta`, `fsr/`, `dlss/`, RDNA1 layer, launchers, configs, notices, source patch).
+- [ ] ZIP verification checks required runtime/config/source files (including `shaders/` 45
+      `.spv`/45 `.meta` — 44 original + third `5429ea1e` interface `f3bbb940ab64083b` — `fsr/`, `dlss/`, RDNA1 layer, launchers, configs, notices, source patch).
 - [ ] ZIP verification reports no forbidden game files (e.g. `eboot.bin`, `param.sfo`, `.pfs`,
       `.pkg`, `sce_sys/`, `PPSA23566-app0/`), no logs/caches, no `ufc6_pthread_original.dll` /
       `nvngx_dlss*.dll`, and no personal user-profile paths in text files (binaries are checked by
@@ -96,9 +96,11 @@ python tools/release.py --require-clean
 ## 6. Upload and verify release assets
 
 - [ ] Create/push the release tag (e.g. `git tag v1.3.5-AMD-RDNA1 && git push origin <tag>`).
-      `.github/workflows/release-source.yml` validates the repo on tags and attaches only the
-      **source snapshot** `kyty-ufc6-source-<tag>.zip` + `SHA256SUMS-source.txt` (with a note that
-      the full runtime ZIP is local-only). It never builds the payload ZIP on CI.
+      GitHub Actions is disabled (account billing lock; workflows are archived in
+      `docs/ci-disabled/`). Run `Validar-Repositorio.cmd` (or `tools/validate_all.ps1`) /
+      `python tools/release.py --validate-only` locally; attach the **source snapshot**
+      `kyty-ufc6-source-<tag>.zip` + `SHA256SUMS-source.txt` manually if needed (with a note that
+      the full runtime ZIP is local-only). The archived workflow never builds the payload ZIP.
 - [ ] Upload the runtime ZIP and checksum from the validated local build:
 
   ```powershell

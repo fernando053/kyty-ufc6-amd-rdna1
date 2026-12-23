@@ -48,8 +48,8 @@ python tools/shader_ab.py list --json
 
 Mostra cada `shaders/*.spv` com tamanho/SHA-256, o `.meta` emparelhado com SHA-256 e um
 resumo (`required_subgroup`, `min/max_subgroup`, `features`). Avisa se houver `.meta`
-orfao. O estado atual tem 44 pares; um so guest hash tem duas variantes de interface:
-`5429ea1e35018eb5` (`e2f8c63357d4d37f` e `ebc6bb5a670c5b1c`).
+orfao. O estado atual tem 45 pares (44 originais + a terceira interface `f3bbb`); um so guest hash tem tres variantes de interface:
+`5429ea1e35018eb5` (`e2f8c63357d4d37f`, `ebc6bb5a670c5b1c` e `f3bbb940ab64083b`).
 
 #### 2.2 `validate`
 
@@ -323,8 +323,8 @@ python tools/shader_ab.py list --json
 
 Shows every `shaders/*.spv` with size/SHA-256, the paired `.meta` with SHA-256 and a
 summary (`required_subgroup`, `min/max_subgroup`, `features`). Warns about orphan
-`.meta` files. The current payload has 44 pairs; one guest hash has two interface
-variants: `5429ea1e35018eb5` (`e2f8c63357d4d37f` and `ebc6bb5a670c5b1c`).
+`.meta` files. The current payload has 45 pairs (44 original + the third `f3bbb` interface); one guest hash has three interface
+variants: `5429ea1e35018eb5` (`e2f8c63357d4d37f`, `ebc6bb5a670c5b1c` and `f3bbb940ab64083b`).
 
 #### 2.2 `validate`
 

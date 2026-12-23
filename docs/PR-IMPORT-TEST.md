@@ -95,6 +95,12 @@ Sanitization (equal-length in-place replacement, same size before/after):
 | Root `kyty_emulator.exe` (original, backed up and restored) | 35,165,184 | `6c27a5a226a5f65237123aa802e05a4b065c9bc3e0bcc6c08f9f22315674d006` |
 | Backup `C:/tmp/pr2799_root_backup.exe` | 35,165,184 | `6c27a5a226a5f65237123aa802e05a4b065c9bc3e0bcc6c08f9f22315674d006` |
 
+**Historical snapshot (2026-12-21 test baseline):** the root payload was `6c27a5a2…` (35,165,184 B)
+at test time. It was later replaced by the sanitized AMD-PR build `488624ce…` (35,219,968 B, see
+`docs/UPSTREAM-AMD-INTEGRATION.md`) and then by the current rebuilt payload `kyty_emulator.exe`
+= 35,228,160 B, SHA-256 `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed`
+(see CHANGELOG). `dist/kyty_emulator-pr2799-2798.exe` is not present now.
+
 `dist/kyty_emulator-pr2799-2798.exe --help` exits 0 and prints the expected stamp/options.
 
 ## 4. Game smoke test
@@ -167,14 +173,14 @@ was not present on disk, so comparison was against `docs/media/`.
 
 ## 5. Cleanup / repository state
 
-- Root `kyty_emulator.exe`: restored byte-identical (`6c27a5a226a5f65237123aa802e05a4b065c9bc3e0bcc6c08f9f22315674d006`), original timestamps restored.
+- Root `kyty_emulator.exe`: restored byte-identical (`6c27a5a226a5f65237123aa802e05a4b065c9bc3e0bcc6c08f9f22315674d006`), original timestamps restored. (Historical 2026-12-21 state; current root payload is `d05e01c7…`, 35,228,160 B — see CHANGELOG.)
 - No `kyty_emulator.exe` process left running; runtime dirs created by the run (`_PipelineCache`,
   `_SaveData`, `_TempData`, `_Textures`, `_Logs`) were in the harness temp cwd and removed with its
   scratch dir; repo root has no runtime dirs (verified `_Logs`/`_PipelineCache`/`_SaveData` absent).
 - Clone `ufc6rel/src/KytyPS5-UFC6-v135`: uncommitted modification only in
   `src/graphics/host_gpu/renderer/cache/textureCache.cpp` (1 file, +5/-5); no commit/push.
   Pre-existing untracked `ufc6/launcher/{app.res,core.obj,launch.obj,ui.obj}` left untouched.
-- Repo (`UFC6-Kyty-v1.3.4-AMD`): added `dist/kyty_emulator-pr2799-2798.exe` (ignored by
+- Repo (`UFC6-Kyty-v1.3.4-AMD` working folder at test time; release name `UFC6-Kyty-v1.3.5-AMD-RDNA1`): added `dist/kyty_emulator-pr2799-2798.exe` (ignored by
   `.gitignore`), `docs/PR-IMPORT-TEST.md`, and `docs/media/pr-test-{cinematic,fight,tutorial}.webp`.
   No other repo files changed; `docs/UPSTREAM-RADAR.md` and live-validate docs untouched.
 - Temp audit artifacts left outside the repo: `C:/tmp/pr2799_build/`, `C:/tmp/pr2799_build.log`,

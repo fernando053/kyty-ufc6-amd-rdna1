@@ -12,7 +12,7 @@ A portable Windows build that runs UFC 6 (PS5 title PPSA23566, update 01.004.000
 on AMD RDNA1 GPUs (RX 5600/5700/5700 XT family) through KytyPS5. It adds:
 - a Vulkan layer that translates fragment-shader barycentrics from KHR to
   VK_AMD_shader_explicit_vertex_parameter for AMD drivers;
-- 44 precompiled 64-lane wave shaders;
+- 45 precompiled 64-lane wave shaders (44 original + the third 5429ea1e interface f3bbb940ab64083b);
 - FSR 3.1.6 upscaling with fixed render-scale presets 0.7 (default), 0.5 (faster,
   softer) and 0.8 (experimental, sharper);
 - a tuned portability profile (KYTY_PORTABILITY_FORCE=1, DCE plan roots, safe
@@ -85,7 +85,12 @@ TOOLS (optional, included with the package)
 - tools/port_patches.py, tools/shader_ab.py, tools/creator_card.py: patch porting,
   shader A/B lab and comparison cards.
 Docs: docs/OPTIMIZER.md, BENCHMARK.md, VISUAL-GUARD.md, UFCPROFILE.md,
-COMPANION.md, PATCH-PORTING.md, SHADER-AB.md and SITE-INSTALLER.md.
+COMPANION.md, PATCH-PORTING.md, SHADER-AB.md, SITE-INSTALLER.md, FAQ.md,
+KNOWN_ISSUES.md, UX-GUIDE.md, FIDELITY-AB.md, FIDELITY-MAX-PLAN.md,
+HAIR-FIDELITY-ANALYSIS.md, HAIR-F3BBB-FIX.md, REA-RENDER-ANALYSIS.md,
+TEXTURE-READBACK-ANALYSIS.md, LIVE-VALIDATION.md, RELEASE-CHECKLIST.md,
+PERF-INTRO-AB.md, PR-IMPORT-TEST.md, UPSTREAM-AMD-INTEGRATION.md,
+PARSECTAGON-UPGRADE.md, UPSTREAM-RADAR.md and ci-disabled/README.md.
 
 TROUBLESHOOTING
 ---------------
@@ -95,7 +100,11 @@ TROUBLESHOOTING
 - Stuck on intro/title: use the shipped scripts/presets unchanged; extra intro
   shader skips freeze the title transition.
 - White hair / pale skin / flicker in fights: keep hair (5429ea1e) and SSS
-  (0df40019) compute shaders enabled and use the shipped config.
+  (0df40019) compute shaders enabled and use the shipped config. The shipped
+  5429ea1e shaders already attenuate the white glint (x0.25) and R lobe (x0.5)
+  for all three interfaces (incl. f3bbb940ab64083b), and the fixed r20b-fixed
+  skin shaders (2398a94b/72122c80) are included; do not replace them with older
+  files.
 - Low fps: run precarregar-cache.cmd, close GPU-heavy apps, or try 0.5.
 - Logs/ZIPs may contain local paths: review and redact before sharing. Never
   upload game dumps, firmware, keys or credentials.

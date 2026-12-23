@@ -21,6 +21,10 @@ controller with the default `ControllerAccess=Either` setting; only the optional
 "Player 1 Only" restriction and native player-slot/startup-probe identity are affected. An
 optional follow-up local diff can add the `39 D0` routing variant if that matters.
 
+**Status (2026-12-23):** this is still a recommendation — the 0.9.100 upgrade has not been applied;
+the bundled overlay remains v0.9.97 (`version.dll` = 1,705,984 B, SHA-256 `4bc76746…`), and
+`README.md`/`version.txt` still describe the v0.9.97 bundle.
+
 ## Exact upstream references
 
 - Repository: https://github.com/thyaguster/ufc6-parsectagon-overlay (GPL-2.0-only, default `main`)
@@ -134,8 +138,9 @@ Bundled emulator facts:
 
 - `version.txt`: `v1.3.5-AMD-RDNA1 (Womack v1.3.5-testing3 base)`.
 - `source/README.md`: base `Womack1127/KytyPS5-UFC6` commit
-  `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e` (v1.3.5-testing3 snapshot); patched tree commit
-  `b5a48ca16b43087abcf6b7a3b8fa0ecf25f48d10`.
+  `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e` (v1.3.5-testing3 snapshot); current patched tree
+  commit in `source/README.md` is `e6f7b413995362b7dace9700a588ff83a7cd2ee8` (`b5a48ca…` was the
+  evaluation-time commit; the patch now has 50 files / 2451 insertions(+), 191 deletions(-)).
 - Emulator imports `WINMM.dll`, `VERSION.dll`, `libwinpthread-1.dll`; all overlay bridge files
   are present with the expected names.
 

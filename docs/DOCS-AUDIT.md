@@ -1,5 +1,7 @@
 # Documentation audit — stale/contradictory claims after the 2026-12-22/23 fixes
 
+> **Historical audit snapshot (2026-12-23, taken before integration commit 7af6630 and the docs-correction commit).** The findings below are preserved as reported; corrections were subsequently applied across the docs. Some ground-truth values have since advanced: the source patch is now **50 files / 2451 insertions(+), 191 deletions(-)** (SHA-256 `d37fa62f…50d5`), `source/README.md` records patched tree `e6f7b413995362b7dace9700a588ff83a7cd2ee8`, the root `kyty_emulator.exe` is now **35,228,160 B** (SHA-256 `d05e01c7…f3bed`), and `shaders/` has **45** `.spv/.meta` pairs. Where this document cites `48 files`/`2187`/`488624ce…`/`554b8f65…`, those were the values at audit time.
+
 Scope: read-only audit of the listed current-facing docs (`README.md`, `README.txt`, `docs/FAQ.md`,
 `docs/KNOWN_ISSUES.md`, `docs/UX-GUIDE.md`, `docs/COMMUNITY_POSTS.md`, `docs/site/*.html`,
 `docs/OPTIMIZER.md`, `docs/BENCHMARK.md`, `docs/UFCPROFILE.md`, `docs/RELEASE-CHECKLIST.md`,

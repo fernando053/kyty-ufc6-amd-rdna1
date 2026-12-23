@@ -20,7 +20,7 @@ Artifacts analyzed:
 | `<REPO>/rdna1/ufc6_barycentric_layer.dll` | REA 7.1.0 CLI (`rea analyze`, `search --kind procedures/strings`, `xrefs`, `procedure-references`, `decompile`, `inspect-native-instruction`; Ghidra 12.2, ephemeral PE import) | Full PE overview: 7 segments, 918 procedures, 564 strings, SHA-256 `8d9b50d0…1d9e`; evidence IDs `ev_4ccc3fd1…` (overview), `ev_ed22977a…` (procedure search), `ev_81357eb8…` (decompile `FUN_1800037a0`), `ev_a97954b5…` (incoming refs). |
 | `<REPO>/kyty_emulator.exe` | PE/string/offset scan (Python `pefile` + exact byte search), cross-checked against `<SRC>` and `<REPO>/source/kytyps5-ufc6-rdna1.patch` | PE image base `0x140000000`, entry `0x188e324`; key string file offsets listed in §9. A full REA Ghidra import of the 35 MB executable did not complete within the analysis budget and was stopped; no emulator function decompilation is claimed. |
 | `<REPO>/UFC6-Launcher.exe` | UTF-16 string scan | `KYTY_SHADOW_INTERVAL` at file `0x591a8`, `0.0` at `0x591d8`, `KYTY_FSR_SHARPNESS` at `0x591e0`, visual preset names at `0x56470+`. |
-| `<SRC>` | Static source reading; HEAD `554b8f6` (`fix(launcher): disable FSR RCAS sharpening to stop hair sparkle`), matching the patched tree referenced by `source/README.md` | Exact line/function evidence below. |
+| `<SRC>` | Static source reading; HEAD `554b8f6` at analysis time (`fix(launcher): disable FSR RCAS sharpening to stop hair sparkle`; current `source/README.md` patched tree is `e6f7b413995362b7dace9700a588ff83a7cd2ee8`) | Exact line/function evidence below. |
 | Configs/visual JSON | JSON inspection and offset/byte comparison | Current shipped states and patch offsets in §6 and §9. |
 
 Limits to keep in mind:
@@ -270,16 +270,16 @@ have a 16-hex-named `.spv` in `KYTY_SHADER_REPLACE`:
   host supports subgroup-size control in that stage and the range contains it; compute/fragment
   pipeline requests that size. `skip_driver` rejects a matching driver string; feature requirements
   are checked.
-- **Shipped set:** 44 `.spv/.meta` pairs in `<REPO>/shaders` (one guest hash `5429ea1e35018eb5` has
-  two interface variants). Key entries:
+- **Shipped set:** 45 `.spv/.meta` pairs in `<REPO>/shaders` (44 original + the third `5429` interface; one guest hash `5429ea1e35018eb5` has three interface variants). Key entries:
   - `0df40019f205c72d_iface_c7669257422fe537.{spv,meta}` — meta `required_subgroup=64`
     (native 64x1x1 wave64 rewrite, SSS/light merge; ROADMAP/PERFORMANCE-NEXT attribute ~3.2 ms/frame).
   - `2ef93a49dbbed099_iface_20234946a427bcad.{spv,meta}` — meta `required_subgroup=64`
     (native wave64 hair/fragment-list shader).
-  - `5429ea1e35018eb5_iface_e2f8c63357d4d37f.{spv,meta}` and
-    `5429ea1e35018eb5_iface_ebc6bb5a670c5b1c.{spv,meta}` — meta `min_subgroup=1`, `max_subgroup=128`
-    (wave-size agnostic; current verified cloud-16 cube-swap replacement per FAQ/CHANGELOG; the
-    older wave-agnostic rewrite caused white crown/flicker).
+  - `5429ea1e35018eb5_iface_e2f8c63357d4d37f.{spv,meta}`,
+    `5429ea1e35018eb5_iface_ebc6bb5a670c5b1c.{spv,meta}` and
+    `5429ea1e35018eb5_iface_f3bbb940ab64083b.{spv,meta}` — meta `min_subgroup=1`, `max_subgroup=128`
+    (wave-size agnostic; attenuated cloud-16 cube-swap replacement: `out_glint * 0.25` / `out_r0 * 0.5`,
+    MD5 `f58f1922…`/`b00d5423…`/`f3c3077f…`; the older wave-agnostic rewrite caused white crown/flicker).
   - Intro skip `049c677f85fc3962` must not be added (freezes title transition, `docs/KNOWN_ISSUES.md`).
 
 ### 4.3 Skip list
@@ -348,18 +348,17 @@ have a 16-hex-named `.spv` in `KYTY_SHADER_REPLACE`:
 
 - Actual shipped launch path: `jogar.ps1:196` and `precarregar-cache.ps1:170` set
   `KYTY_FSR_SHARPNESS = '0.0'`; `UFC6-Launcher.exe` contains the UTF-16 string `0.0` at file offset
-  `0x591d8` adjacent to `KYTY_FSR_SHARPNESS` at `0x591e0`; `<SRC>` HEAD commit is
-  `554b8f6 fix(launcher): disable FSR RCAS sharpening to stop hair sparkle`.
+  `0x591d8` adjacent to `KYTY_FSR_SHARPNESS` at `0x591e0`; `<SRC>` HEAD commit at analysis time is
+  `554b8f6 fix(launcher): disable FSR RCAS sharpening to stop hair sparkle` (branch head has since
+  advanced; current `source/README.md` patched tree is `e6f7b413…`).
 - Reason: RCAS 1.0 amplified specular sparkle and film-grain noise on fine hair; with sharpness 0.0
   the white specks/flicker disappear at no fps cost (slightly softer output). The current default
   visual JSON also re-enables the "No film grain" mod (i.e. **film grain is disabled**), see §6.
-- **Stale docs / allowlist:** `README.md`, `README.txt`, `docs/FAQ.md`, `docs/KNOWN_ISSUES.md`,
-  `docs/FIDELITY-AB.md`, `docs/COMMUNITY_POSTS.md` still state "FSR 3.1.6 sharpness 1.0" (several
-  predate commit `554b8f6`); `docs/FAQ.md:43` has a rendering gap where the new values were meant
-  to be inserted. `tools/ufcprofile.py:86` still lists `"KYTY_FSR_SHARPNESS": "1.0"` in
-  `ENV_DIRECT` (while `KYTY_SHADOW_INTERVAL` there is still `"0"` at line 83, whereas the shipped
-  `jogar.ps1`/`precarregar-cache.ps1` now use `2`). Treat the scripts + launcher binary as the
-  source of truth for shipped behavior; update the docs/allowlist in a later non-analysis change.
+- **Docs/profile alignment (resolved 2026-12-23):** `jogar.ps1:196`, `precarregar-cache.ps1:170`,
+  `UFC6-Launcher.exe` (`0.0` at `0x591d8`), `profiles/*.ufcprofile.json` and
+  `tools/ufcprofile.py` `ENV_DIRECT` now use `KYTY_FSR_SHARPNESS=0.0` and
+  `KYTY_SHADOW_INTERVAL="2"`; current docs state 0.0/2 and grain off (`docs/FIDELITY-AB.md` line 2
+  notes its captures used 1.0/grain ON). Treat scripts + launcher binary as source of truth.
 
 ### 5.3 FSR cost and open questions
 
@@ -433,8 +432,8 @@ Two independent controls:
    to an 8192×8192 shadow atlas; UFC 6 is "50-58%" (line 10-11). `jogar.ps1:218` and
    `precarregar-cache.ps1:188` now set `KYTY_SHADOW_INTERVAL=2`; `docs/FIDELITY-AB.md` measured:
    interval 0 baseline, interval 1 ≈ −3.9 fps tutorial HUD (busy +0.84 ms), interval 2 ≈ −1.6 to
-   −2.5 fps vs warm baseline (best tested compromise). `tools/ufcprofile.py:83` still defaults the
-   allowlist value to `"0"` — stale vs scripts.
+   −2.5 fps vs warm baseline (best tested compromise). `tools/ufcprofile.py:83` now defaults
+   `KYTY_SHADOW_INTERVAL` to `"2"` (matched to scripts).
 
 ### 6.3 Post-fx cost
 
@@ -563,14 +562,16 @@ mapping, sRGB view semantics and swapchain/presentation.
   1. Skipping hair/lighting compute (`5429ea1e`, `0df40019`) causes white hair by design (README,
      `docs/PERFORMANCE-NEXT.md`); both must run.
   2. Old wave-agnostic `5429ea1e` rewrite produced pale/white crown + temporal flicker; current
-     `5429ea1e35018eb5_iface_*.spv` are the verified cloud-16 cube-swap replacement with
-     `min_subgroup=1/max_subgroup=128` (`docs/FAQ.md`, CHANGELOG, `shaders/*.meta`).
+     `5429ea1e35018eb5_iface_*.spv` are the attenuated cloud-16 builds (`out_glint * 0.25`,
+     `out_r0 * 0.5`; MD5 `f58f1922…`/`b00d5423…`/`f3c3077f…`, `min_subgroup=1/max_subgroup=128`),
+     and the fixed skin shaders `2398a94b`/`72122c80` (`r20b-fixed`) are shipped (CHANGELOG,
+     `docs/HAIR-FIDELITY-ANALYSIS.md`, `docs/HAIR-F3BBB-FIX.md`).
   3. Strict SRT clean reads returning failure/Void produced flicker/white hair; the
      `ReadGuestOnGpuThread` fallbacks in `ResourceMaterialization.cpp` fix it.
   4. DCE plan roots for `47e9336dc80f381f,a8faef16ddd2db27` keep SRT/descriptor plan values alive.
   5. FSR RCAS 1.0 amplified specular sparkle/grain noise on fine hair; shipped sharpness is now
      `0.0` and film grain is disabled (`No film grain` enabled). These are visual mitigations with
-     no fps cost; the hair color itself is fixed by 1–4.
+     no fps cost; the hair color is fixed by 1–4 plus the 2026-12-23 glint/R attenuation and the fixed skin shaders.
 - `KYTY_DCE_PLAN_ROOTS` + `ReadGuestOnGpuThread` fallback are **correctness/CPU** changes; skipping
   `5429ea1e`/`0df40019` or enabling extra skips (`049c677f`) breaks output/title transition. Keep the
   approved skip pair only: `939730bf775eaf46,4136896e866848ff`.
@@ -587,7 +588,7 @@ mapping, sRGB view semantics and swapchain/presentation.
 | Post-fx filmic/vignette/lens dirt/motion blur/film grain | restored except film grain off | guest branches | small (guest passes) | none | Restoring 5 effects: +0.7 fps noise in tutorial HUD, +53 permutations (`docs/FIDELITY-AB.md`). Film grain currently off only to avoid hair noise; restoring it should be ~free once RCAS is 0.0. |
 | Depth of field | off (`0x1b4518f`) | guest patch | small/medium (blur passes) | none | Not A/B-tested; restoring may cost GPU/fps; needs measurement. |
 | Shadows: quarter High pair | on (`0x1b46e06`, `0x1b46efa`) | guest patch | cuts shadow map resolution | none | Huge reduction vs full-res shadows while keeping shadows visible; fix the pair if graphics preset is not High. |
-| Shadows: `KYTY_SHADOW_INTERVAL` | 2 (scripts); docs/profile stale | emulator env | **High** when active (shadow atlas ~50–58% of draws; 4096²+ depth-only) | early return skips CPU shader/resource prep | 0 = off (fastest, no shadows); 1 = every frame (≈ −3.9 fps in tutorial A/B); 2 = every other frame (≈ −1.6–2.5 fps vs warm baseline, best compromise). |
+| Shadows: `KYTY_SHADOW_INTERVAL` | 2 (scripts, launcher, profiles, docs) | emulator env | **High** when active (shadow atlas ~50–58% of draws; 4096²+ depth-only) | early return skips CPU shader/resource prep | 0 = off (fastest, no shadows); 1 = every frame (≈ −3.9 fps in tutorial A/B); 2 = every other frame (≈ −1.6–2.5 fps vs warm baseline, best compromise). |
 | Crowd + crowd animation | off (`0x04A14A45` etc. + `ret 0x4A1E9A0`) | guest patch | **High** (crowd draw batches) | lower draw recording | ROADMAP calls crowd the biggest target; lab notes show crowd-on costs ~−4.3 fps and ~+1350 draws/frame on a different env; keep off for fps, restore only for crowd fidelity A/B. |
 | Real-time game speed v3 | on | guest timer hooks | none | guest simulation timer | Keeps game speed real-time independent of render fps; not a GPU cost. |
 | DCE plan roots for `47e9336d/a8faef16` | on | emulator compile-time | none | compile-time only | Correctness (no Void→0); no fps cost. |
@@ -595,7 +596,7 @@ mapping, sRGB view semantics and swapchain/presentation.
 | HTile synthesis | automatic | emulator GPU compute | copy+compute+barrier only on stale HTile reads | bookkeeping | Correctness for depth-dependent guest shaders; event-driven cost. |
 | Readback queue (`KYTY_READBACK_QUEUE`, deferred reads, dirty tracking) | on | emulator scheduler | avoids full GPU drains | queue bookkeeping | Reduces CPU/GPU sync stalls; no visual change. |
 | `KYTY_PORTABILITY_FORCE=1` (+ compute chain / indirect-in-chain / threadcount merge / later access / staging device) | on | emulator gating | lowers barrier serialization on hot compute | lower handoff/gap | A/B: tutorial median 43.8 → 59.5 fps, gpu-busy 21.35 → 15.45 ms/frame; bypasses deliberate AMD gating, watch flicker/stale textures (barrier-narrowing vars explicitly `0`). |
-| SPIR-V replacements (`0df40019`, `2ef93a49`, `5429ea1e`, others) | 44 pairs in `shaders/` | emulator compile/prewarm then GPU | rewritten shaders can cut GPU ms (`0df40019` ~3.2 ms, `5429ea1e` ~1.9 ms attributed in ROADMAP/PERF-NEXT; lab env differs) | translation/replacement only at compile/prewarm | Fidelity-critical (5429ea1e hair, 0df40019 lighting); verify `shader-replace:` log and subgroup meta; do not skip. |
+| SPIR-V replacements (`0df40019`, `2ef93a49`, `5429ea1e`, others) | 45 pairs in `shaders/` | emulator compile/prewarm then GPU | rewritten shaders can cut GPU ms (`0df40019` ~3.2 ms, `5429ea1e` ~1.9 ms attributed in ROADMAP/PERF-NEXT; lab env differs) | translation/replacement only at compile/prewarm | Fidelity-critical (5429ea1e hair, 0df40019 lighting); verify `shader-replace:` log and subgroup meta; do not skip. |
 | Barycentric layer | active via `VK_LAYER_PATH` | layer at shader/pipeline creation | none per frame | SPIR-V rewrite at module creation | Required for KHR barycentric correctness on RDNA1; logs `ufc6 layer: SPV_KHR...` per module. |
 | FXAA (`--fxaa`) | off | presenter | small full-screen pass | none | Off by launcher; enabling softens edges at some GPU cost. |
 | HDR (`--hdr`) | off | swapchain/config | none vs SDR | none | No host HDR→SDR tonemap; only selects HDR10 PQ surface if display offers it. Not a perf lever here. |
@@ -607,26 +608,27 @@ mapping, sRGB view semantics and swapchain/presentation.
 Ordered by fidelity gain per risk; **P0/P1 can be tested with config/files only**, code changes are
 flagged.
 
-1. **P0 — Restore film grain at zero expected fps cost (config).** Set `No film grain`
+1. **P0 — Restore film grain at zero expected fps cost (config; superseded by shipped state).** Set `No film grain`
    `enabled: false` in the visual presets *after* keeping `KYTY_FSR_SHARPNESS=0.0` (RCAS off).
    Evidence: restoring all five film effects was +0.70 fps (noise) in the tutorial HUD
    (`docs/FIDELITY-AB.md`), and the hair-sparkle trigger was RCAS 1.0 amplifying grain/specular
    noise (`docs/FAQ.md:43`, CHANGELOG). Validate on hair with a short fight; if grain still
-   re-introduces sparkle, keep it off. No GPU/CPU code change.
-2. **P0 — Fix shipped config/doc drift for sharpness and shadow cadence (docs/tooling; no runtime
-   fps cost).** Actual scripts/launcher are `KYTY_FSR_SHARPNESS=0.0`, `KYTY_SHADOW_INTERVAL=2`;
-   README/README.txt/FAQ/KNOWN_ISSUES/FIDELITY-AB/COMMUNITY_POSTS still say 1.0 and
-   `tools/ufcprofile.py:83-86` still defaults `KYTY_SHADOW_INTERVAL="0"`, `KYTY_FSR_SHARPNESS="1.0"`.
-   Align docs and the profile allowlist to `0.0`/`2` so `-Profile` runs match the shipped profile and
-   `docs/FAQ.md:43` is not empty.
+   re-introduces sparkle, keep it off. No GPU/CPU code change. **Shipped config keeps `No film
+   grain` enabled (grain OFF, commit 5f71e88) as the hair-sparkle mitigation; treat grain-on only as
+   an A/B candidate, not the shipped default.**
+2. **P0 — Documentation/profile drift (RESOLVED 2026-12-23, commits 03aa671/3bccaed).**
+   Scripts, launcher, profiles and docs now use `KYTY_FSR_SHARPNESS=0.0` and
+   `KYTY_SHADOW_INTERVAL=2`; `tools/ufcprofile.py` defaults `0.0`/`2` and `KNOWN_PATCH_SHA256`
+   matches the shipped visual JSONs. Keep it aligned in future changes.
 3. **P1 — Verify every replacement actually hits, especially `0df40019`, `2ef93a49`, `5429ea1e`
    (log/run, no code change).** Check `_Logs/jogar_*.log` for
    `shader-replace: 0df40019f205c72d … (iface) -> …`, `shader-replace: 5429ea1e35018eb5 …`,
    `shader-replace: 2ef93a49dbbed099 …`; if any says `kept`/`skipped`, fix the key/meta before
    changing performance. `0df40019`/`2ef93a49` require `required_subgroup=64`; the host must expose
    compute subgroup-size control and range containing 64 (`portability.cpp:234-252`). The current
-   `5429ea1e` files must be the verified cloud-16 pair (`min_subgroup=1`, `max_subgroup=128`), not
-   the old rewrite. This protects both fidelity (hair/skin/shadows) and the ~3.2/1.9 ms GPU
+   `5429ea1e` files must be the attenuated cloud-16 pair (glint*0.25/R*0.5; MD5 `f58f1922…`/`b00d5423…`,
+   `min_subgroup=1`, `max_subgroup=128`), not the old rewrite; fixed skin shaders `2398a94b`/`72122c80`
+   (`r20b-fixed`) must be present. This protects both fidelity (hair/skin/shadows) and the ~3.2/1.9 ms GPU
    attributions.
 4. **P1 — Keep the verified hair/lighting correctness path intact (config/code invariant).**
    `KYTY_DCE_PLAN_ROOTS=1` + `KYTY_DCE_PLAN_ROOTS_HASHES=47e9336dc80f381f,a8faef16ddd2db27`, the
@@ -688,8 +690,8 @@ flagged.
 
 - Whether a given user scene actually issues PS5 Pro/PSSR2/FSR upscale requests or uses the game's
   own upscale path; `FSR inputs:` / `FSR:` lines in `_Logs/jogar_*.log` are authoritative.
-- Whether `0df40019`/`2ef93a49` `required_subgroup=64` and the `5429ea1e` cloud-16 pair are accepted
-  by the installed amdvlk version in the actual run; check `shader-replace:` lines and the
+- Whether `0df40019`/`2ef93a49` `required_subgroup=64` and the attenuated `5429ea1e` cloud-16 pair
+  are accepted by the installed amdvlk version in the actual run; check `shader-replace:` lines and the
   `portability:` `subgroup=… ctrl=… wave64=…` fields.
 - Exact source of the single `Bc5UnormBlock` log warning and whether any texture actually samples a
   BC5 format through an sRGB path; only the format mapping and log string were located.

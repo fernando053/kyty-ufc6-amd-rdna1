@@ -36,14 +36,14 @@ Check the SHA-256 in `SHA256SUMS.txt` inside the release assets if you want to v
     <td width="50%"><img src="docs/media/cinematic-action.webp" alt="UFC 6 cinematic action scene"><br><sub>Intro cinematic — in-engine render at 1080p output</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/media/settings.webp" alt="UFC 6 pause / settings screen"><br><sub>Settings menu — 60 fps cap, no post-fx blur</sub></td>
+    <td width="50%"><img src="docs/media/settings.webp" alt="UFC 6 pause / settings screen"><br><sub>Settings menu — 60 fps cap (older demo capture; post-fx is restored in the current presets)</sub></td>
     <td width="50%"><img src="docs/media/cinematic.webp" alt="UFC 6 cinematic fighter"><br><sub>Cinematic lighting — RDNA1 barycentric layer active</sub></td>
   </tr>
 </table>
 
 ## Performance measured
 
-Tested on **Radeon RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600, 16 GB**, 1920×1080 output with 1344×756 internal render scale and FSR 3.1.6 (RCAS sharpness 0.0; the FSR path is mostly inactive in the base TAAU route, so this does not change the measured fps):
+Tested on **Radeon RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600, 16 GB**, 1920×1080 output with 1344×756 internal render scale and FSR 3.1.6 (current shipped RCAS sharpness 0.0 / film grain off; the A/B figures below were measured before the 2026-12-22 sharpness/grain mitigation, whose fps impact is negligible because the FSR path is mostly inactive in the base TAAU route):
 
 | Scene | FPS (typical) | Notes |
 |---|---:|---|
@@ -58,9 +58,9 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 | Area | Included |
 |---|---|
 | **RDNA1 Vulkan layer** | `rdna1/ufc6_barycentric_layer.{cpp,dll,json}`: rewrites `SPV_KHR_fragment_shader_barycentric` to `VK_AMD_shader_explicit_vertex_parameter`, reports the KHR feature without crashing the AMD driver, and guards the FSR frame-generation draw-without-bind crash. |
-| **AMD shaders** | `shaders/`: 44 optimized SPIR-V + `.meta` pairs for 64-lane waves (don’t mix with NVIDIA/main-build sets). |
+| **AMD shaders** | `shaders/`: 45 optimized SPIR-V + `.meta` pairs (the 44 original pairs plus the third `5429ea1e` interface `f3bbb940ab64083b`) for 64-lane waves (don’t mix with NVIDIA/main-build sets). |
 | **Emulator fixes** | `kyty_emulator.exe` includes the image-release/clean-read fallback and SRT DCE plan-roots handling that remove the white-hair/flicker artifacts in fights. |
-| **Visual config** | `ufc6-visual-01.004.json`: dynamic resolution off; filmic pass/vignette/lens dirt/motion blur restored; **film grain off**; **shadows High quarter + `KYTY_SHADOW_INTERVAL=2`**; depth of field off; no crowd + crowd animation; real-time pace v3; render scale 0.7. |
+| **Visual config** | `ufc6-visual-01.004.json`: dynamic resolution off; filmic pass/vignette/lens dirt/motion blur restored; **film grain off**; **shadows High quarter + `KYTY_SHADOW_INTERVAL=2`**; depth of field restored; no crowd + crowd animation; real-time pace v3; render scale 0.7. |
 | **Runtime config** | `jogar.ps1`: FSR 3.1.6 sharpness 0.0 (RCAS disabled), FXAA off, safe compute shader skips (`939730bf775eaf46, 4136896e866848ff`), DCE roots, barrier-narrowing opt-out, shadow interval 2. |
 | **FSR runtime** | `fsr/`: AMD FidelityFX runtime DLLs (loader/upscaler for FSR 3.1.6 + 2.3.4, plus the framegeneration DLL which is shipped but not used because FG is disabled). License text is `fsr/LICENSE-AMD-FidelityFX.txt`; check component notices before redistribution. |
 | **Helpers** | `UFC6-Launcher.exe` (rebuilt; applies the tuned AMD profile and `ufc6-visual-01.004.json` natively), `ufc6_menu_*.exe`, `ufc6_menu_layer.dll/json`, `precarregar-cache`, `jogar`. |
@@ -69,20 +69,20 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 
 ## Source, GPL and reproducibility
 
-- **Emulator changes:** `source/kytyps5-ufc6-rdna1.patch` is the full delta of `kyty_emulator.exe` against public upstream `Womack1127/KytyPS5-UFC6` commit `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e`; current patched tree commit and file stats are recorded in `source/README.md`. Build instructions and helper script: `source/README.md`, `source/build.ps1`.
+- **Emulator changes:** `source/kytyps5-ufc6-rdna1.patch` is the full 50-file delta of `kyty_emulator.exe` against public upstream `Womack1127/KytyPS5-UFC6` commit `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e` (`git apply --stat`: 2451 insertions(+), 191 deletions(-); patch SHA-256 `d37fa62ff9b1f3f980d2f602513658bf2ad638c7f465cca6eedbe5f9869a50d5`); patched tree commit `e6f7b413995362b7dace9700a588ff83a7cd2ee8` per `source/README.md`. Build instructions and helper script: `source/README.md`, `source/build.ps1`.
 - **Vulkan layer:** full source in `rdna1/ufc6_barycentric_layer.cpp` (+ manifest/def).
 - **Parsectagon overlay:** upstream project `thyaguster/ufc6-parsectagon-overlay` (v0.9.97); this repo ships the diff/notices and compiled overlay helpers, not the full overlay source tree.
 - **License:** project code GPL-2.0 (`LICENSE.txt`); Parsectagon overlay notices and AMD FidelityFX license are included; additional component notes are in `THIRD_PARTY_NOTICES-Additional.md`. Runtime files in the Release ZIP correspond to tracked configs/scripts in this repo plus the source patch above.
 
 ## Diagnostics, benchmarks and contributing
 
-- Summarize any launch log: `python tools/bench.py _Logs/jogar_YYYYMMDD_HHMMSS.log` (prints fps, busy/gap, p50/p95, game-time; `--selftest` for CI).
+- Summarize any launch log: `python tools/bench.py _Logs/jogar_YYYYMMDD_HHMMSS.log` (prints fps, busy/gap, p50/p95, game-time; `--selftest` for local validation).
 - Run local validation: **`Validar-Repositorio.cmd`** (or `tools/validate_all.ps1`), which runs `release.py --validate-only`, PowerShell AST parsing and `game_smoke.ps1` dry-run — no GitHub Actions/billing needed. Individual tests: `python tools/smoke_check.py`, `python tools/test_launchers.py`.
 - Collect GPU/driver/env/logs into a zip: `powershell -File tools/diagnose.ps1`; review before sharing (no game files/keys).
 - Verify patch offsets against your own 01.004 `eboot.bin` before playing: `python tools/verify-patches.py <game-folder>` (warns on mismatches; `--strict` fails).
 - Double-click entries: `UFC6-Launcher.exe` (native AMD profile + Settings > Graphics > AMD visual quality selector 0.7/0.5/0.8), `Iniciar-UFC6-AMD.cmd` (prompts 0.7/0.5 and forwards optional game path; use `jogar.ps1 -Quality 0.8` for experimental 0.8/extra options), or `Otimizar-Jogar.cmd` (one-click system/patch checks, optional prewarm and launch; see `docs/OPTIMIZER.md`); more in `docs/UX-GUIDE.md`.
 - Issue forms: `.github/ISSUE_TEMPLATE/` bug and performance reports. GitHub Actions workflows are archived in `docs/ci-disabled/` (account billing lock); use `Validar-Repositorio.cmd` locally instead (see `docs/ci-disabled/README.md`).
-- Docs: [Performance A/B results](docs/PERF-AB-RESULTS.md) · [UX guide](docs/UX-GUIDE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [FAQ](docs/FAQ.md) · [Performance next steps](docs/PERFORMANCE-NEXT.md) · [Roadmap](docs/ROADMAP.md) · [Legal audit](docs/LEGAL-AUDIT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Community posts](docs/COMMUNITY_POSTS.md) · [Media notes](docs/media/README.md) · [Changelog](CHANGELOG.md).
+- Docs: [Performance A/B results](docs/PERF-AB-RESULTS.md) · [Intro A/B](docs/PERF-INTRO-AB.md) · [Fidelity A/B](docs/FIDELITY-AB.md) · [Fidelity plan](docs/FIDELITY-MAX-PLAN.md) · [Hair analysis](docs/HAIR-FIDELITY-ANALYSIS.md) · [Hair f3bbb fix](docs/HAIR-F3BBB-FIX.md) · [Render analysis](docs/REA-RENDER-ANALYSIS.md) · [Texture/readback](docs/TEXTURE-READBACK-ANALYSIS.md) · [Live validation](docs/LIVE-VALIDATION.md) · [PR import test](docs/PR-IMPORT-TEST.md) · [Upstream AMD integration](docs/UPSTREAM-AMD-INTEGRATION.md) · [Parsectagon upgrade](docs/PARSECTAGON-UPGRADE.md) · [Upstream radar](docs/UPSTREAM-RADAR.md) · [Release checklist](docs/RELEASE-CHECKLIST.md) · [CI-disabled/local validation](docs/ci-disabled/README.md) · [UX guide](docs/UX-GUIDE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [FAQ](docs/FAQ.md) · [Performance next steps](docs/PERFORMANCE-NEXT.md) · [Roadmap](docs/ROADMAP.md) · [Legal audit](docs/LEGAL-AUDIT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Community posts](docs/COMMUNITY_POSTS.md) · [Media notes](docs/media/README.md) · [Changelog](CHANGELOG.md).
 
 ## Requirements
 
@@ -97,7 +97,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 - **Launcher options:** `jogar.ps1 -Game <path>` overrides `game-dir.txt`/registry; `-DryRun` prints the command without launching; `-ForceClose` closes a stale `kyty_emulator.exe` first (never touches other apps).
 - **Stuck on the intro / title screen:** make sure only **one** `kyty_emulator.exe` is running. Do not add experimental shader skips beyond `939730bf775eaf46,4136896e866848ff` — extra intro skips freeze the transition to the title screen. Close stale instances before launching again.
 - **“Launcher does nothing”:** an old emulator instance is probably still running or the game folder is missing `eboot.bin`; kill `kyty_emulator.exe`, check the folder, and set the path in the launcher.
-- **White hair / flickering textures in fights:** use the shipped `jogar.ps1` and `ufc6-visual-01.004.json` unchanged; they include the read fallback and DCE roots. Skipping the hair/lighting compute shaders (`5429ea1e`, `0df40019`) causes white hair by design — don’t skip them.
+- **White hair / flickering textures in fights:** use the shipped `jogar.ps1` and `ufc6-visual-01.004.json` unchanged; they include the read fallback and DCE roots. Skipping the hair/lighting compute shaders (`5429ea1e`, `0df40019`) causes white hair by design — don’t skip them. The shipped `5429ea1e` replacements already include the 2026-12-23 white-glint/R-lobe attenuation (`out_glint * 0.25`, `out_r0 * 0.5`) for all three interfaces (including `f3bbb940ab64083b`) and the fixed `r20b-fixed` skin shaders (`2398a94b`/`72122c80`); do not replace them with older files.
 - **Low fps / image too soft:** run `precarregar-cache.cmd` after first install, close other GPU-heavy apps (browsers/OBS), and try render scale 0.5.
 - **Logs and cache:** created at runtime in `_Logs/`, `_PipelineCache/`, `_TempData/`, `_SaveData/` and ignored by `.gitignore`. Delete them freely.
 - More details: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) and [docs/FAQ.md](docs/FAQ.md).
@@ -111,7 +111,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 - **Portable installer/updater:** `Instalar-UFC6-AMD.cmd` (`-CreateShortcut`, `-CleanCaches`, `-CheckUpdate`, `-Uninstall`, `-DryRun`) and **creator comparison cards** `tools/creator_card.py` (docs/SITE-INSTALLER.md).
 - **Shader A/B lab:** `tools/shader_ab.py` (validate/prepare/compare with rollback, selftest 118 checks; docs/SHADER-AB.md).
 - **Innovative extras:** `tools/visual_guard.py` (temporal flicker/white-hair heuristics, docs/VISUAL-GUARD.md), `tools/port_patches.py` (signature/context patch porting to new eboots, docs/PATCH-PORTING.md), `tools/ufcprofile.py` + `profiles/*.ufcprofile.json` (validated community profiles/leaderboard, docs/UFCPROFILE.md), `tools/companion_server.py` (loopback live telemetry dashboard) and `tools/flight_recorder.py` (redacted issue bundle), docs/COMPANION.md.
-- **Release/test automation:** `tools/release.py`, `tools/game_smoke.ps1`, `tools/replays/smoke.txt`, `docs/RELEASE-CHECKLIST.md`, plus CI release-source workflow.
+- **Release/test automation:** `tools/release.py`, `tools/game_smoke.ps1`, `tools/replays/smoke.txt`, `docs/RELEASE-CHECKLIST.md`, and local validation via `Validar-Repositorio.cmd` / `tools/validate_all.ps1` (GitHub Actions is disabled; workflows are archived in `docs/ci-disabled/`).
 
 ## Legal and disclaimers
 

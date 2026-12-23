@@ -7,7 +7,7 @@ section first, English section below.
 Liga uteis / Useful links:
 - Repo: https://github.com/fernando053/kyty-ufc6-amd-rdna1
 - Releases: https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest
-- Outros documentos / Other docs: [FAQ](FAQ.md) · [Known issues](KNOWN_ISSUES.md)
+- Outros documentos / Other docs: [FAQ](FAQ.md) · [Known issues](KNOWN_ISSUES.md) · [Hair analysis](HAIR-FIDELITY-ANALYSIS.md) · [Fidelity A/B](FIDELITY-AB.md) · [Release checklist](RELEASE-CHECKLIST.md) · [CI-disabled/local validation](ci-disabled/README.md)
 
 ---
 
@@ -199,7 +199,7 @@ Extras opcionais:
 | `Ja existe um kyty_emulator.exe aberto` (codigo 2) | Ja ha uma instancia do emulador aberta (por vezes esquecida em segundo plano) | Fecha o jogo/emulador existente (Gestor de Tarefas se necessario) e tenta outra vez. Usa so uma instancia. Se quiseres, `jogar.ps1 -ForceClose` fecha apenas o emulador; o wrapper nunca fecha nada sozinho |
 | O launcher "nao faz nada" | Instancia antiga do emulador ainda aberta ou pasta errada | Fecha `kyty_emulator.exe`, confirma a pasta com `eboot.bin` e tenta novamente |
 | Ecrã preso na intro / ecra de titulo | Duas instancias do emulador, instancia antiga presa, ou shader skips extra adicionados | Fecha todas as instancias de `kyty_emulator.exe`, usa o `jogar.ps1`/JSONs originais do pacote e nao acrescentes skips de shaders. Mantem apenas `939730bf775eaf46,4136896e866848ff` |
-| Cabelo branco / texturas a piscar / pele palida | Config/patch de outra versao ou skips proibidos (`5429ea1e`, `0df40019`) | Usa os ficheiros do mesmo pacote sem alteracoes; nao saltes esses compute shaders |
+| Cabelo branco / texturas a piscar / pele palida | Config/patch de outra versao ou skips proibidos (`5429ea1e`, `0df40019`) | Usa os ficheiros do mesmo pacote sem alteracoes; nao saltes esses compute shaders (os `5429ea1e` incluidos ja atenuam glint x0.25/R x0.5 nas 3 interfaces e os skin shaders fixos r20b-fixed 2398a94b/72122c80 tambem seguem no pacote) |
 | FPS baixos ou imagem demasiado suave | Cache fria, apps a usar a GPU, ou escala 0.7 | Corre `precarregar-cache.cmd`, fecha browsers/OBS/outras apps pesadas e escolhe a qualidade 0.5 |
 | Aviso do Windows SmartScreen | Binarios nao assinados (projeto comunitario) | Usa apenas a release oficial; confirma o SHA-256. Em "Mais informacoes" podes escolher "Executar mesmo assim" se confiares na origem |
 | Crash / ecra negro | Driver Vulkan/GPU ou ficheiros de versoes diferentes | Atualiza/verifica o driver AMD (amdvlk/driver AMD), usa os ficheiros todos do mesmo pacote e anexa o log mais recente num issue |
@@ -403,7 +403,7 @@ Optional extras:
 | `Ja existe um kyty_emulator.exe aberto` (exit code 2) | Another emulator instance is already running (sometimes left in the background) | Close the existing game/emulator (Task Manager if needed) and try again. Run only one instance. If you want, `jogar.ps1 -ForceClose` closes only the emulator; the wrapper never kills anything by itself |
 | Launcher "does nothing" | Stale emulator instance or wrong folder | Close `kyty_emulator.exe`, check the folder with `eboot.bin`, try again |
 | Stuck on the intro / title screen | Two emulator instances, a stuck old instance, or extra shader skips | Close every `kyty_emulator.exe`, use the shipped `jogar.ps1`/JSON files, and do not add shader skips. Keep only `939730bf775eaf46,4136896e866848ff` |
-| White hair / flickering textures / pale skin | Config/patch from another version or forbidden skips (`5429ea1e`, `0df40019`) | Use the unchanged files from the same release; do not skip those compute shaders |
+| White hair / flickering textures / pale skin | Config/patch from another version or forbidden skips (`5429ea1e`, `0df40019`) | Use the unchanged files from the same release; do not skip those compute shaders (the shipped `5429ea1e` files already attenuate glint x0.25/R x0.5 for all 3 interfaces, and the fixed r20b-fixed skin shaders 2398a94b/72122c80 are included) |
 | Low fps or image too soft | Cold cache, GPU-heavy apps, or 0.7 scale | Run `precarregar-cache.cmd`, close browsers/OBS/other heavy apps and choose quality 0.5 |
 | Windows SmartScreen warning | Unsigned binaries (community project) | Use only the official release and verify the SHA-256. Under "More info" you can choose "Run anyway" if you trust the source |
 | Crash / black screen | Vulkan/GPU driver or mismatched package files | Update/check the AMD driver (amdvlk/AMD driver), use all files from the same release, and attach the newest log to an issue |
