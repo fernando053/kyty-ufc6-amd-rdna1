@@ -39,27 +39,39 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
 - **What's included:**
   - RDNA1 Vulkan layer (KHR fragment-shader barycentrics → AMD explicit vertex parameter),
     source in `rdna1/`.
-  - 45 precompiled 64-lane wave shaders (44 original + the third 5429ea1e interface) + `shader_map.json`.
-  - Visual presets: film grain off; filmic pass/vignette/lens dirt/motion blur restored; High quarter
-    shadows + `KYTY_SHADOW_INTERVAL=2`; dynamic resolution, depth of field and crowd off; render scale
-    0.7/0.5/0.8 per preset.
+  - 45 precompiled 64-lane wave shaders (44 original + the third 5429ea1e interface) + `shader_map.json`,
+    with per-pair `.meta` feature/subgroup guards and five verified upgrades (0df40019, 0e9d8b7f,
+    a31f7bf9, df673177, eaa2e431); subgroup guards tightened on 46328ab4/7defe0f5/7646d6f0 (min 4)
+    and ba78160c (min 32).
+  - Visual presets: film grain off; filmic pass/vignette/lens dirt/motion blur and depth of field
+    restored (`No depth of field` disabled); High quarter shadows + `KYTY_SHADOW_INTERVAL=2`;
+    dynamic resolution and crowd off; render scale 0.7/0.5/0.8 per preset.
+  - BC6H raw-storage alias fallback (`KYTY_BC_STORAGE_ALIAS`, default on: raw `RGBA32_UINT` mirror;
+    the block-storage warning is gone).
   - FSR 3.1.6 upscaling and three visual presets (0.7 default, 0.5 fast/soft, 0.8
     experimental). FSR frame generation and PS5 Pro/Trinity mode are disabled.
-  - Rebuilt `UFC6-Launcher.exe`: applies the tuned AMD profile natively and exposes
-    Settings > Graphics > **AMD visual quality** selector (`0.7 Default`, `0.5 Fast`,
-    `0.8 Sharp` experimental; falls back to 0.7 if the chosen file is missing).
+  - Rebuilt `UFC6-Launcher.exe`: applies the tuned AMD profile natively, hides/disables the
+    unvalidated HDR toggle (it never passes `--hdr`; keep SDR) and exposes Settings > Graphics >
+    **AMD visual quality** selector (`0.7 Default`, `0.5 Fast`, `0.8 Sharp` experimental; falls
+    back to 0.7 if the chosen file is missing).
   - Wrapper `Iniciar-UFC6-AMD.cmd` / `jogar.ps1` (same profile, `-Quality 0.7|0.5|0.8`,
     `-Game`, `-DryRun`, `-ForceClose`), one-click `Otimizar-Jogar.cmd` (system/patch checks,
     optional prewarm, launch; default 0.7), and `precarregar-cache.cmd` cache prewarm.
   - Portable maintenance helper `Instalar-UFC6-AMD.cmd` and source deltas:
-    `source/kytyps5-ufc6-rdna1.patch` (GPL-2.0 emulator delta) and `rdna1/` layer source.
+    `source/kytyps5-ufc6-rdna1.patch` (GPL-2.0 emulator delta; 52 files, 2,718 insertions(+),
+    209 deletions(-), patched tree `afe6e52`) and `rdna1/` layer source.
   - Bonus tools: log summarizer/bench cards (`tools/bench.py`, `tools/bench_card.py`),
     visual guard/regression (`tools/visual_guard.py`, `tools/visual_regression.py`),
     community profiles (`tools/ufcprofile.py`, `profiles/`), local companion dashboard +
     anonymized flight recorder (`tools/companion_server.py`, `tools/flight_recorder.py`),
     patch porting (`tools/port_patches.py`), shader A/B lab (`tools/shader_ab.py`).
 - **Not included:** game files, firmware, keys, PSN credentials, NVIDIA `nvngx_dlss.dll` or
-  Streamline files. No game files are ever distributed or linked.
+  Streamline files, HDR10 output (unvalidated; launcher toggle hidden/disabled). No game files
+  are ever distributed or linked.
+- **Current release artifacts (2026-12-23):** `kyty_emulator.exe` 35,234,816 B SHA-256
+  `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe`
+  516,608 B SHA-256 `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853`;
+  Release ZIP SHA-256 `6709f06f6cb59d361bc9e47ffccee1d4087c04954b1f298f90c2e00656473fbf`.
 
 ## Reddit — r/emulation (technical post)
 

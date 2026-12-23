@@ -2,8 +2,12 @@
 
 Status: implemented in the source clone as an **uncommitted, opt-in** patch on top of `e6f7b41`;
 no build, game launch, payload change or commit was made for this document. Target:
-`C:/Users/Fernando Vasconcelos/Desktop/ufc6rel/src/KytyPS5-UFC6-v135`. Analysis basis:
-`docs/INTRO-GAP-ANALYSIS.md` §3.3/§5.1/§6.
+`<source-clone>`. Analysis basis: `docs/INTRO-GAP-ANALYSIS.md` §3.3/§5.1/§6.
+
+**Historical snapshot (2026-12-23):** this experiment was evaluated on the `e6f7b41` tree; the
+current `source/README.md` patched tree is `afe6e52` (52 files), and the intro-gap pump was not
+promoted (later T1/T2 probes were also negative; see `docs/INTRO-GAP-NEXT.md` and
+`docs/LABEL-FLUSH-ENV.md`).
 
 ## What changed
 
@@ -119,7 +123,7 @@ No diagnostics were captured by this change itself. Follow `docs/INTRO-GAP-ANALY
 
 ## Exact diff
 
-Source clone `C:/Users/Fernando Vasconcelos/Desktop/ufc6rel/src/KytyPS5-UFC6-v135`, uncommitted
+Source clone `<source-clone>`, uncommitted
 against `e6f7b41` (includes pre-existing untracked `ufc6/launcher/*.obj/.res` which are not part
 of this change):
 

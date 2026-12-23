@@ -7,7 +7,7 @@ section first, English section below.
 Liga uteis / Useful links:
 - Repo: https://github.com/fernando053/kyty-ufc6-amd-rdna1
 - Releases: https://github.com/fernando053/kyty-ufc6-amd-rdna1/releases/latest
-- Outros documentos / Other docs: [FAQ](FAQ.md) · [Known issues](KNOWN_ISSUES.md) · [Hair analysis](HAIR-FIDELITY-ANALYSIS.md) · [Fidelity A/B](FIDELITY-AB.md) · [Release checklist](RELEASE-CHECKLIST.md) · [CI-disabled/local validation](ci-disabled/README.md)
+- Outros documentos / Other docs: [FAQ](FAQ.md) · [Known issues](KNOWN_ISSUES.md) · [Hair analysis](HAIR-FIDELITY-ANALYSIS.md) · [Fidelity A/B](FIDELITY-AB.md) · [Release checklist](RELEASE-CHECKLIST.md) · [CI-disabled/local validation](ci-disabled/README.md) · [BC6H fix](BC6H-STORAGE-FIX.md) · [BC5 view audit](BC5-VIEW-AUDIT.md) · [HDR/SDR audit](HDR-SDR-COLOR-AUDIT.md) · [Launcher HDR guard](LAUNCHER-HDR-GUARD.md) · [Replacement upgrades](REPLACEMENT-UPGRADES.md) · [Shader runtime B](SHADER-RUNTIME-B.md)
 
 ---
 
@@ -60,7 +60,9 @@ Ha duas formas principais de arrancar e ambas aplicam o perfil AMD afinado deste
 `939730bf775eaf46,4136896e866848ff`, patch visual `ufc6-visual-01.004.json`):
 
 - **`UFC6-Launcher.exe`** — o launcher reconstruido aplica o perfil AMD e o patch visual 0.7
-  nativamente, quando os ficheiros do pacote estao ao lado do launcher.
+  nativamente, quando os ficheiros do pacote estao ao lado do launcher. O toggle HDR fica
+  oculto/desativado e o launcher nunca passa `--hdr` (HDR ainda nao validado; ver
+  `docs/HDR-SDR-COLOR-AUDIT.md` e `docs/LAUNCHER-HDR-GUARD.md`).
 - **`Iniciar-UFC6-AMD.cmd` / `jogar.ps1`** — recomendado quando queres **0.5**, o modo **0.8
   experimental** (`jogar.ps1 -Quality 0.8`) ou opcoes extra (`-Game`, `-DryRun`, `-ForceClose`).
 
@@ -70,7 +72,8 @@ Ha duas formas principais de arrancar e ambas aplicam o perfil AMD afinado deste
 2. Clica em **CHOOSE GAME / escolher jogo** e escolhe a pasta com `eboot.bin`.
 3. Clica em **PLAY**. O launcher reconstruido aplica nativamente o perfil AMD
    (`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, DCE plan roots, skips seguros) e usa o patch
-   visual 0.7 `ufc6-visual-01.004.json`.
+   visual 0.7 `ufc6-visual-01.004.json`. O toggle HDR (Display) fica oculto/desativado e
+   `--hdr` nunca e passado; usa saida SDR.
 
 **Opcao B — Iniciar-UFC6-AMD.cmd (duplo-clique; recomendado para 0.5/0.8/opcoes extra)**
 
@@ -140,13 +143,21 @@ precarregar-cache.cmd -Profile profiles\default-07.ufcprofile.json -DryRun
 | **0.8** (experimental) | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` (`CDCC4C3F`, valor original) | ~1536x864 + FSR 3.1.6 | Mais nitido | ~49-53 em combate (mais pesado que 0.7; nao e o padrao) |
 
 Os numeros de 0.7 sao com `KYTY_PORTABILITY_FORCE=1` (aplicado pelo launcher e pelo `jogar.ps1`).
-Todos usam fullscreen 1920x1080, FSR 3.1.6 com sharpness 0.0 (RCAS desligado), film grain off, sombras High quarter (`KYTY_SHADOW_INTERVAL=2`) e resolucao dinamica desligada.
+Todos usam fullscreen 1920x1080, FSR 3.1.6 com sharpness 0.0 (RCAS desligado), film grain off, sombras High quarter (`KYTY_SHADOW_INTERVAL=2`), resolucao dinamica desligada e **depth of field restaurado** (`No depth of field` desativado; A/B neutro 55.6 vs 55.3 fps).
 Podes escolher 0.7 ou 0.5 em cada arranque (0.8 experimental via `jogar.ps1 -Quality 0.8`);
 nao precisas de editar ficheiros. Os tres presets incluem o mesmo mod de retarget `Render scale
 fixed 0.5 (retarget 08 -> 0x94E3138)` (o nome refere-se ao patch de retarget, nao a escala
 final); a escala efetiva e o mod `Render scale constant ...` indicado na tabela. O `jogar.ps1`
 avisa se o JSON escolhido nao tiver o mod de escala esperado para a qualidade pedida. O unico
 skip de shaders permitido e o par seguro `939730bf775eaf46,4136896e866848ff`.
+
+O pacote traz 45 pares `.spv`/`.meta` com guardas de features/subgrupo nos `.meta`, incluindo
+cinco upgrades verificados (`0df40019`, `0e9d8b7f`, `a31f7bf9`, `df673177`, `eaa2e431`) e
+guardas apertadas (`46328ab4`/`7defe0f5`/`7646d6f0` min 4, `ba78160c` min 32); nao mistures com
+outros conjuntos. As views de storage BC6H usam um espelho raw `RGBA32_UINT`
+(`KYTY_BC_STORAGE_ALIAS`, por omissao ligado) que remove o aviso de block storage — mantem-no
+ligado. Detalhes: `docs/REPLACEMENT-UPGRADES.md`, `docs/SHADER-RUNTIME-B.md`,
+`docs/BC6H-STORAGE-FIX.md`.
 
 ### 6. Pre-carregar a cache (recomendado uma vez)
 
@@ -199,7 +210,7 @@ Extras opcionais:
 | `Ja existe um kyty_emulator.exe aberto` (codigo 2) | Ja ha uma instancia do emulador aberta (por vezes esquecida em segundo plano) | Fecha o jogo/emulador existente (Gestor de Tarefas se necessario) e tenta outra vez. Usa so uma instancia. Se quiseres, `jogar.ps1 -ForceClose` fecha apenas o emulador; o wrapper nunca fecha nada sozinho |
 | O launcher "nao faz nada" | Instancia antiga do emulador ainda aberta ou pasta errada | Fecha `kyty_emulator.exe`, confirma a pasta com `eboot.bin` e tenta novamente |
 | Ecrã preso na intro / ecra de titulo | Duas instancias do emulador, instancia antiga presa, ou shader skips extra adicionados | Fecha todas as instancias de `kyty_emulator.exe`, usa o `jogar.ps1`/JSONs originais do pacote e nao acrescentes skips de shaders. Mantem apenas `939730bf775eaf46,4136896e866848ff` |
-| Cabelo branco / texturas a piscar / pele palida | Config/patch de outra versao ou skips proibidos (`5429ea1e`, `0df40019`) | Usa os ficheiros do mesmo pacote sem alteracoes; nao saltes esses compute shaders (os `5429ea1e` incluidos ja atenuam glint x0.25/R x0.5 nas 3 interfaces e os skin shaders fixos r20b-fixed 2398a94b/72122c80 tambem seguem no pacote) |
+| Cabelo branco / texturas a piscar / pele palida | Config/patch de outra versao ou skips proibidos (`5429ea1e`, `0df40019`) | Usa os ficheiros do mesmo pacote sem alteracoes; nao saltes esses compute shaders (os `5429ea1e` incluidos ja atenuam glint x0.25/R x0.5 nas 3 interfaces, os skin shaders fixos r20b-fixed 2398a94b/72122c80 e cinco upgrades seguem no pacote, e as views BC6H usam o espelho raw com `KYTY_BC_STORAGE_ALIAS` ligado por omissao) |
 | FPS baixos ou imagem demasiado suave | Cache fria, apps a usar a GPU, ou escala 0.7 | Corre `precarregar-cache.cmd`, fecha browsers/OBS/outras apps pesadas e escolhe a qualidade 0.5 |
 | Aviso do Windows SmartScreen | Binarios nao assinados (projeto comunitario) | Usa apenas a release oficial; confirma o SHA-256. Em "Mais informacoes" podes escolher "Executar mesmo assim" se confiares na origem |
 | Crash / ecra negro | Driver Vulkan/GPU ou ficheiros de versoes diferentes | Atualiza/verifica o driver AMD (amdvlk/driver AMD), usa os ficheiros todos do mesmo pacote e anexa o log mais recente num issue |
@@ -265,7 +276,9 @@ There are two primary launch paths and both apply this package's tuned AMD profi
 `939730bf775eaf46,4136896e866848ff`, visual patch `ufc6-visual-01.004.json`):
 
 - **`UFC6-Launcher.exe`** — the rebuilt launcher applies the AMD profile and 0.7 visual patch
-  natively when the package files sit beside it.
+  natively when the package files sit beside it. Its HDR toggle is hidden/disabled and it never
+  passes `--hdr` (HDR is not validated; see `docs/HDR-SDR-COLOR-AUDIT.md` and
+  `docs/LAUNCHER-HDR-GUARD.md`).
 - **`Iniciar-UFC6-AMD.cmd` / `jogar.ps1`** — recommended when you want **0.5**, experimental
   **0.8** (`jogar.ps1 -Quality 0.8`) or extra options (`-Game`, `-DryRun`, `-ForceClose`).
 
@@ -275,7 +288,8 @@ There are two primary launch paths and both apply this package's tuned AMD profi
 2. Click **CHOOSE GAME** and select the folder containing `eboot.bin`.
 3. Click **PLAY**. The rebuilt launcher applies the AMD profile natively
    (`KYTY_PORTABILITY_FORCE=1`, FSR 3.1.6, DCE plan roots, safe skips) and uses the 0.7
-   visual patch `ufc6-visual-01.004.json`.
+   visual patch `ufc6-visual-01.004.json`. The Display > HDR toggle is hidden/disabled and
+   `--hdr` is never passed; keep SDR output.
 
 **Option B — Iniciar-UFC6-AMD.cmd (double-click; recommended for 0.5/0.8/extra options)**
 
@@ -345,13 +359,20 @@ precarregar-cache.cmd -Profile profiles\default-07.ufcprofile.json -DryRun
 | **0.8** (experimental) | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` (`CDCC4C3F`, original value) | ~1536x864 + FSR 3.1.6 | Sharper | ~49-53 in fights (heavier than 0.7; not default) |
 
 The 0.7 numbers are with `KYTY_PORTABILITY_FORCE=1` (applied by both the launcher and `jogar.ps1`).
-All use 1920x1080 fullscreen output, FSR 3.1.6 sharpness 0.0 (RCAS off), film grain off, High quarter shadows (`KYTY_SHADOW_INTERVAL=2`) and dynamic resolution off.
+All use 1920x1080 fullscreen output, FSR 3.1.6 sharpness 0.0 (RCAS off), film grain off, High quarter shadows (`KYTY_SHADOW_INTERVAL=2`), dynamic resolution off and **depth of field restored** (`No depth of field` disabled; neutral A/B 55.6 vs 55.3 fps).
 You can choose 0.7 or 0.5 on each launch (experimental 0.8 via `jogar.ps1 -Quality 0.8`); no file
 editing needed. All three presets include the same retarget mod `Render scale fixed 0.5
 (retarget 08 -> 0x94E3138)` (its name refers to the retarget patch, not the final scale); the
 effective scale is the `Render scale constant ...` mod listed above. `jogar.ps1` warns if the
 selected JSON does not contain the scale mod expected for the requested quality. The only
 permitted shader skip is the safe pair `939730bf775eaf46,4136896e866848ff`.
+
+The package ships 45 `.spv`/`.meta` pairs with per-pair feature/subgroup `.meta` guards, including
+five verified upgrades (`0df40019`, `0e9d8b7f`, `a31f7bf9`, `df673177`, `eaa2e431`) and tightened
+guards (`46328ab4`/`7defe0f5`/`7646d6f0` min 4, `ba78160c` min 32); do not mix with other sets.
+BC6H storage views use a raw `RGBA32_UINT` alias mirror (`KYTY_BC_STORAGE_ALIAS`, default on) that
+removes the block-storage warning — leave it on. Details: `docs/REPLACEMENT-UPGRADES.md`,
+`docs/SHADER-RUNTIME-B.md`, `docs/BC6H-STORAGE-FIX.md`.
 
 ### 6. Prewarm the cache (recommended once)
 
@@ -403,7 +424,7 @@ Optional extras:
 | `Ja existe um kyty_emulator.exe aberto` (exit code 2) | Another emulator instance is already running (sometimes left in the background) | Close the existing game/emulator (Task Manager if needed) and try again. Run only one instance. If you want, `jogar.ps1 -ForceClose` closes only the emulator; the wrapper never kills anything by itself |
 | Launcher "does nothing" | Stale emulator instance or wrong folder | Close `kyty_emulator.exe`, check the folder with `eboot.bin`, try again |
 | Stuck on the intro / title screen | Two emulator instances, a stuck old instance, or extra shader skips | Close every `kyty_emulator.exe`, use the shipped `jogar.ps1`/JSON files, and do not add shader skips. Keep only `939730bf775eaf46,4136896e866848ff` |
-| White hair / flickering textures / pale skin | Config/patch from another version or forbidden skips (`5429ea1e`, `0df40019`) | Use the unchanged files from the same release; do not skip those compute shaders (the shipped `5429ea1e` files already attenuate glint x0.25/R x0.5 for all 3 interfaces, and the fixed r20b-fixed skin shaders 2398a94b/72122c80 are included) |
+| White hair / flickering textures / pale skin | Config/patch from another version or forbidden skips (`5429ea1e`, `0df40019`) | Use the unchanged files from the same release; do not skip those compute shaders (the shipped `5429ea1e` files already attenuate glint x0.25/R x0.5 for all 3 interfaces, the fixed r20b-fixed skin shaders 2398a94b/72122c80 and five upgrades are included, and BC6H views use the raw alias mirror with `KYTY_BC_STORAGE_ALIAS` default on) |
 | Low fps or image too soft | Cold cache, GPU-heavy apps, or 0.7 scale | Run `precarregar-cache.cmd`, close browsers/OBS/other heavy apps and choose quality 0.5 |
 | Windows SmartScreen warning | Unsigned binaries (community project) | Use only the official release and verify the SHA-256. Under "More info" you can choose "Run anyway" if you trust the source |
 | Crash / black screen | Vulkan/GPU driver or mismatched package files | Update/check the AMD driver (amdvlk/AMD driver), use all files from the same release, and attach the newest log to an issue |

@@ -69,7 +69,7 @@
           </li>
           <li>
             <strong>AMD driver + wave64 shaders</strong>
-            amdvlk executes the rewritten shaders and the 45 optimized 64-lane replacements (44 original + third 5429 interface) loaded via <code>KYTY_SHADER_REPLACE</code>.
+            amdvlk executes the rewritten shaders and the 45 optimized 64-lane replacements (44 original + third 5429 interface; per-pair feature/subgroup <code>.meta</code> guards, five verified upgrades and tightened guards) loaded via <code>KYTY_SHADER_REPLACE</code>.
           </li>
           <li>
             <strong>FSR 3.1.6 &rarr; 1080p</strong>
@@ -81,17 +81,17 @@
           <article class="card">
             <span class="card-kicker">Stage 2</span>
             <h3>Emulator fixes</h3>
-            <p>The clean rebuild adds an image-release/clean-read fallback and SRT materialization fixes that remove white-hair/flicker artifacts in fights, plus DCE plan-roots handling for the missing-shorts shaders. The full delta is in <code>source/kytyps5-ufc6-rdna1.patch</code> (50 files, 2451 insertions(+), 191 deletions(-)) against upstream <code>Womack1127/KytyPS5-UFC6</code> base <code>5a09ff29d6ecac072c028e9270c2e247c8cf3e7e</code>.</p>
+            <p>The clean rebuild adds an image-release/clean-read fallback and SRT materialization fixes that remove white-hair/flicker artifacts in fights, DCE plan-roots handling for the missing-shorts shaders, and a BC6H raw-storage alias fallback (<code>KYTY_BC_STORAGE_ALIAS</code>, default on: raw <code>RGBA32_UINT</code> mirror, block-storage warning removed). The full delta is in <code>source/kytyps5-ufc6-rdna1.patch</code> (52 files, 2,718 insertions(+), 209 deletions(-); patched tree <code>afe6e52</code>) against upstream <code>Womack1127/KytyPS5-UFC6</code> base <code>5a09ff29d6ecac072c028e9270c2e247c8cf3e7e</code>.</p>
           </article>
           <article class="card">
             <span class="card-kicker">Stage 4</span>
             <h3>Wave64 shader set</h3>
-            <p><code>shaders/</code> holds 45 optimized SPIR-V modules (44 original + the third <code>5429ea1e</code> interface <code>f3bbb940ab64083b</code>) with matching <code>.meta</code> files built for 64-lane waves, keyed through <code>shader_map.json</code>. Only the two safe post-process skips (<code>939730bf775eaf46,4136896e866848ff</code>) are applied; hair (<code>5429ea1e</code>) and SSS (<code>0df40019</code>) compute shaders must stay enabled. The shipped <code>5429ea1e</code> files already attenuate the white glint (x0.25) and R lobe (x0.5), and the fixed <code>r20b-fixed</code> skin shaders <code>2398a94b</code>/<code>72122c80</code> are included.</p>
+            <p><code>shaders/</code> holds 45 optimized SPIR-V modules (44 original + the third <code>5429ea1e</code> interface <code>f3bbb940ab64083b</code>) with matching <code>.meta</code> files built for 64-lane waves, keyed through <code>shader_map.json</code>; the <code>.meta</code> files carry per-pair feature/subgroup guards, including five lab-verified upgrades (<code>0df40019</code>, <code>0e9d8b7f</code>, <code>a31f7bf9</code>, <code>df673177</code>, <code>eaa2e431</code>) and tightened guards (<code>46328ab4</code>/<code>7defe0f5</code>/<code>7646d6f0</code> min 4, <code>ba78160c</code> min 32). Only the two safe post-process skips (<code>939730bf775eaf46,4136896e866848ff</code>) are applied; hair (<code>5429ea1e</code>) and SSS (<code>0df40019</code>) compute shaders must stay enabled. The shipped <code>5429ea1e</code> files already attenuate the white glint (x0.25) and R lobe (x0.5), and the fixed <code>r20b-fixed</code> skin shaders <code>2398a94b</code>/<code>72122c80</code> are included.</p>
           </article>
           <article class="card">
             <span class="card-kicker">Stage 5</span>
             <h3>FSR 3.1.6 + visual patch</h3>
-            <p><code>fsr/</code> provides the AMD FidelityFX runtime (<code>KYTY_FSR_VERSION=3</code>, sharpness 0.0). The visual JSON disables dynamic resolution, film grain, crowd rendering; restores filmic pass, vignette, lens dirt, motion blur and High quarter shadows; and sets the fixed render scale for the chosen preset (0.7 / 0.5 / experimental 0.8).</p>
+            <p><code>fsr/</code> provides the AMD FidelityFX runtime (<code>KYTY_FSR_VERSION=3</code>, sharpness 0.0). The visual JSON disables dynamic resolution, film grain and crowd rendering; restores filmic pass, vignette, lens dirt, motion blur, depth of field (<code>No depth of field</code> disabled) and High quarter shadows + <code>KYTY_SHADOW_INTERVAL=2</code>; and sets the fixed render scale for the chosen preset (0.7 / 0.5 / experimental 0.8).</p>
           </article>
         </div>
       </div>
@@ -182,13 +182,13 @@ OpDecorate %bary BuiltIn BaryCoordSmoothAMD  ; 4995, %bary is vec2 (w1, w2)
           <div class="card">
             <h3>What <code>KYTY_PORTABILITY_FORCE=1</code> changes</h3>
             <p>With the shipped <code>default</code> tier, FORCE bypasses the conservative portability gates (staging device, compute chain, chain image skip, indirect-in-chain, later-access and related checks) instead of gating them off. In the A/B runs the logs move from <code>gated=[STAGING_DEVICE,COMPUTE_CHAIN,CHAIN_DEPS,CHAIN_IMAGE_SKIP,INDIRECT_IN_CHAIN,THREADCOUNT_MERGE,LATER_ACCESS]</code> to <code>gated=[none]</code>.</p>
-            <p>The rebuilt launcher applies the tuned AMD profile natively and exposes Settings &gt; Graphics &gt; AMD visual quality (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>; falls back to 0.7 if the chosen file is missing). The wrappers (<code>Iniciar-UFC6-AMD.cmd</code>, <code>Otimizar-Jogar.cmd</code>, <code>jogar.ps1</code>) apply the profile automatically and accept <code>-Quality 0.5|0.7|0.8</code>; you do not need to edit environment variables. <code>jogar.ps1 -DryRun</code> shows the selected preset, paths and command without launching.</p>
+            <p>The rebuilt launcher applies the tuned AMD profile natively, hides/disables the unvalidated HDR toggle (it never passes <code>--hdr</code>) and exposes Settings &gt; Graphics &gt; AMD visual quality (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>; falls back to 0.7 if the chosen file is missing). The wrappers (<code>Iniciar-UFC6-AMD.cmd</code>, <code>Otimizar-Jogar.cmd</code>, <code>jogar.ps1</code>) apply the profile automatically and accept <code>-Quality 0.5|0.7|0.8</code>; you do not need to edit environment variables. <code>jogar.ps1 -DryRun</code> shows the selected preset, paths and command without launching.</p>
           </div>
           <div class="card">
             <h3>The rest of the profile</h3>
             <ul>
               <li><code>KYTY_PORTABILITY_FORCE=1</code>, <code>KYTY_PORTABILITY_TIER=default</code>, <code>KYTY_TRINITY_MODE=0</code>.</li>
-              <li><code>KYTY_DCE_PLAN_ROOTS=1</code> with hashes <code>47e9336dc80f381f,a8faef16ddd2db27</code>; <code>KYTY_SHADOW_INTERVAL=2</code>.</li>
+              <li><code>KYTY_DCE_PLAN_ROOTS=1</code> with hashes <code>47e9336dc80f381f,a8faef16ddd2db27</code>; <code>KYTY_SHADOW_INTERVAL=2</code>; <code>KYTY_BC_STORAGE_ALIAS</code> left at its default (on).</li>
               <li>Safe shader skips only: <code>939730bf775eaf46,4136896e866848ff</code>. Never skip <code>5429ea1e</code> (hair) or <code>0df40019</code> (SSS).</li>
               <li>Barrier-narrowing flags forced to <code>0</code> (they left stale resources and flicker on AMD).</li>
               <li>FSR 3.1.6, sharpness 0.0, FXAA off, 1920&times;1080 fullscreen, 60 fps menus.</li>
@@ -334,10 +334,10 @@ OpDecorate %bary BuiltIn BaryCoordSmoothAMD  ; 4995, %bary is vec2 (w1, w2)
           <div class="card">
             <h3>What is published</h3>
             <ul>
-              <li><strong>Emulator delta:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/source/kytyps5-ufc6-rdna1.patch">source/kytyps5-ufc6-rdna1.patch</a> &mdash; 50 files, 2451 insertions(+), 191 deletions(-) against upstream <code>Womack1127/KytyPS5-UFC6</code> commit <code>5a09ff29d6ecac072c028e9270c2e247c8cf3e7e</code> (v1.3.5-testing3 base; patched tree <code>e6f7b413995362b7dace9700a588ff83a7cd2ee8</code>). Build notes: <code>source/README.md</code> and <code>source/build.ps1</code>.</li>
+              <li><strong>Emulator delta:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/source/kytyps5-ufc6-rdna1.patch">source/kytyps5-ufc6-rdna1.patch</a> &mdash; 52 files, 2,718 insertions(+), 209 deletions(-) against upstream <code>Womack1127/KytyPS5-UFC6</code> commit <code>5a09ff29d6ecac072c028e9270c2e247c8cf3e7e</code> (v1.3.5-testing3 base; patched tree <code>afe6e52</code>). Build notes: <code>source/README.md</code> and <code>source/build.ps1</code>.</li>
               <li><strong>Vulkan layer:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/rdna1/ufc6_barycentric_layer.cpp">rdna1/ufc6_barycentric_layer.cpp</a> + manifest + <code>.def</code> (GPL-2.0-only).</li>
               <li><strong>Configs &amp; scripts:</strong> visual/perf JSONs, <code>jogar.ps1</code>, <code>precarregar-cache.ps1</code>, <code>UFC6-Launcher</code> sources/notes, <code>Instalar-UFC6-AMD.ps1</code>, <code>tools/creator_card.py</code>.</li>
-              <li><strong>Runtime payload:</strong> emulator EXE, layer DLL, <code>shaders/</code>, <code>fsr/</code>, <code>shader_map.json</code> and overlay helpers live in the GitHub Release ZIP, built from the tracked configs/scripts plus the patch above.</li>
+              <li><strong>Runtime payload:</strong> emulator EXE, layer DLL, <code>shaders/</code>, <code>fsr/</code>, <code>shader_map.json</code> and overlay helpers live in the GitHub Release ZIP, built from the tracked configs/scripts plus the patch above. Current verified payload (2026-12-23): <code>kyty_emulator.exe</code> 35,234,816 B SHA-256 <code>217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c</code>; <code>UFC6-Launcher.exe</code> 516,608 B SHA-256 <code>7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853</code> (HDR guard; <code>--selftest</code> ok).</li>
             </ul>
           </div>
 
@@ -348,7 +348,7 @@ OpDecorate %bary BuiltIn BaryCoordSmoothAMD  ; 4995, %bary is vec2 (w1, w2)
               <li><strong>Third-party components:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/THIRD_PARTY_NOTICES-Additional.md">THIRD_PARTY_NOTICES-Additional.md</a> (AMD FidelityFX, winpthreads, MSVC runtime, Khronos headers, overlay/PORTHEON notes).</li>
               <li><strong>Parsectagon overlay:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/THIRD_PARTY_NOTICES-Parsectagon-Overlay.md">THIRD_PARTY_NOTICES-Parsectagon-Overlay.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/LICENSE-Parsectagon-Overlay.txt">LICENSE-Parsectagon-Overlay.txt</a> and <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/CHANGES-Parsectagon-Overlay.txt">CHANGES-Parsectagon-Overlay.txt</a>.</li>
               <li><strong>AMD FidelityFX runtime license:</strong> <code>fsr/LICENSE-AMD-FidelityFX.txt</code> inside the release ZIP; check component notices before redistributing.</li>
-              <li><strong>Audit notes:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LEGAL-AUDIT.md">docs/LEGAL-AUDIT.md</a> lists known licensing gaps and verification items.</li>
+              <li><strong>Audit notes:</strong> <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LEGAL-AUDIT.md">docs/LEGAL-AUDIT.md</a> lists known licensing gaps and verification items; fix/audit reports: <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BC6H-STORAGE-FIX.md">BC6H-STORAGE-FIX</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BC5-VIEW-AUDIT.md">BC5-VIEW-AUDIT</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/HDR-SDR-COLOR-AUDIT.md">HDR-SDR-COLOR-AUDIT</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LAUNCHER-HDR-GUARD.md">LAUNCHER-HDR-GUARD</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/REPLACEMENT-UPGRADES.md">REPLACEMENT-UPGRADES</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SHADER-RUNTIME-B.md">SHADER-RUNTIME-B</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LABEL-FLUSH-ENV.md">LABEL-FLUSH-ENV</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/GUEST-4A1E1FE.md">GUEST-4A1E1FE</a>.</li>
             </ul>
           </div>
         </div>

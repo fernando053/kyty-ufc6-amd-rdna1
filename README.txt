@@ -12,7 +12,7 @@ A portable Windows build that runs UFC 6 (PS5 title PPSA23566, update 01.004.000
 on AMD RDNA1 GPUs (RX 5600/5700/5700 XT family) through KytyPS5. It adds:
 - a Vulkan layer that translates fragment-shader barycentrics from KHR to
   VK_AMD_shader_explicit_vertex_parameter for AMD drivers;
-- 45 precompiled 64-lane wave shaders (44 original + the third 5429ea1e interface f3bbb940ab64083b);
+- 45 precompiled 64-lane wave shaders (44 original + the third 5429ea1e interface f3bbb940ab64083b) with .meta feature/subgroup guards, including five verified upgrades (0df40019, 0e9d8b7f, a31f7bf9, df673177, eaa2e431) and tightened guards (46328ab4/7defe0f5/7646d6f0 min 4, ba78160c min 32);
 - FSR 3.1.6 upscaling with fixed render-scale presets 0.7 (default), 0.5 (faster,
   softer) and 0.8 (experimental, sharper);
 - a tuned portability profile (KYTY_PORTABILITY_FORCE=1, DCE plan roots, safe
@@ -34,8 +34,9 @@ QUICK START
    Extract All into a new folder. Keep all files together.
 2. Double-click UFC6-Launcher.exe, click CHOOSE GAME, select the folder with
    eboot.bin, then click PLAY.
-   The rebuilt launcher applies the AMD profile natively. Its Settings > Graphics
-   > AMD visual quality selector offers:
+   The rebuilt launcher applies the AMD profile natively and hides/disables the
+   unvalidated HDR toggle (it never passes --hdr). Its Settings > Graphics > AMD
+   visual quality selector offers:
      0.7 Default (sharper, recommended)
      0.5 Fast    (softer, faster)
      0.8 Sharp   (experimental; falls back to 0.7 if the preset file is missing)
@@ -64,6 +65,22 @@ CURRENT MEASURED PERFORMANCE (RX 5700 XT, amdvlk 26.12.1, 1920x1080 output)
 Other GPUs/drivers are untested; host load and cold caches can move numbers a few
 percent. Full data: docs/PERF-AB-RESULTS.md.
 
+CURRENT BUILD NOTES (2026-12-23)
+--------------------------------
+- Launcher HDR guard: UFC6-Launcher.exe hides/disables the HDR toggle, ignores any
+  saved launch.hdr and never passes --hdr (raw HDR passthrough is unvalidated; no
+  HDR-to-SDR tonemap or HDR metadata). Keep SDR output. See docs/HDR-SDR-COLOR-AUDIT.md
+  and docs/LAUNCHER-HDR-GUARD.md.
+- Visual presets restore depth of field (No depth of field disabled), filmic pass,
+  vignette, lens dirt and motion blur, and use High quarter shadows +
+  KYTY_SHADOW_INTERVAL=2; film grain and dynamic resolution are off.
+- BC6H raw-storage views use a separate raw RGBA32_UINT mirror by default
+  (KYTY_BC_STORAGE_ALIAS, default on; leave it on); the block-storage warning is gone.
+  See docs/BC6H-STORAGE-FIX.md and docs/BC5-VIEW-AUDIT.md.
+- Intro gap probes T1 (KYTY_GPU_IDLE_KICK=1) and T2 (label-flush 500 us) showed no
+  gain and were left off/reverted; keep the defaults (docs/LABEL-FLUSH-ENV.md).
+- Shader holds/upgrades: docs/REPLACEMENT-UPGRADES.md and docs/SHADER-RUNTIME-B.md.
+
 DEMO MEDIA / SCREENSHOTS
 ------------------------
 The images under docs/media/ are illustrative gameplay captures used for
@@ -90,7 +107,9 @@ KNOWN_ISSUES.md, UX-GUIDE.md, FIDELITY-AB.md, FIDELITY-MAX-PLAN.md,
 HAIR-FIDELITY-ANALYSIS.md, HAIR-F3BBB-FIX.md, REA-RENDER-ANALYSIS.md,
 TEXTURE-READBACK-ANALYSIS.md, LIVE-VALIDATION.md, RELEASE-CHECKLIST.md,
 PERF-INTRO-AB.md, PR-IMPORT-TEST.md, UPSTREAM-AMD-INTEGRATION.md,
-PARSECTAGON-UPGRADE.md, UPSTREAM-RADAR.md and ci-disabled/README.md.
+PARSECTAGON-UPGRADE.md, UPSTREAM-RADAR.md, BC6H-STORAGE-FIX.md, BC5-VIEW-AUDIT.md,
+LABEL-FLUSH-ENV.md, HDR-SDR-COLOR-AUDIT.md, LAUNCHER-HDR-GUARD.md,
+REPLACEMENT-UPGRADES.md, SHADER-RUNTIME-B.md, GUEST-4A1E1FE.md and ci-disabled/README.md.
 
 TROUBLESHOOTING
 ---------------
@@ -104,13 +123,23 @@ TROUBLESHOOTING
   5429ea1e shaders already attenuate the white glint (x0.25) and R lobe (x0.5)
   for all three interfaces (incl. f3bbb940ab64083b), and the fixed r20b-fixed
   skin shaders (2398a94b/72122c80) are included; do not replace them with older
-  files.
+  files. The set also includes five verified upgrades (0df40019, 0e9d8b7f,
+  a31f7bf9, df673177, eaa2e431) with .meta guards; leave KYTY_BC_STORAGE_ALIAS
+  at its default (on).
 - Low fps: run precarregar-cache.cmd, close GPU-heavy apps, or try 0.5.
 - Logs/ZIPs may contain local paths: review and redact before sharing. Never
   upload game dumps, firmware, keys or credentials.
 
 LICENSE AND CREDITS
 -------------------
+- Current verified build (2026-12-23): kyty_emulator.exe 35,234,816 B, SHA-256
+  217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c; UFC6-Launcher.exe
+  516,608 B, SHA-256
+  7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853 (--selftest OK).
+  Source patch 52 files, 2,718 insertions(+), 209 deletions(-), SHA-256
+  f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29; patched tree
+  commit afe6e52 (source/README.md). Release ZIP SHA-256
+  6709f06f6cb59d361bc9e47ffccee1d4087c04954b1f298f90c2e00656473fbf.
 - Project code: GPL-2.0 (LICENSE.txt). Emulator delta source:
   source/kytyps5-ufc6-rdna1.patch; Vulkan layer source:
   rdna1/ufc6_barycentric_layer.cpp.

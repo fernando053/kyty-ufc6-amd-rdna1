@@ -2,7 +2,7 @@
 
 Date: 2026-12-23. Scope: static source/log/dump analysis only; no game launch, no source edits, no commit/push.
 Source clone: branch `integration/amd-prs-bundle`, HEAD `554b8f65` at analysis time ("fix(launcher): disable FSR RCAS
-sharpening to stop hair sparkle"; current `source/README.md` patched tree is `e6f7b413…`). Release patch: `source/kytyps5-ufc6-rdna1.patch`.
+sharpening to stop hair sparkle"; `source/README.md` patched tree was `e6f7b413…` at analysis time and is now `afe6e52`; historical snapshot). Release patch: `source/kytyps5-ufc6-rdna1.patch`.
 Paths beginning `src/`, `ufc6/`, `tests/` below refer to the source clone; `docs/`, `source/`
 refer to this release repository.
 

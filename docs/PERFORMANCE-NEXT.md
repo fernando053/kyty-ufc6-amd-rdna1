@@ -16,8 +16,9 @@ Conventions used below:
 
 - `REPO` = `<release-repo>`
 - `SRC` = `<local-KytyPS5-source>`
-  (patched tree at `e6f7b413995362b7dace9700a588ff83a7cd2ee8` per current `source/README.md`; this
-  analysis used the earlier `dbe90d0` snapshot matching the delta described in `source/README.md`).
+  (patched tree at `e6f7b413995362b7dace9700a588ff83a7cd2ee8` at analysis time; current
+  `source/README.md` tree is `afe6e52`; this analysis used the earlier `dbe90d0` snapshot matching
+  the delta described in `source/README.md`).
   All `src/...` paths below are relative to `SRC`; paths such as `jogar.ps1` are relative to `REPO`.
 - Shader hashes are printed as full 64-bit keys in the logs; the short labels used in the issue
   summaries are prefixes:

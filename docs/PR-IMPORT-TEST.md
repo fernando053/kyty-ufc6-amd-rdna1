@@ -97,8 +97,9 @@ Sanitization (equal-length in-place replacement, same size before/after):
 
 **Historical snapshot (2026-12-21 test baseline):** the root payload was `6c27a5a2…` (35,165,184 B)
 at test time. It was later replaced by the sanitized AMD-PR build `488624ce…` (35,219,968 B, see
-`docs/UPSTREAM-AMD-INTEGRATION.md`) and then by the current rebuilt payload `kyty_emulator.exe`
-= 35,228,160 B, SHA-256 `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed`
+`docs/UPSTREAM-AMD-INTEGRATION.md`), then by an intermediate rebuilt payload (35,228,160 B,
+`d05e01c7…`), and is now the current rebuilt payload `kyty_emulator.exe` = 35,234,816 B, SHA-256
+`217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`
 (see CHANGELOG). `dist/kyty_emulator-pr2799-2798.exe` is not present now.
 
 `dist/kyty_emulator-pr2799-2798.exe --help` exits 0 and prints the expected stamp/options.
@@ -173,7 +174,7 @@ was not present on disk, so comparison was against `docs/media/`.
 
 ## 5. Cleanup / repository state
 
-- Root `kyty_emulator.exe`: restored byte-identical (`6c27a5a226a5f65237123aa802e05a4b065c9bc3e0bcc6c08f9f22315674d006`), original timestamps restored. (Historical 2026-12-21 state; current root payload is `d05e01c7…`, 35,228,160 B — see CHANGELOG.)
+- Root `kyty_emulator.exe`: restored byte-identical (`6c27a5a226a5f65237123aa802e05a4b065c9bc3e0bcc6c08f9f22315674d006`), original timestamps restored. (Historical 2026-12-21 state; current root payload is `217e5461…`, 35,234,816 B; intermediate was `d05e01c7…`, 35,228,160 B — see CHANGELOG.)
 - No `kyty_emulator.exe` process left running; runtime dirs created by the run (`_PipelineCache`,
   `_SaveData`, `_TempData`, `_Textures`, `_Logs`) were in the harness temp cwd and removed with its
   scratch dir; repo root has no runtime dirs (verified `_Logs`/`_PipelineCache`/`_SaveData` absent).

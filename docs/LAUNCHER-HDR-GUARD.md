@@ -3,7 +3,13 @@
 Date: 2026-12-23.
 
 Scope: hide/disable the launcher HDR toggle until HDR output is validated, following
-`docs/HDR-SDR-COLOR-AUDIT.md` (R1/R0). The launcher's HDR toggle was the normal user path that
+`docs/HDR-SDR-COLOR-AUDIT.md` (R1/R0).
+
+**Status update (2026-12-23):** the guarded build is now shipped as the root
+`UFC6-Launcher.exe` — 516,608 B, SHA-256
+`7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853`; HDR toggle
+hidden/disabled, saved `launch.hdr` ignored/forced off, `--hdr` stripped, `--selftest` passes.
+The `4e5394ea…` hash recorded below was the pre-guard root launcher at the time of the change. The launcher's HDR toggle was the normal user path that
 passed `--hdr`; the audit found `--hdr` is PQ passthrough with no SDR tonemap, no HDR metadata
 (`vkSetHdrMetadataEXT` never called) and no OS/Windows HDR check, so `launch.hdr = 1` could expose
 washed PQ-on-SDR output. No pixel-path or emulator source was changed.

@@ -2,6 +2,8 @@
 
 Scope: `shaders/*.spv` and `shaders/*.meta` in the release repo, compared by MD5 and SHA-256 with the lab shader directories, `shader_map.json`, and glslang 16.7.0 recompiles. No game launch, no commit/push, no edits outside this file. Paths below are `<repo>` = release repo, `<lab>` = `ufc6/lab`, `<testing3>` = the Dec-10 testing3 snapshot, `<scratch>` = an ephemeral directory outside the repo.
 
+**Historical snapshot note (2026-12-23):** this audit predates the later shader passes. Since it was written: five `.spv` upgrades were applied (`0df40019`, `0e9d8b7f`, `a31f7bf9`, `df673177`, `eaa2e431`; see `docs/REPLACEMENT-UPGRADES.md`), and four `.meta` subgroup guards were tightened (`46328ab4`/`7defe0f5`/`7646d6f0` min 4, `ba78160c` min 32; see `docs/SHADER-RUNTIME-B.md`). Rows below for those five SPVs (and the noted min-subgroup values) are the pre-upgrade historical state; the other 40 SPVs and 41 metas are unchanged.
+
 **State caveat:** at the start of this audit `shaders/` had 44 `.spv`/44 `.meta` pairs and no `5429...f3bbb...` file. At 12:21 UTC during the audit a 45th pair (`shaders/5429ea1e35018eb5_iface_f3bbb940ab64083b.{spv,meta}`, MD5 `f3c3077f0502d0115b5c2b0d5e7ea577`, SHA-256 `e01c45574a52b1ad7bee4b0c84c0220d53459fa3f801df381858ac83fd6ee63c`, 491004 B) was added by another process; it is included below and marked as such. This audit did not create or modify any shader file.
 
 ## Verdict

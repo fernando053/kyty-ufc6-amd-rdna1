@@ -4,6 +4,11 @@ Date: 2026-12-23. Scope: source-clone implementation work + this document only. 
 launch, commit or push was done; the source clone has the edits listed below uncommitted for the
 main agent to build and smoke-test.
 
+**Status update (2026-12-23):** implemented and shipped in the current root `kyty_emulator.exe`
+(35,234,816 B, SHA-256
+`217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`); `KYTY_BC_STORAGE_ALIAS`
+defaults on and the 260 s smoke result is recorded in "Build/runtime verification" below.
+
 ## 1. Feasibility result
 
 **The single-image path does not exist on the target driver (AMDVLK 26.12.1 / RX 5700 XT).** The

@@ -7,6 +7,12 @@ game launch were performed; no runtime result is claimed below.
 
 - Release repository: `<repo>`
   (HEAD `1c4ad6a` when audited; working tree clean before this file).
+- **Status update (2026-12-23):** recommendation R1 was implemented in the launcher: root
+  `UFC6-Launcher.exe` (516,608 B, SHA-256
+  `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853`) hides/disables the HDR
+  toggle, ignores saved `launch.hdr`, strips `--hdr` and passes `--selftest`; see
+  `docs/LAUNCHER-HDR-GUARD.md`. Emulator-side R1 diagnostics/tonemap remain unvalidated;
+  keep `--hdr` off.
 - Source clone: `<source-clone>`
   (HEAD `80253d7` plus one unrelated uncommitted `emulatorConfig.cpp` label-flush override,
   which shifts later line numbers; line refs below are from the current working tree).

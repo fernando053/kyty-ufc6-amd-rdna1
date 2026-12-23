@@ -31,6 +31,8 @@ This runs, from the repo root, and must all exit `0`:
 - [ ] `python tools/test_launchers.py` — launcher dry-run/safety tests.
 - [ ] `python tools/verify-patches.py --selftest`
 - [ ] `python tools/bench.py --selftest`
+- [ ] Launcher HDR guard: `UFC6CHEATS_TESTKEY=1 .\UFC6-Launcher.exe --selftest` exits 0 and the
+      HDR toggle is hidden/disabled (no `--hdr` is ever passed; saved `launch.hdr` ignored).
 
 Optional game smoke/regression test (requires your own extracted runtime folder and a game folder
 containing `eboot.bin`; only closes kyty it starts, and cleans runtime logs/temp):
@@ -56,7 +58,14 @@ Error/Fatal/materialize-failed lines, and reports median/max fps.
       with `source/build.ps1` (see `source/README.md`, `source/BUILD-VERIFICATION.md`).
 - [ ] Re-export the full patch after any source change:
       `git diff` against the base must update `source/kytyps5-ufc6-rdna1.patch`; update the
-      patched-tree commit in `source/README.md` and verification notes.
+      patched-tree commit in `source/README.md` and verification notes. Current state
+      (2026-12-23): 52 files, 2,718 insertions(+), 209 deletions(-), SHA-256
+      `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; patched tree `afe6e52`.
+- [ ] Confirm the payload binaries were rebuilt from that source and match: root
+      `kyty_emulator.exe` = 35,234,816 B, SHA-256
+      `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe` =
+      516,608 B, SHA-256
+      `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853` (HDR guard, `--selftest` ok).
 - [ ] **Sanitize build paths:** build from a neutral path or strip debug/source path strings so
       `kyty_emulator.exe` contains no local user profile path (`C:\Users\<name>`) or private
       build folder. Re-check with a quick string grep before packaging; see
@@ -67,7 +76,11 @@ Error/Fatal/materialize-failed lines, and reports median/max fps.
 ## 4. Update patch, notices and docs
 
 - [ ] Regenerate `source/kytyps5-ufc6-rdna1.patch` if source changed; keep it tracked.
-- [ ] Update `CHANGELOG.md`, `README.md`, `version.txt` and any affected docs/FAQ/known-issues.
+- [ ] Update `CHANGELOG.md`, `README.md`, `README.txt`, `version.txt` and any affected
+      docs/FAQ/UX/site/community/profile/known-issues. Current audit/fix docs:
+      `BC6H-STORAGE-FIX`, `BC5-VIEW-AUDIT`, `LABEL-FLUSH-ENV`, `HDR-SDR-COLOR-AUDIT`,
+      `LAUNCHER-HDR-GUARD`, `REPLACEMENT-UPGRADES`, `SHADER-RUNTIME-B`, `GUEST-4A1E1FE`
+      (plus `DOCS-AUDIT`/`LEGAL-AUDIT`/`LIVE-VALIDATION` marked as historical snapshots).
 - [ ] Review and update `THIRD_PARTY_NOTICES-Additional.md`,
       `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`, `CHANGES-Parsectagon-Overlay.txt`,
       `LICENSE-Parsectagon-Overlay.txt` and runtime license files (`fsr/LICENSE-AMD-FidelityFX.txt`).
@@ -87,7 +100,23 @@ python tools/release.py --require-clean
 - [ ] `dist/kyty-ufc6-amd-rdna1-v1.3.5-AMD-RDNA1.zip`
 - [ ] `dist/SHA256SUMS.txt` (matches the printed SHA-256 and ZIP name)
 - [ ] ZIP verification checks required runtime/config/source files (including `shaders/` 45
-      `.spv`/45 `.meta` — 44 original + third `5429ea1e` interface `f3bbb940ab64083b` — `fsr/`, `dlss/`, RDNA1 layer, launchers, configs, notices, source patch).
+      `.spv`/45 `.meta` — 44 original + third `5429ea1e` interface `f3bbb940ab64083b`, with
+      `.meta` feature/subgroup guards, five upgraded SPVs (0df40019, 0e9d8b7f, a31f7bf9,
+      df673177, eaa2e431) and tightened guards on 46328ab4/7defe0f5/7646d6f0 (min 4) and
+      ba78160c (min 32) — `fsr/`, `dlss/`, RDNA1 layer, launchers, configs, notices, source patch).
+- [ ] Payload/config expectations: root `kyty_emulator.exe` 35,234,816 B SHA-256
+      `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe`
+      516,608 B SHA-256
+      `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853` (HDR toggle
+      hidden/disabled, no `--hdr`); visual JSONs all restore depth of field (`No depth of field`
+      disabled), film grain off, filmic/vignette/lens dirt/motion blur restored, High quarter
+      shadows + interval 2 — hashes
+      `04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b` (0.7),
+      `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db` (0.5),
+      `878528612d097345037db873248f08db38027556216e8b26f373fa4a993e0806` (0.8);
+      `KYTY_BC_STORAGE_ALIAS` default on; intro T1/T2 probes remain off/reverted.
+- [ ] Current Release ZIP SHA-256 (2026-12-23): `6709f06f6cb59d361bc9e47ffccee1d4087c04954b1f298f90c2e00656473fbf`;
+      refresh `dist/SHA256SUMS.txt` if anything is rebuilt.
 - [ ] ZIP verification reports no forbidden game files (e.g. `eboot.bin`, `param.sfo`, `.pfs`,
       `.pkg`, `sce_sys/`, `PPSA23566-app0/`), no logs/caches, no `ufc6_pthread_original.dll` /
       `nvngx_dlss*.dll`, and no personal user-profile paths in text files (binaries are checked by

@@ -1,5 +1,40 @@
 # Changelog
 
+## Final docs sync + current payload (2026-12-23)
+
+- Current verified root payload: `kyty_emulator.exe` = 35,234,816 B, SHA-256
+  `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c` (includes the BC6H
+  raw-storage alias fallback); `UFC6-Launcher.exe` = 516,608 B, SHA-256
+  `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853` (HDR toggle
+  hidden/disabled, `--hdr` stripped, `--selftest` passes). Release ZIP SHA-256
+  `6709f06f6cb59d361bc9e47ffccee1d4087c04954b1f298f90c2e00656473fbf`.
+  Earlier hashes in the entries below (`6c27a5a2…`, `488624ce…`, `d05e01c7…`,
+  `4e5394ea…`) are historical.
+- Current visual presets (all restore depth of field, `No depth of field` disabled;
+  film grain off; filmic pass/vignette/lens dirt/motion blur restored; High quarter
+  shadows + `KYTY_SHADOW_INTERVAL=2`): `ufc6-visual-01.004.json` SHA-256
+  `04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b`,
+  `ufc6-visual-01.004.performance.json` `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db`,
+  `ufc6-visual-01.004.quality08.json` `878528612d097345037db873248f08db38027556216e8b26f373fa4a993e0806`.
+  Profiles and `tools/ufcprofile.py` hashes match them.
+- `source/kytyps5-ufc6-rdna1.patch` is now 52 files, 2,718 insertions(+), 209
+  deletions(-), SHA-256 `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`;
+  `source/README.md` records patched tree `afe6e52` (the earlier 50-file / `e6f7b41`
+  state is historical).
+- Shader set: 45 `.spv`/`.meta` pairs with feature/subgroup guards; five upgraded
+  shaders (`0df40019`, `0e9d8b7f`, `a31f7bf9`, `df673177`, `eaa2e431`); subgroup
+  metadata tightened (`46328ab4`/`7defe0f5`/`7646d6f0` min 4, `ba78160c` min 32);
+  remaining holds documented in `docs/SHADER-RUNTIME-B.md`.
+- Intro gap probes negative and not shipped: T1 `KYTY_GPU_IDLE_KICK=1` (no fps/gap
+  gain) and T2 `KYTY_LABEL_FLUSH_INTERVAL_US=500` (~54.6 vs ~56.0 fps intro, ~52-56
+  vs ~58 tutorial; reverted, keep default 2000 us). See `docs/INTRO-GAP-NEXT.md` and
+  `docs/LABEL-FLUSH-ENV.md`.
+- Added docs: `BC6H-STORAGE-FIX`, `BC5-VIEW-AUDIT`, `LABEL-FLUSH-ENV`,
+  `HDR-SDR-COLOR-AUDIT`, `LAUNCHER-HDR-GUARD`, `REPLACEMENT-UPGRADES`,
+  `SHADER-RUNTIME-B`, `GUEST-4A1E1FE`; README/FAQ/UX/site/community/checklist/
+  profile docs and historical snapshot notes synced (DOF restored, HDR guard,
+  BC6H alias, shader upgrades/guards, current patch stats/tree and hashes).
+
 ## Unreleased - repository/tooling improvements (2026-12-21)
 
 - Git repo now lightweight: binaries/DLLs/FSR/shaders moved out of Git history into the Release ZIP; payload ignored locally (`tools/build-release.py` builds the ZIP).

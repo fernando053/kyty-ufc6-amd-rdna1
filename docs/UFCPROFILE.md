@@ -58,6 +58,11 @@ O `0.8` experimental (`ufc6-visual-01.004.quality08.json`) pode ser gerado com
 }
 ```
 
+Hashes atuais dos patches visuais (2026-12-23, todos com DOF restaurado):
+`ufc6-visual-01.004.json` `04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b`,
+`ufc6-visual-01.004.performance.json` `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db`,
+`ufc6-visual-01.004.quality08.json` `878528612d097345037db873248f08db38027556216e8b26f373fa4a993e0806`.
+
 | Campo | Obrigatorio | Regras |
 | --- | --- | --- |
 | `schema` | sim | exatamente `"ufcprofile/v1"` |
@@ -545,7 +550,10 @@ read a profile when given `-Profile <file>` (they validate it via
 - Current shipped patch hashes live in `KNOWN_PATCH_SHA256` in `tools/ufcprofile.py` and are
   only used when the patch file is absent under the root during `create`. If a shipped patch
   changes in a release, recompute with `create`/`validate --check-files` and refresh the
-  profile.
+  profile. Current values (2026-12-23, all presets with DOF restored):
+  `ufc6-visual-01.004.json` `04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b`,
+  `ufc6-visual-01.004.performance.json` `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db`,
+  `ufc6-visual-01.004.quality08.json` `878528612d097345037db873248f08db38027556216e8b26f373fa4a993e0806`.
 
 ### 6. Leaderboard (`leaderboard --input results.jsonl`)
 

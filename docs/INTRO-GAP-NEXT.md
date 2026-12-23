@@ -1,9 +1,10 @@
 # Intro gap after the FlipQueue pump test: measured decomposition and next A/B
 
 Date: 2026-12-23. Scope: no source, script or payload edit was made for this document; only this
-file is new. `REPO` = this release repository; `SRC` = the matching source clone (paths written
-`src/...` are relative to `SRC`, line numbers are from the verified `e6f7b41` tree with the pump
-experiment reverted). `jogar.ps1` and `docs/...` are relative to `REPO`.
+file is new. Historical snapshot note: line numbers are from the `e6f7b41` tree (current
+`source/README.md` tree is `afe6e52`). `REPO` = this release repository; `SRC` = the matching
+source clone (paths written `src/...` are relative to `SRC`, line numbers are from the verified
+`e6f7b41` tree with the pump experiment reverted). `jogar.ps1` and `docs/...` are relative to `REPO`.
 
 ## 0. Bottom line
 
@@ -321,3 +322,6 @@ add the variable/argument after `jogar.ps1`'s env block; no `REPO` file changes.
 
 ## T1 result (2026-12-23)
 - Tested `KYTY_GPU_IDLE_KICK=1` on verified build in 260s smoke: GAME SMOKE PASS, 0 errors, log confirms `gpu-idle-kick: ON`; steady intro rows avg were ~55.6 fps / 3.98 ms gap vs baseline ~55.2-55.9 fps / 3.79-3.83 ms gap (no >=0.8 ms reduction, no >=2 fps gain). T1 did not meet pass criteria; leave `KYTY_GPU_IDLE_KICK` off by default. T2 (`--label-flush-interval-us`) remains the next discriminator.
+
+## T2 result (2026-12-23)
+- Tested `KYTY_LABEL_FLUSH_INTERVAL_US=500` in 260s smoke: GAME SMOKE PASS, 0 errors, log `label-flush-interval: 500 us (KYTY_LABEL_FLUSH_INTERVAL_US)`. Steady intro rows were ~54.6 fps / 3.35 ms gap vs baseline ~56.0 fps / 3.46 ms; tutorial intervals dropped to ~52-56 vs ~58 baseline. No pass criteria met; the env override experiment was reverted and the verified BC6H binary restored. Keep the default 2000 us. Details: `docs/LABEL-FLUSH-ENV.md`.

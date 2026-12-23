@@ -20,7 +20,7 @@ Artifacts analyzed:
 | `<REPO>/rdna1/ufc6_barycentric_layer.dll` | REA 7.1.0 CLI (`rea analyze`, `search --kind procedures/strings`, `xrefs`, `procedure-references`, `decompile`, `inspect-native-instruction`; Ghidra 12.2, ephemeral PE import) | Full PE overview: 7 segments, 918 procedures, 564 strings, SHA-256 `8d9b50d0…1d9e`; evidence IDs `ev_4ccc3fd1…` (overview), `ev_ed22977a…` (procedure search), `ev_81357eb8…` (decompile `FUN_1800037a0`), `ev_a97954b5…` (incoming refs). |
 | `<REPO>/kyty_emulator.exe` | PE/string/offset scan (Python `pefile` + exact byte search), cross-checked against `<SRC>` and `<REPO>/source/kytyps5-ufc6-rdna1.patch` | PE image base `0x140000000`, entry `0x188e324`; key string file offsets listed in §9. A full REA Ghidra import of the 35 MB executable did not complete within the analysis budget and was stopped; no emulator function decompilation is claimed. |
 | `<REPO>/UFC6-Launcher.exe` | UTF-16 string scan | `KYTY_SHADOW_INTERVAL` at file `0x591a8`, `0.0` at `0x591d8`, `KYTY_FSR_SHARPNESS` at `0x591e0`, visual preset names at `0x56470+`. |
-| `<SRC>` | Static source reading; HEAD `554b8f6` at analysis time (`fix(launcher): disable FSR RCAS sharpening to stop hair sparkle`; current `source/README.md` patched tree is `e6f7b413995362b7dace9700a588ff83a7cd2ee8`) | Exact line/function evidence below. |
+| `<SRC>` | Static source reading; HEAD `554b8f6` at analysis time (`fix(launcher): disable FSR RCAS sharpening to stop hair sparkle`; `source/README.md` patched tree was `e6f7b413995362b7dace9700a588ff83a7cd2ee8` at analysis time and is now `afe6e52`) | Exact line/function evidence below. |
 | Configs/visual JSON | JSON inspection and offset/byte comparison | Current shipped states and patch offsets in §6 and §9. |
 
 Limits to keep in mind:
@@ -350,7 +350,7 @@ have a 16-hex-named `.spv` in `KYTY_SHADER_REPLACE`:
   `KYTY_FSR_SHARPNESS = '0.0'`; `UFC6-Launcher.exe` contains the UTF-16 string `0.0` at file offset
   `0x591d8` adjacent to `KYTY_FSR_SHARPNESS` at `0x591e0`; `<SRC>` HEAD commit at analysis time is
   `554b8f6 fix(launcher): disable FSR RCAS sharpening to stop hair sparkle` (branch head has since
-  advanced; current `source/README.md` patched tree is `e6f7b413…`).
+  advanced; `source/README.md` patched tree was `e6f7b413…` at analysis time and is now `afe6e52`).
 - Reason: RCAS 1.0 amplified specular sparkle and film-grain noise on fine hair; with sharpness 0.0
   the white specks/flicker disappear at no fps cost (slightly softer output). The current default
   visual JSON also re-enables the "No film grain" mod (i.e. **film grain is disabled**), see §6.

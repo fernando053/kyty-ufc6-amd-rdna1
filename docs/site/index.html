@@ -116,7 +116,7 @@
           <article class="card">
             <span class="card-kicker">Shaders</span>
             <h3>AMD wave64 shader set</h3>
-            <p><code>shaders/</code> contains 45 optimized SPIR-V + <code>.meta</code> pairs (44 original + the third <code>5429ea1e</code> interface <code>f3bbb940ab64083b</code>) for 64-lane waves. They are loaded through <code>KYTY_SHADER_REPLACE</code> and matched with <code>shader_map.json</code>. Do not mix them with NVIDIA or main-build shader sets.</p>
+            <p><code>shaders/</code> contains 45 optimized SPIR-V + <code>.meta</code> pairs (44 original + the third <code>5429ea1e</code> interface <code>f3bbb940ab64083b</code>) for 64-lane waves, with per-pair feature/subgroup <code>.meta</code> guards. The set includes five lab-verified upgrades (<code>0df40019</code>, <code>0e9d8b7f</code>, <code>a31f7bf9</code>, <code>df673177</code>, <code>eaa2e431</code>) and tightened guards (<code>46328ab4</code>/<code>7defe0f5</code>/<code>7646d6f0</code> min 4, <code>ba78160c</code> min 32). They are loaded through <code>KYTY_SHADER_REPLACE</code> and matched with <code>shader_map.json</code>. Do not mix them with NVIDIA or main-build shader sets.</p>
           </article>
 
           <article class="card">
@@ -128,19 +128,19 @@
           <article class="card">
             <span class="card-kicker">Emulator</span>
             <h3>Rebuilt KytyPS5 core</h3>
-            <p><code>kyty_emulator.exe</code> includes the image-release/clean-read fallback and SRT DCE plan-roots handling that remove the white-hair and flicker artifacts in fights. The full delta is published as <code>source/kytyps5-ufc6-rdna1.patch</code> under GPL-2.0.</p>
+            <p><code>kyty_emulator.exe</code> includes the image-release/clean-read fallback, SRT DCE plan-roots handling and the BC6H raw-storage alias fallback (<code>KYTY_BC_STORAGE_ALIAS</code>, default on: a raw <code>RGBA32_UINT</code> mirror removes the block-storage warning) that remove the white-hair and flicker artifacts in fights. The full delta is published as <code>source/kytyps5-ufc6-rdna1.patch</code> (52 files, 2,718 insertions(+), 209 deletions(-), patched tree <code>afe6e52</code>) under GPL-2.0.</p>
           </article>
 
           <article class="card">
             <span class="card-kicker">Visual patches</span>
             <h3>Three render presets</h3>
-            <p><code>ufc6-visual-01.004.json</code> is the sharper 0.7 default; <code>.performance.json</code> is the softer, faster 0.5; <code>.quality08.json</code> is the experimental 0.8. All disable dynamic resolution, film grain, crowd rendering; restore the filmic pass, vignette, lens dirt, motion blur and High quarter shadows; and set the fixed render scale for the chosen preset.</p>
+            <p><code>ufc6-visual-01.004.json</code> is the sharper 0.7 default; <code>.performance.json</code> is the softer, faster 0.5; <code>.quality08.json</code> is the experimental 0.8. All disable dynamic resolution, film grain and crowd rendering; restore the filmic pass, vignette, lens dirt, motion blur, depth of field (<code>No depth of field</code> disabled) and High quarter shadows + <code>KYTY_SHADOW_INTERVAL=2</code>; and set the fixed render scale for the chosen preset.</p>
           </article>
 
           <article class="card">
             <span class="card-kicker">Launch &amp; tuning</span>
             <h3>Launcher, wrapper &amp; optimizer</h3>
-            <p><code>UFC6-Launcher.exe</code> applies the tuned AMD profile natively (0.7 default) and includes <strong>Settings &gt; Graphics &gt; AMD visual quality</strong> (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>). <code>Iniciar-UFC6-AMD.cmd</code> / <code>jogar.ps1</code> apply the same profile with <code>-Quality 0.7|0.5|0.8</code> plus extra options, and <code>Otimizar-Jogar.cmd</code> adds one-click system/patch checks, optional cache prewarm and launch. Run <code>precarregar-cache.cmd</code> once to warm the shader and pipeline cache.</p>
+            <p><code>UFC6-Launcher.exe</code> applies the tuned AMD profile natively (0.7 default), hides/disables the unvalidated HDR toggle (it never passes <code>--hdr</code>) and includes <strong>Settings &gt; Graphics &gt; AMD visual quality</strong> (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>). <code>Iniciar-UFC6-AMD.cmd</code> / <code>jogar.ps1</code> apply the same profile with <code>-Quality 0.7|0.5|0.8</code> plus extra options, and <code>Otimizar-Jogar.cmd</code> adds one-click system/patch checks, optional cache prewarm and launch. Run <code>precarregar-cache.cmd</code> once to warm the shader and pipeline cache.</p>
           </article>
         </div>
 
@@ -217,6 +217,8 @@
               <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/ROADMAP.md">docs/ROADMAP.md</a> &mdash; next performance work</li>
               <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/FAQ.md">docs/FAQ.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/FIDELITY-AB.md">docs/FIDELITY-AB.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/HAIR-FIDELITY-ANALYSIS.md">docs/HAIR-FIDELITY-ANALYSIS.md</a></li>
               <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LIVE-VALIDATION.md">docs/LIVE-VALIDATION.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/RELEASE-CHECKLIST.md">docs/RELEASE-CHECKLIST.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/ci-disabled/README.md">docs/ci-disabled/README.md</a></li>
+              <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BC6H-STORAGE-FIX.md">docs/BC6H-STORAGE-FIX.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BC5-VIEW-AUDIT.md">docs/BC5-VIEW-AUDIT.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LABEL-FLUSH-ENV.md">docs/LABEL-FLUSH-ENV.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/GUEST-4A1E1FE.md">docs/GUEST-4A1E1FE.md</a></li>
+              <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/HDR-SDR-COLOR-AUDIT.md">docs/HDR-SDR-COLOR-AUDIT.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LAUNCHER-HDR-GUARD.md">docs/LAUNCHER-HDR-GUARD.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/REPLACEMENT-UPGRADES.md">docs/REPLACEMENT-UPGRADES.md</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SHADER-RUNTIME-B.md">docs/SHADER-RUNTIME-B.md</a></li>
             </ul>
             <p class="small muted">No performance number is guaranteed for your machine; other GPUs and drivers are untested.</p>
           </div>
@@ -539,6 +541,8 @@ powershell -File jogar.ps1 -Quality 0.8</code></pre>
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SITE-INSTALLER.md">Site &amp; installer notes (PT/EN)</a></li>
           <li><a href="#tools">Tools &amp; extras</a></li>
           <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/media/README.md">Media notes</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/HDR-SDR-COLOR-AUDIT.md">HDR/SDR color audit</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LAUNCHER-HDR-GUARD.md">Launcher HDR guard</a></li>
+          <li><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BC6H-STORAGE-FIX.md">BC6H storage fix</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/REPLACEMENT-UPGRADES.md">Replacement upgrades</a> &middot; <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SHADER-RUNTIME-B.md">Shader runtime B</a></li>
         </ul>
       </div>
       <div>

@@ -245,17 +245,27 @@
               <tr>
                 <td><strong>64-lane wave shader set</strong></td>
                 <td><span class="badge badge-verified badge-dot">Included</span></td>
-                <td>45 optimized SPIR-V + <code>.meta</code> pairs in <code>shaders/</code> (44 original + third <code>5429ea1e</code> interface); do not mix with NVIDIA/main-build sets.</td>
+                <td>45 optimized SPIR-V + <code>.meta</code> pairs in <code>shaders/</code> (44 original + third <code>5429ea1e</code> interface) with per-pair feature/subgroup guards; includes five verified upgrades (<code>0df40019</code>, <code>0e9d8b7f</code>, <code>a31f7bf9</code>, <code>df673177</code>, <code>eaa2e431</code>) and tightened subgroup guards. Do not mix with NVIDIA/main-build sets.</td>
               </tr>
               <tr>
                 <td><strong>FSR 3.1.6 upscaling</strong></td>
                 <td><span class="badge badge-verified badge-dot">Included</span></td>
-                <td>Sharpness 0.0 (RCAS disabled). Presets: 0.7 (1344&times;756), 0.5 (960&times;540), experimental 0.8 (1536&times;864) &rarr; 1920&times;1080.</td>
+                <td>Sharpness 0.0 (RCAS disabled). Presets: 0.7 (1344&times;756), 0.5 (960&times;540), experimental 0.8 (1536&times;864) &rarr; 1920&times;1080. All restore depth of field (<code>No depth of field</code> disabled), filmic pass, vignette, lens dirt, motion blur and High quarter shadows + <code>KYTY_SHADOW_INTERVAL=2</code>; film grain, dynamic resolution and crowd are off.</td>
+              </tr>
+              <tr>
+                <td><strong>BC6H raw-storage alias</strong></td>
+                <td><span class="badge badge-verified badge-dot">Included</span></td>
+                <td><code>KYTY_BC_STORAGE_ALIAS</code> defaults on: BC6H storage views use a raw <code>RGBA32_UINT</code> mirror; the block-storage warning is gone. Keep it on; see <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BC6H-STORAGE-FIX.md">docs/BC6H-STORAGE-FIX.md</a>.</td>
+              </tr>
+              <tr>
+                <td><strong>HDR10 output</strong></td>
+                <td><span class="badge badge-no">Unvalidated / disabled</span></td>
+                <td>Launcher HDR toggle hidden/disabled; <code>--hdr</code> never passed. Raw <code>--hdr</code> is PQ passthrough with no HDR&rarr;SDR tonemap or HDR metadata; keep SDR. See <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/HDR-SDR-COLOR-AUDIT.md">docs/HDR-SDR-COLOR-AUDIT.md</a> and <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LAUNCHER-HDR-GUARD.md">docs/LAUNCHER-HDR-GUARD.md</a>.</td>
               </tr>
               <tr>
                 <td><strong>Native launcher profile &amp; visual quality selector</strong></td>
                 <td><span class="badge badge-verified badge-dot">Included</span></td>
-                <td>Rebuilt <code>UFC6-Launcher.exe</code> applies the tuned AMD profile natively and offers Settings &gt; Graphics &gt; AMD visual quality (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>; falls back to 0.7 if the chosen file is missing). Wrappers <code>Iniciar-UFC6-AMD.cmd</code>/<code>jogar.ps1</code> and one-click <code>Otimizar-Jogar.cmd</code> apply the same profile with quality options.</td>
+                <td>Rebuilt <code>UFC6-Launcher.exe</code> applies the tuned AMD profile natively, hides/disables the unvalidated HDR toggle (never passes <code>--hdr</code>) and offers Settings &gt; Graphics &gt; AMD visual quality (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>; falls back to 0.7 if the chosen file is missing). Wrappers <code>Iniciar-UFC6-AMD.cmd</code>/<code>jogar.ps1</code> and one-click <code>Otimizar-Jogar.cmd</code> apply the same profile with quality options.</td>
               </tr>
               <tr>
                 <td><strong>FSR frame generation</strong></td>
@@ -362,7 +372,7 @@
           <li><strong>Only update 01.004.000 RVAs are patched</strong> in the visual, perf and cheat files.</li>
           <li><strong>No game files or keys</strong> are ever provided by this project.</li>
         </ul>
-        <p class="small muted" style="margin-top: 16px">More detail: <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/KNOWN_ISSUES.md">docs/KNOWN_ISSUES.md</a> and <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/FAQ.md">docs/FAQ.md</a>.</p>
+        <p class="small muted" style="margin-top: 16px">More detail: <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/KNOWN_ISSUES.md">docs/KNOWN_ISSUES.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/FAQ.md">docs/FAQ.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BC6H-STORAGE-FIX.md">docs/BC6H-STORAGE-FIX.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/BC5-VIEW-AUDIT.md">docs/BC5-VIEW-AUDIT.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/HDR-SDR-COLOR-AUDIT.md">docs/HDR-SDR-COLOR-AUDIT.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/LAUNCHER-HDR-GUARD.md">docs/LAUNCHER-HDR-GUARD.md</a>, <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/REPLACEMENT-UPGRADES.md">docs/REPLACEMENT-UPGRADES.md</a> and <a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/SHADER-RUNTIME-B.md">docs/SHADER-RUNTIME-B.md</a>.</p>
       </div>
     </section>
   </main>

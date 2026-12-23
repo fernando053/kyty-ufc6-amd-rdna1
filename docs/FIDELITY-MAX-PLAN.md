@@ -11,7 +11,7 @@ repo edit was made for this analysis; only this document was added.
 - **Current shipped state (source of truth; verified against current scripts/configs):**
   - `ufc6-visual-01.004.json`: dynamic resolution off ON; `No motion blur` OFF (motion blur ON);
     `No film grain` **ON (film grain OFF)**; filmic pass / vignette / lens dirt OFF (all three
-    effects ON); `No depth of field` ON (DOF OFF); `No crowd` ON (crowd OFF); shadows High
+    effects ON); `No depth of field` OFF (DOF ON, restored after a neutral Stage 3 A/B); `No crowd` ON (crowd OFF); shadows High
     quarter mode-12 + fallback ON (all Low/Medium/Ultra pairs OFF); render-scale retarget ON;
     `Render scale constant 0.7` ON; `Fight at the PS5 pace` OFF; real-time game speed v3 ON.
   - `jogar.ps1`: `KYTY_FSR_VERSION=3`, `KYTY_FSR_SHARPNESS=0.0`, `KYTY_SHADOW_INTERVAL=2`,
@@ -23,7 +23,8 @@ repo edit was made for this analysis; only this document was added.
   - Commit `5f71e88` ("Disable FSR sharpening and film grain to stop hair sparkle flicker") set
     sharpness `0.0` and re-enabled `No film grain` (grain OFF) in scripts, launcher, profiles and
     visual presets. `profiles/default-07.ufcprofile.json` matches the current JSON SHA-256
-    `e61ec195...6fa`.
+    `04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b` (updated again after DOF
+    restoration; older `e61ec195...6fa` was the pre-DOF state).
 - **FSR sharpness `0.0` is almost certainly a no-op in the default base route.** PSSR2 requests are
   emitted by `libPsml_mfsr2`; the source comment says the title calls it **only in PS5 Pro mode**
   (`KYTY_TRINITY_MODE=1`). `docs/PERF-AB-RESULTS.md` confirms no `FSR inputs:` line in any base
@@ -39,17 +40,18 @@ repo edit was made for this analysis; only this document was added.
   1 = -3.9 fps vs post-fx; shadows High quarter interval 2 = -1.6 to -2.5 fps vs warm baseline
   (56.0 vs 57.7 fps at interval 24; 55.4 vs 57.85 pooled 23-24). `0.8` render scale = ~49-53 fps
   (~-7 to -10 fps vs ~59.5). Crowd restored = ~-4.3 fps in the 1440p lab reference (not free).
-  DOF untested in the current build (launcher "Performance: Low", old menu-shader break), not
-  free-proven. FXAA is blur-only. HDR is a separate PQ path with no emulator tonemap and no
-  evidence on this GPU/display.
+  DOF was later tested in Stage 3: neutral (tutorial 55.6 vs 55.3 fps, 0 errors, clean
+  menus/brightness) and is now restored in all three presets (`No depth of field` disabled). FXAA
+  is blur-only. HDR is a separate PQ path with no emulator tonemap and no evidence on this
+  GPU/display; the launcher now hides/disables the HDR toggle (docs/LAUNCHER-HDR-GUARD.md).
 - **Maximum fidelity without fps loss = the current config, plus only these possible free/conditional
   wins:**
   1. Restore **film grain** (`No film grain` -> `enabled: false`) **if and only if** a grain-on
      burst passes hair-sparkle/flicker checks with FSR sharpness kept at `0.0` (hair-safe default).
-  2. Test **DOF on** (`No depth of field` -> `enabled: false`) only in Stage 3; it must pass the
-     menu screen (35-45 s) and stay within the fps budget, otherwise keep OFF.
+  2. **DOF is restored** (`No depth of field` -> `enabled: false`) after the Stage 3 A/B passed
+     (neutral 55.6 vs 55.3 fps, 0 errors); keep it on.
   3. Keep everything else as shipped: filmic pass, vignette, lens dirt, motion blur ON; shadows
-     High quarter + `KYTY_SHADOW_INTERVAL=2`; DOF/crowd pending proof; render scale 0.7; FXAA off;
+     High quarter + `KYTY_SHADOW_INTERVAL=2`; crowd off (restoration not free-proven); render scale 0.7; FXAA off;
      FSR 3 / sharpness 0.0; anisotropy 16x / LOD bias 0 (both are unset = max-fidelity defaults);
      all color-bearing game shaders and post-FX enabled; barrier opt-outs `0`.
   **Strict zero-loss vs the stripped baseline** (if the ~2 fps interval-2 shadow delta is not
@@ -72,7 +74,7 @@ repo edit was made for this analysis; only this document was added.
 | No film effects: lens dirt | no | lens dirt ON | restored; bloom/dirt smudges; free in bundle |
 | Shadows quarter: High (mode 12 + fallback) | yes | High preset shadow maps at 1/4 linear (area 1/16) | needed for shadow fps; full High is not free |
 | Shadows quarter Low/Medium/Ultra | no | inert unless active preset matches; keep off | do not blindly enable all; quarter is quality loss |
-| No depth of field | yes | DOF OFF | unproven cost + old menu-shader break; Stage 3 candidate only |
+| No depth of field | no | DOF ON (restored after Stage 3 A/B: 55.6 vs 55.3 fps, 0 errors, clean menus) | keep disabled |
 | Render scale fixed 0.8 | no | conflicting old scale patch; keep off | inert / do not enable |
 | Render scale fixed 0.5 (retarget 08 -> 0x94E3138) | yes | retarget mechanism | keep; required for scale constant below |
 | Render scale constant 0.7 | yes (`3333333F`) | 0.7 (1344x756) | 0.8 is 1536x864 (~49-53 fps); 0.5 is softer/faster; keep 0.7 |
@@ -107,7 +109,8 @@ still passed. Launcher hard-codes `KYTY_FSR_SHARPNESS=0.0`, `KYTY_FSR_VERSION=3`
   shrink is enabled by default; keep unset.
 - `KYTY_VIDEO_OUT_FHD=1`: reports 1080p output / PS5 base platform mode and 1080p buffers
   (`resolution = 1`; otherwise 2 = 4K). Keep `1`; changing it can alter the game's platform mode.
-- HDR: not set by `jogar.ps1`; only `--hdr` (launcher HDR10 toggle) requests it. `Swapchain`
+- HDR: not set by `jogar.ps1`; only `--hdr` requests it. The rebuilt launcher hides/disables the
+  HDR toggle and never passes `--hdr` (`docs/LAUNCHER-HDR-GUARD.md`). `Swapchain`
   selects HDR10 ST2084 + `A2B10G10R10/A2R10G10B10` only if `--hdr`, surface advertises it and
   blit is supported; otherwise log `HDR10 surface unavailable; using SDR output`. Video-out PQ
   pixels are presented unchanged: **no HDR-to-SDR tonemap** (`Warning: HDR output is unavailable;
@@ -159,7 +162,8 @@ scratch copy outside `<repo>` plus a temp wrapper (the same pattern as `SHADER-A
   grain-off/sharpness-0 state.
 - `tools/ufcprofile.py` `ENV_DIRECT` now defaults `KYTY_FSR_SHARPNESS=0.0` and
   `KYTY_SHADOW_INTERVAL=2`, and `KNOWN_PATCH_SHA256` matches the current visual JSONs
-  (`e61ec195...` / `631dfedb...` / `d587b8f8...`); `profiles/default-07` `patch_files` matches.
+  (`04aaa177...` / `281fb98b...` / `87852861...`, all with DOF restored); `profiles/default-07`
+  `patch_files` matches.
 - `docs/REA-RENDER-ANALYSIS.md` now exists (added 2026-12-23) and should be included with
   `docs/TEXTURE-READBACK-ANALYSIS.md` in the analysis baseline; this analysis earlier used
   `docs/FIDELITY-AB.md`, `docs/PERF-AB-RESULTS.md`, `docs/PERF-INTRO-AB.md`, `docs/UX-GUIDE.md`,
@@ -181,7 +185,7 @@ unless noted.
 | Lens dirt | ON | free | bloom/dirt smudges near bright lights; static | keep ON |
 | Film grain | OFF | free (bundle) | +37% dark flat residual std, +~10% gradients measured; can shimmer/sparkle with TAA/RCAS; spatial+temporal noise | restore ON if Stage 1 hair-safe; else keep OFF |
 | Motion blur | ON | free (bundle; not isolated in combat) | streaks/smear on fast strikes/camera; hides detail in motion; no static effect | keep ON (PS5 look) |
-| DOF (No DOF = off) | OFF | untested; launcher "Low"; old menu-shader break | background bokeh/blur in fights/walkouts/replays; no temporal artifact expected | conditional Stage 3; keep OFF until proven |
+| DOF (No DOF = off) | ON | Stage 3 A/B neutral (55.6 vs 55.3 fps); 0 errors; clean menus/brightness | background bokeh/blur in fights/walkouts/replays; no temporal artifact observed | restored; keep ON |
 | Shadows High quarter | ON | part of shadow cost; interval1 -3.9 fps, interval2 -1.6..-2.5 vs baseline | shadow maps at 1/4 linear (area 1/16) => softer/blockier shadow edges; PCF replacement bit-exact | keep (best tested no-loss shadow config) |
 | `KYTY_SHADOW_INTERVAL` | 2 | i2: -1.6..-2.5 fps; i1: -3.9; i0: max fps but no shadows; i3/4 untested (+~0.5-1.5) | interval 2 = 30 Hz shadows: 1-frame lag + 2-frame stepping in fast movement; interval 1 clean but slow; interval >=3 worse lag | keep 2; i3 only if fps headroom needed |
 | Crowd | OFF | restoring ~-4.3 fps (1440p ref); est -2..-4 at 0.7 | empty arena seats vs animated crowd; ringside people/cameramen remain | keep OFF (not free) |
@@ -200,7 +204,7 @@ unless noted.
 | `KYTY_TEXTURE_LOD_BIAS` | unset (=0) | free | 0 = base; +1/+2 blur all anisotropic textures, reduce shimmer | keep unset (0); cannot go sharper (clamped >=0) |
 | `KYTY_NO_IMAGE_SHRINK` | unset (shrink on) | free | old behavior fallback for dynamic-res bloom chain; not a sharpness upgrade | keep unset |
 | `KYTY_VIDEO_OUT_FHD` | 1 | changing to 0 changes platform mode/4K report; likely heavier | 1 = 1080p PS5 base mode; 0 may report 4K | keep 1 |
-| `--hdr` | absent | unknown; display-dependent | SDR UNORM vs HDR10 PQ passthrough, no tonemap; SDR display + HDR = washed PQ if surface appears; HDR only valid on HDR10 display | do not enable by default; Stage 6 only |
+| `--hdr` | absent | unknown; display-dependent | SDR UNORM vs HDR10 PQ passthrough, no tonemap; SDR display + HDR = washed PQ if surface appears; HDR only valid on HDR10 display | keep off; launcher hides toggle and never passes `--hdr` (`LAUNCHER-HDR-GUARD.md`); Stage 6 only |
 | `--fxaa` | false | low (one fullscreen pass) | FXAA blurs edges/text; no temporal benefit beyond AA | keep false |
 | `--present-mode` / `--vblank-frequency` | Mailbox -> Fifo / 120 | sync only | Fifo strict vsync on AMD; Immediate tears; not color | keep |
 | `--async-pipelines` / `--shader-precompile` | true / true | helps stutter/fps | cold-cache async skips transient draws; warm cache steady; not a color knob | keep true; prewarm |
@@ -258,9 +262,9 @@ Interpretation:
   remain; sharpness 0.0 changes nothing unless FSR/PSSR2 is actually active.
 - What makes the current image look softer than PS5: (1) 0.7 render scale (1344x756, 1.43x
   upscale; PS5 base 0.8 = 1536x864), (2) game TAAU temporal accumulation (`37eda09a`), (3) film
-  grain off (less micro-texture/dither), (4) no FSR RCAS in base route, (5) DOF off removes
-  cinematic focus separation, (6) quarter shadows soft edges. It is **not** FSR sharpness 0.0
-  unless the log proves FSR/PSSR2 requests.
+  grain off (less micro-texture/dither), (4) no FSR RCAS in base route, (5) quarter shadows soft
+  edges. DOF is now ON after the Stage 3 A/B. It is **not** FSR sharpness 0.0 unless the log
+  proves FSR/PSSR2 requests.
 
 ## 3. Proposed maximum-fidelity (no additional fps loss) configuration
 
@@ -272,7 +276,7 @@ Keep every current mod value, except:
 | Mod | Current | Proposed max-fidelity | Condition |
 |---|---:|---:|---|
 | `No film grain` | enabled true (grain OFF) | **enabled false (grain ON)** | only if Stage 1 hair-sparkle/flicker passes; otherwise keep `true` (grain OFF) as hair-safe fallback |
-| `No depth of field (01.004)` | enabled true (DOF OFF) | **enabled false (DOF ON)** | only if Stage 3 passes menu + fps budget; otherwise keep `true` (OFF) |
+| `No depth of field (01.004)` | **enabled false (DOF ON)** (restored after Stage 3 passed) | **enabled false (DOF ON)** — applied | keep restored (`enabled: false`); Stage 3 was neutral (55.6 vs 55.3 fps) |
 | all other mods | as shipped | unchanged | keep dynamic-res off, motion blur ON, filmic/vignette/lens dirt ON, High quarter pair ON only, crowd OFF, retarget ON, render scale 0.7 ON, fixed 0.8 OFF, pace OFF |
 
 If the goal is strictly **zero loss vs stripped baseline** and the measured shadow interval-2
@@ -314,7 +318,7 @@ KYTY_UPSCALER_BARRIER_NARROW=0
 --screen-width 1920 --screen-height 1080 --fullscreen
 ```
 
-Do not use `--hdr` on an SDR display; do not change `--fxaa` to true; do not enable Pro mode,
+Do not use `--hdr` on an SDR display (the launcher hides the toggle and never passes it; see `docs/LAUNCHER-HDR-GUARD.md`); do not change `--fxaa` to true; do not enable Pro mode,
 frame generation, or the five `=1` narrow barrier switches; do not set positive LOD bias or lower
 anisotropy; do not skip `0df40019` or `5429ea1e` or add skips beyond the approved pair.
 
@@ -384,10 +388,10 @@ anisotropy; do not skip `0df40019` or `5429ea1e` or add skips beyond the approve
 | **0 — baseline & log audit** | What is actually active? Establish drift | Current shipped config, 2-4 timed runs (A1,B? no; A1,A2) + 1 visual run with bursts; plus one baseline capture without postfx/shadows if needed as visual reference | Log audit: confirm FSR active/inert (PSSR2/FSR inputs), skin/postfx shader hits, shadow interval line, cache warm. Record tutorial 23-24 baseline and pixel metrics for current state (missing screenshot). |
 | **1 — film grain + FSR sharpness** | Is grain restore free and hair-safe? Is FSR inert? | G0 = current (grain OFF); G1 = `No film grain` false (grain ON), both `KYTY_FSR_SHARPNESS=0.0`. Interleaved G0-G1-G0-G1 (4 timed) + 2 visual/burst runs. If Stage 0 log shows FSR requests, add S=0.3 and S=1.0 visual/timed runs (3 configs, 6 runs). | Expect fps neutral; grain ON floor rises ~+37% dark residual, gradients ~+10%; pass only if hair burst has no new sparkle/flicker/white specks and human hair check OK. If sparkle appears, keep grain OFF (hair priority). If FSR active, choose lowest sharpness with no sparkle (prefer 0.0-0.3); if inert, record no-op and stop testing FSR. |
 | **2 — post-fx bundle sanity** | Confirm current filmic/vignette/dirt/motion blur remains free/faithful | Current (all four + grain result) vs temp `postfx-off` (all five disabled) visual-only or 2 timed runs; compare to `FIDELITY-AB` | Expect ~0 fps delta (free), visual deltas reproduce table (p1/p5 darker, sat -4%, dark noise +37%); reject only if artifacts or >2 fps loss. Not a change to ship (keep ON). |
-| **3 — DOF** | Is DOF free and non-breaking now? | D0 = current (DOF OFF); D1 = `No depth of field` false (DOF ON). Prewarm D1 separately (new perms). 2-4 interleaved timed runs + 2 visual runs (menu 35-45 s, tutorial 225-248 s, fight action if route allows). | Hard fail on broken menu shaders/black UI (historical v1.0 issue) or any Error; hard fail if tutorial median drops >1.0 fps vs D0. If passes and background bokeh visible in walkout/replay/action, enable DOF; otherwise keep OFF and record "not free-proven". |
+| **3 — DOF** (done — see Applied result) | Is DOF free and non-breaking now? | D0 = current (DOF OFF); D1 = `No depth of field` false (DOF ON). Prewarm D1 separately (new perms). 2-4 interleaved timed runs + 2 visual runs (menu 35-45 s, tutorial 225-248 s, fight action if route allows). | Hard fail on broken menu shaders/black UI (historical v1.0 issue) or any Error; hard fail if tutorial median drops >1.0 fps vs D0. If passes and background bokeh visible in walkout/replay/action, enable DOF; otherwise keep OFF and record "not free-proven". Result: neutral (55.6 vs 55.3 fps), 0 errors, clean menus/brightness → DOF restored. |
 | **4 — shadows** | Verify active preset pair; bound interval/quality trade | (a) current High quarter i2; (b) i3 (fps recovery vs shadow lag); (c) full High (High pair disabled) + i2 (quality ceiling, expect large loss); optional 1 short run each (timed + shadow ROI burst). To test preset identity: one run with all 8 shadow-quarter pairs enabled vs High-only vs none, compare gpu-busy/patches (no marker exists for active preset). | Keep High quarter i2 as default. Expect full High i2 to exceed budget by several fps -> flag as "cannot restore full shadows without fps loss". i3 is only for headroom if needed; inspect shadow ROI stepping in burst (lag grows). If active preset is not High, enable the matching pair by A/B (do not enable Ultra/Medium blindly). |
 | **5 — texture filtering** | Confirm no hidden degradation | No run needed: confirm no `Texture quality:` line in logs => aniso 16, LOD 0; verify `KYTY_MAX_ANISOTROPY`/`KYTY_TEXTURE_LOD_BIAS` unset in wrapper env. Optional one visual run with `KYTY_MAX_ANISOTROPY=8` only to quantify a tiny perf gain, not for fidelity. | Keep unset (16/0). Record defaults verified. |
-| **6 — HDR / color** | Can HDR path improve color? Is gamma limited? | Only if HDR10 display + Windows HDR enabled: SDR (`--hdr` absent) vs HDR (`--hdr`) one timed + visual pair, using a wrapper/launcher HDR toggle; check log `Vulkan presentation: HDR10 (PQ)` vs SDR; check `HDR10 surface unavailable`/PQ warning. Otherwise skip and document untested. | HDR is not free-tested; require no washed PQ, no fps loss >1.5, and screenshot/visual review (PrintWindow captures PQ-encoded values; inspect on-screen or convert PQ->SDR). On SDR display never enable. Gamma: confirm in-game brightness slider does not affect output (`ctx->gamma` unused); code limitation, no config fix. |
+| **6 — HDR / color** | Can HDR path improve color? Is gamma limited? | Only if HDR10 display + Windows HDR enabled: SDR (`--hdr` absent) vs HDR (`--hdr`) one timed + visual pair, using a wrapper/launcher HDR toggle; check log `Vulkan presentation: HDR10 (PQ)` vs SDR; check `HDR10 surface unavailable`/PQ warning. Otherwise skip and document untested. Launcher HDR toggle is now hidden/disabled and `--hdr` never passed (`docs/LAUNCHER-HDR-GUARD.md`); emulator-side `--hdr` remains unvalidated. | HDR is not free-tested; require no washed PQ, no fps loss >1.5, and screenshot/visual review (PrintWindow captures PQ-encoded values; inspect on-screen or convert PQ->SDR). On SDR display never enable. Gamma: confirm in-game brightness slider does not affect output (`ctx->gamma` unused); code limitation, no config fix. |
 | **7 — render scale probe (optional)** | Is there free detail above 0.7? | 0.70 vs 0.75 (hex float `0000403F`, temp copy) vs 0.80 (`quality08` / CDCC4C3F) one timed run each + visual. | 0.80 known ~49-53 fps; expect 0.75 -1..-3 fps. Only adopt if within ±1.5 fps and hair/skin/shadow checks pass; otherwise keep 0.70 and state 0.8 fails no-loss. |
 | **8 — shader fidelity cross-checks (diagnostic only)** | Are rewritten post-fx/skin SPVs color-faithful? | Read `shader-replace:` hit lines from Stage 0 logs. Optional scratch `KYTY_SHADER_REPLACE` copies (outside `<repo>`, temp wrapper): (a) minus 3 post-fx SPVs (`eb327e4a`, `8c58173e`, `bf924ea0`) one timed+visual run; (b) minus skin SPVs (`2398a94b`, `72122c80`) only if black patches appear. | If post-fx SPV removal changes color/metrics beyond noise or costs >1.5 fps, keep shipped (fps) and note potential color delta; if skin SPVs hit and any black/patchy skin appears in menu/select/fight, remove them from scratch set and report to hair/shader owner. Do not change shipped shaders in this plan. |
 
@@ -431,4 +435,4 @@ white hair, flicker, or fps fail.
 
 
 ## Applied result (2026-12-23)
-- DOF Stage 3 tested: `No depth of field` disabled (DOF ON) in the tutorial gave 0 errors, normal visuals and neutral fps (55.6 vs 55.3 baseline median); boot/menu/brightness screenshots clean. All three visual presets now have DOF restored (`No depth of field` disabled); profiles and `tools/ufcprofile.py` hashes updated.
+- DOF Stage 3 tested: `No depth of field` disabled (DOF ON) in the tutorial gave 0 errors, normal visuals and neutral fps (55.6 vs 55.3 baseline median); boot/menu/brightness screenshots clean. All three visual presets now have DOF restored (`No depth of field` disabled): hashes `04aaa177…7183b` (0.7), `281fb98b…ff6db` (0.5), `87852861…e0806` (0.8); profiles and `tools/ufcprofile.py` hashes updated. HDR remains unvalidated and the launcher toggle is hidden/disabled (`docs/LAUNCHER-HDR-GUARD.md`).

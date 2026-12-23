@@ -139,8 +139,9 @@ Bundled emulator facts:
 - `version.txt`: `v1.3.5-AMD-RDNA1 (Womack v1.3.5-testing3 base)`.
 - `source/README.md`: base `Womack1127/KytyPS5-UFC6` commit
   `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e` (v1.3.5-testing3 snapshot); current patched tree
-  commit in `source/README.md` is `e6f7b413995362b7dace9700a588ff83a7cd2ee8` (`b5a48ca…` was the
-  evaluation-time commit; the patch now has 50 files / 2451 insertions(+), 191 deletions(-)).
+  commit in `source/README.md` is `afe6e52` (`e6f7b413…` was an intermediate 50-file state and
+  `b5a48ca…` the evaluation-time commit; the patch now has 52 files / 2,718 insertions(+),
+  209 deletions(-)).
 - Emulator imports `WINMM.dll`, `VERSION.dll`, `libwinpthread-1.dll`; all overlay bridge files
   are present with the expected names.
 

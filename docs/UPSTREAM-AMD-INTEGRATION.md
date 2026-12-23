@@ -7,9 +7,10 @@ smoke test. No upstream push or remote change was made; source-clone commits are
 All runtime dirs created by the test were removed and the root `kyty_emulator.exe` was
 restored byte-identical (`6c27a5a2…74d006`) at the end of this 2026-12-21 test.
 **Historical snapshot note:** the root payload was later replaced by the sanitized AMD-PR build
-`488624ce…` (35,219,968 B) and then by the current rebuilt payload `kyty_emulator.exe` =
-35,228,160 B, SHA-256 `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed`
-(built from the updated source patch, see CHANGELOG).
+`488624ce…` (35,219,968 B), then by an intermediate rebuilt payload (35,228,160 B, `d05e01c7…`),
+and is now the current rebuilt payload `kyty_emulator.exe` = 35,234,816 B, SHA-256
+`217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c` (built from the updated
+source patch, see CHANGELOG).
 
 ## 1. Sources and diffs
 
@@ -83,9 +84,9 @@ Branch `integration/amd-prs-bundle` in `<ufc6rel>/src/KytyPS5-UFC6-v135`:
 a83f946d304f6625885e7d3202d7c69712e5554b  cherry-pick: Womack v1.3.6 gamePatch.cpp KnownPace and GameSpeedLine
 ```
 
-Diff vs `9bec1a0`: 11 files, +733/-45. Branch head since advanced to
-`e6f7b413995362b7dace9700a588ff83a7cd2ee8` (includes launcher FSR sharpness 0.0 and the later
-readback/hair/skin source fixes; current `source/README.md` patched tree).
+Diff vs `9bec1a0`: 11 files, +733/-45. Branch head advanced to `e6f7b413995362b7dace9700a588ff83a7cd2ee8`
+at this snapshot (launcher FSR sharpness 0.0 and readback/hair/skin source fixes); current
+`source/README.md` patched tree is now `afe6e52` (52 files, 2,718 insertions(+), 209 deletions(-)).
 
 ## 5. Build
 
@@ -103,7 +104,8 @@ without `-DryRun` (VC 2022 Build Tools clang-cl 19.1.5, Ninja, Release, launcher
 | Raw build `C:/tmp/ulp_amd_build/kyty_emulator.exe` | 35,219,968 | `2fe5d59e5ed0d96f6717ef9c3fa4be3527ad579e9f7f634c573ff9344f693922` |
 | Sanitized `dist/kyty_emulator-amd-prs.exe` | 35,219,968 | `488624ce87f542b0d1d01b5b060356885d38d36125252b46420d89ae7535be3b` |
 | Root `kyty_emulator.exe` (original at test time, backed up/restored) | 35,165,184 | `6c27a5a226a5f65237123aa802e05a4b065c9bc3e0bcc6c08f9f22315674d006` |
-| Current root `kyty_emulator.exe` (after adoption and later rebuilds) | 35,228,160 | `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed` |
+| Intermediate root `kyty_emulator.exe` (after adoption; now historical) | 35,228,160 | `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed` |
+| Current root `kyty_emulator.exe` (2026-12-23) | 35,234,816 | `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c` |
 
 Sanitization (equal-length in-place replacement, size unchanged):
 - source-clone path prefix (157 occurrences, 67 bytes each) -> `C:\CI\agent\work\prj` + `0` padding to 67 bytes.
@@ -168,8 +170,9 @@ Temporary root-exe swap only: backed up the exact root exe, replaced it with
   Pace v3 fails to fit. The cherry-pick is otherwise isolated to `gamePatch.cpp/.h` and one
   `drainStats.cpp` line.
 - Recommendation (superseded by adoption): the sanitized AMD-PR build `488624ce…` (35,219,968 B)
-  was adopted as the root payload and the source patch was updated (`e6f7b413…` patched tree per
-  `source/README.md`); the current root is the later rebuilt payload `d05e01c7…` (35,228,160 B).
+  was adopted as the root payload and the source patch was updated (`e6f7b413…` tree at that
+  point, now `afe6e52` per `source/README.md`); the current root is the later rebuilt payload
+  `217e5461…` (35,234,816 B; intermediate `d05e01c7…`, 35,228,160 B).
   Keep `integration/amd-prs-bundle` as the commit chain; port #2899 only if an ID-only draw path is
   added to this fork. Do not expect a large FPS jump from this bundle; its value is the barycentric
   interpolation fix (#2893) and fragment quad-helper correctness (#2873) plus the

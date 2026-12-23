@@ -21,7 +21,7 @@ Status legend: **OK (present)** · **GAP** (missing/unclear) · **CONTRADICTION*
 
 | Area | Status | Key fact |
 |---|---|---|
-| GPL-2.0 emulator source | OK + VERIFY | Full 50-file patch tracked (`source/kytyps5-ufc6-rdna1.patch`; 2451 insertions(+), 191 deletions(-) at the 2026-12-23 state), base/patched commit hashes documented; base/patched trees and submodule pins not hosted here |
+| GPL-2.0 emulator source | OK + VERIFY | Full 52-file patch tracked (`source/kytyps5-ufc6-rdna1.patch`; 2,718 insertions(+), 209 deletions(-) at the 2026-12-23 state), base/patched commit hashes documented; base/patched trees and submodule pins not hosted here |
 | Release binary cleanliness | RESOLVED in §8 + VERIFY | Originally: `kyty_emulator.exe` embedded 214 source-path strings with a local user profile (`C:\Users\<local-user>\...`) while CHANGELOG said no personal/local paths were included. §8 records an in-place overwrite to generic `C:\CI\build\agent...` paths and 0 `C:\Users\` strings; re-verify after any rebuild — see §9 |
 | RDNA1 Vulkan layer source | OK (partly resolved) | Complete `rdna1/ufc6_barycentric_layer.cpp` + `.def` + `.json` tracked; SPDX GPL-2.0-only header added (see §8); Khronos Vulkan headers not in repo although notice references `vendor/vulkan-headers`; upstream Apache-2.0 OR MIT texts/copyright lines added to `THIRD_PARTY_NOTICES-Additional.md` §3, header revision used still unrecorded — see §9 |
 | Parsectagon overlay | GAP + CONTRADICTION | GPL-2.0 notice + 7-file patch tracked, but overlay full source is not in this repo or the release PAYLOAD; notice claims source is supplied here; binary `version.dll` (0.9.97) and helper binaries are in PAYLOAD; upstream public GPL-2.0 repo confirmed 2026-12-21 and tag `v0.9.97` exists (commit observed, not pinned in repo) — see §9 |
@@ -41,8 +41,9 @@ Present:
   copyright holder, program name or author line appears in either file.
 - `source/kytyps5-ufc6-rdna1.patch` is tracked and, at audit time, applied as a 42-file delta
   (`git apply --stat`: **42 files changed, 1287 insertions(+), 79 deletions(-)**); the current
-  patch (2026-12-23) is 50 files, 2451 insertions(+), 191 deletions(-), SHA-256
-  `d37fa62ff9b1f3f980d2f602513658bf2ad638c7f465cca6eedbe5f9869a50d5`. It contains
+  patch (2026-12-23) is 52 files, 2,718 insertions(+), 209 deletions(-), SHA-256
+  `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29` (the intermediate
+  50-file / 2,451-insertion state was `d37fa62f…50d5`). It contains
   41 modified files plus 1 new file (`src/graphics/host_gpu/renderer/pipeline/pipelinePreloadStats.h`) at
   that snapshot (now also `tests/ResourceMaterializationTests.cpp` and `src/loader/gamePatch.cpp`);
   it also modifies existing `ufc6/launcher/{launch.c,launch.h,make_release.py,ui.cpp}` files
@@ -50,8 +51,9 @@ Present:
 - `source/README.md` documents the upstream base and patched commit:
   - upstream: `https://github.com/Womack1127/KytyPS5-UFC6` commit
     `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e` (v1.3.5-testing3 base);
-  - patched tree: commit `e6f7b413995362b7dace9700a588ff83a7cd2ee8` per current `source/README.md`
-    (at audit time it was `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d`, 42 files, ~1287 insertions;
+  - patched tree: commit `afe6e52` per current `source/README.md`
+    (the intermediate 50-file tree was `e6f7b413…`; at audit time it was
+    `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d`, 42 files, ~1287 insertions;
     current patch stats are in `source/README.md`/`git apply --stat`);
   - rebuild notes and `source/build.ps1` (CMake + Ninja/VS, clang-cl, Qt 6.8.3, Git submodules;
     build date 2026-12-19/21).
@@ -65,7 +67,7 @@ Flags:
 - **VERIFY**: the upstream base commit and its git submodules must remain publicly retrievable
   for the patch to be a usable corresponding-source reference; nothing in this repo pins the
   submodule commits separately (relies on the upstream commit tree).
-- **VERIFY**: the patched tree commit `dbe90d01...` (historical snapshot) / current `e6f7b413...` is cited only as a hash; no branch, tag, fork
+- **VERIFY**: the patched tree commit `dbe90d01...` (historical snapshot) / current `afe6e52` (intermediate `e6f7b413...`) is cited only as a hash; no branch, tag, fork
   URL or tarball in this repo points to it. Confirm it is publicly reachable or publish it.
 - **VERIFY**: reproducibility of the released `kyty_emulator.exe` from the base + patch with
   `source/build.ps1` (toolchain versions are described in `source/README.md`, not machine-locked).
@@ -84,9 +86,10 @@ Flags:
   `<build-root>\src\graphics\...` and
   `...\build\kyty-v135\_deps\opus-src\...`). That build embedded a real local user name/path;
   it was sanitized in place (§8) and later replaced by the current root payload
-  `kyty_emulator.exe` = 35,228,160 B, SHA-256
-  `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed` (the intermediate sanitized
-  AMD-PR build was 35,219,968 B, `488624ce…`; see `docs/UPSTREAM-AMD-INTEGRATION.md`).
+  `kyty_emulator.exe` = 35,234,816 B, SHA-256
+  `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c` (the intermediate rebuilt
+  payload was 35,228,160 B, `d05e01c7…`; the intermediate sanitized AMD-PR build was 35,219,968 B,
+  `488624ce…`; see `docs/UPSTREAM-AMD-INTEGRATION.md`).
 - `CHANGELOG.md` v1.3.5 says "Distribution cleanup: removed ... local machine paths" and
   "No game files, firmware or personal paths are included"; `SECURITY.md` asks reporters to flag
   "packaging mistakes (accidental local paths ...)". The binary contradicts those statements.
@@ -319,8 +322,9 @@ Before the next publication:
 1. Rebuild `kyty_emulator.exe` from a neutral build path (or strip debug/source path strings) to
    remove the embedded local user profile path, then regenerate the Release ZIP and SHA-256.
 2. Confirm upstream base `5a09ff29...` and its submodules remain public; publish or provide a
-   link/tarball for the patched tree (current `source/README.md`: `e6f7b413...`; snapshot was
-   `dbe90d01...`); verify `git apply` + `source/build.ps1` reproduce the release binary.
+   link/tarball for the patched tree (current `source/README.md`: `afe6e52`; intermediate
+   `e6f7b413...`; snapshot was `dbe90d01...`); verify `git apply` + `source/build.ps1` reproduce
+   the release binary.
 3. Resolve the Parsectagon notice mismatch: correct `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`
    paths/claims, pin upstream overlay commit/tag for 0.9.97, make full overlay source available
    (or point to it clearly in repo and Release ZIP), and verify source/license coverage for
@@ -366,8 +370,10 @@ points to the new root notice file `THIRD_PARTY_NOTICES-Additional.md`.
   in-place overwrite) then had **0** `C:\Users\` strings; the former build paths read
   `C:\CI\build\agent____________\...` (generic CI-style path). Re-check after any rebuild:
   source builds can re-embed builder paths unless stripped. Current root payload (2026-12-23):
-  35,228,160 B, SHA-256 `d05e01c770f79aa3056b8663f6914bf2d89d2881efb941164be4057b862f3bed`
-  (intermediate sanitized AMD-PR build: 35,219,968 B, `488624ce…`).
+  35,234,816 B, SHA-256 `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`
+  (intermediate rebuilt payload: 35,228,160 B, `d05e01c7…`; intermediate sanitized AMD-PR build:
+  35,219,968 B, `488624ce…`); current `UFC6-Launcher.exe`: 516,608 B, SHA-256
+  `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853`.
 - **Winpthreads payload contradiction:** `ufc6_pthread_original.dll` is no longer in
   `tools/build-release.py` `PAYLOAD` (so it is not in the rebuilt Release ZIP), matching the
   "not distributed" notice wording. `libwinpthread-1.dll` remains as the shipped MinGW-w64
@@ -378,7 +384,7 @@ points to the new root notice file `THIRD_PARTY_NOTICES-Additional.md`.
   `git apply` of `source/kytyps5-ufc6-rdna1.patch` on public upstream
   `Womack1127/KytyPS5-UFC6` commit `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e`, producing a tree
   identical to the then-patched commit `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d` (current
-  `source/README.md`: `e6f7b413995362b7dace9700a588ff83a7cd2ee8`), plus a successful
+  `source/README.md`: current `afe6e52`; intermediate `e6f7b413995362b7dace9700a588ff83a7cd2ee8`), plus a successful
   clean `kyty_emulator` build with clang-cl/Ninja (launcher disabled). `ufc6/launcher` built
   separately with MSVC `cl`; the Qt launcher target was not built (Qt 6.8 not installed).
 - **Stale diff removed:** `docs/RDNA1-ADAPTATION.diff` deleted; README/roadmap/source docs now

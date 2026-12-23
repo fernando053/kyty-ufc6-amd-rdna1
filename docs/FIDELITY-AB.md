@@ -1,5 +1,5 @@
 # Fidelity restoration A/B: post-fx and shadows on the shipped 0.7 config
-> Historical note: measurements below used FSR sharpness 1.0 and film grain enabled. Current shipped defaults are sharpness 0.0 and film grain off (see FAQ/CHANGELOG); the relative A/B conclusions about post-fx and shadow intervals remain informative but the absolute fps may differ on today's host.
+> Historical note: measurements below used FSR sharpness 1.0 and film grain enabled. Current shipped defaults are sharpness 0.0 and film grain off (see FAQ/CHANGELOG); the relative A/B conclusions about post-fx and shadow intervals remain informative but the absolute fps may differ on today's host. Depth of field was left off/untested in this A/B and was later restored after a neutral Stage 3 A/B (tutorial 55.6 vs 55.3 fps, 0 errors; see `docs/FIDELITY-MAX-PLAN.md` applied result and CHANGELOG).
 
 
 Date: 2026-12-22. Machine: AMD Radeon RX 5700 XT, AMD proprietary driver 26.12.1, 12 CPU threads,
@@ -164,8 +164,9 @@ in adjacent runs) and avoids the ~1-2 fps interval-2 delta.
 
 Expected tutorial HUD fps: candidate interval 2 measured 55.4-56.0 fps at interval 24 vs 57.7-57.9
 for the warm shipped baseline (~96-97% of baseline); interval 1 measured 49.0 fps in a slower host
-window. Do not restore DOF without a separate A/B: it was left off and untested (budget of 5
-runs), as were crowd restoration and real fight/action scenes.
+window. At the time of this A/B, DOF was left off and untested (budget of 5 runs), as were crowd
+restoration and real fight/action scenes; DOF was subsequently restored after the neutral Stage 3
+A/B (55.6 vs 55.3 fps; see `docs/FIDELITY-MAX-PLAN.md` and CHANGELOG).
 
 ## Limitations
 
