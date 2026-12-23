@@ -331,3 +331,7 @@ Qt UI is not the shipped launcher stack; no port.
     (`ui_main_dialog.h`); change is one line matching existing `args <<` usage.
 - Release repo changed only by adding `docs/ZM-PERF-PORT.md`. Source clone untouched. No game
   files/dumps added, no game launch, no commit/push.
+
+
+## Runtime verification (2026-12-23)
+- Built candidate and 260s smoke: GAME SMOKE PASS, 0 Error/Fatal; log `saved 28245124 bytes (7907209 bytes zstd) to _PipelineCache/PPSA23566.bin`; adopted in root emulator (ddc68f3c…).

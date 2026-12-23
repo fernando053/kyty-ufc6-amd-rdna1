@@ -128,3 +128,7 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 ## Launcher HDR guard + shader upgrades (2026-12-23)
 - Launcher hides/disables the unvalidated HDR toggle and strips --hdr from command lines; rebuilt and --selftest passes.
 - Five same-interface lab-verified shader upgrades (0df40019, 0e9d8b7f, a31f7bf9, df673177, eaa2e431) loaded cleanly in 260s smoke (0 errors, ~58-60 fps tutorial).
+
+## ZM-perf ports + hair dark-preserve + skip patches (2026-12-23)
+- Adopted zstd pipeline-cache compression (28.2MB→7.9MB) and BDA dirty-range fallback filter from KytyPS5-zm-perf analysis; source commit d10343a6638948ed6e0b339c05d95939465475da.
+- Adopted hair_dark_preserve variants across 3 interfaces; skip-intro bootflow patches added to presets (title/brightness/cinematic shortened; brightness stays -0%).

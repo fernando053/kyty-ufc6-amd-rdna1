@@ -1,3 +1,16 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fd0c0dc..7dc959a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -449,7 +449,7 @@ if (KYTY_CLANG_CL)
+ 	set_source_files_properties(${kyty_emulator_src} PROPERTIES COMPILE_FLAGS "-Wno-pragma-pack -Wno-deprecated-declarations -D_TIMESPEC_DEFINED")
+ endif()
+ 
+-set(kyty_emulator_link_libraries common Vulkan::Headers spirv-tools-opt spirv-tools SDL3::SDL3-static imgui xxhash FFmpeg::ffmpeg fmt::fmt nlohmann_json::nlohmann_json LibAtrac9 kyty_git_version Zydis::Zydis xbyak::xbyak opus)
++set(kyty_emulator_link_libraries common Vulkan::Headers spirv-tools-opt spirv-tools SDL3::SDL3-static imgui xxhash FFmpeg::ffmpeg fmt::fmt nlohmann_json::nlohmann_json LibAtrac9 kyty_git_version Zydis::Zydis xbyak::xbyak opus libzstd_static)
+ 
+ # Linux system libraries.
+ if(LINUX)
 diff --git a/src/common/debugCounters.h b/src/common/debugCounters.h
 index 4e84a71..2cf67a0 100644
 --- a/src/common/debugCounters.h
@@ -256,8 +269,47 @@ index 5c82bc3..3050a86 100644
  	// VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT (lookups in full driver cache shards).
  	bool                               pipeline_creation_cache_control = false;
  	bool                               sample_rate_shading_enabled           = false;
+diff --git a/src/graphics/host_gpu/memoryTracker.h b/src/graphics/host_gpu/memoryTracker.h
+index 9b15042..289b5a5 100644
+--- a/src/graphics/host_gpu/memoryTracker.h
++++ b/src/graphics/host_gpu/memoryTracker.h
+@@ -211,6 +211,34 @@ public:
+ 	// Diagnostic used after a completed selective pass over mapped, registered owners.
+ 	[[nodiscard]] bool BdaHintsCoverCpuDirty(uint64_t vaddr, uint64_t size);
+ 
++	// Emits exact CPU-dirty page runs inside [vaddr, vaddr + size) without clearing dirty bits
++	// or locking per buffer. Untracked regions emit their full slice (creating one starts dirty).
++	template <typename RangeFunc>
++	void ForEachCpuDirtySubrange(uint64_t vaddr, uint64_t size, RangeFunc&& range_func) {
++		static_assert(std::is_invocable_v<RangeFunc&, uint64_t, uint64_t>);
++		CheckNotInUploadCallback();
++		ValidateRange(vaddr, size);
++		uint64_t remaining = size;
++		uint64_t index     = vaddr / TRACKER_REGION_SIZE;
++		uint64_t offset    = vaddr % TRACKER_REGION_SIZE;
++		while (remaining != 0) {
++			const auto bytes   = std::min(TRACKER_REGION_SIZE - offset, remaining);
++			auto*      manager = index < REGION_COUNT
++			                         ? m_regions[index].load(std::memory_order_acquire)
++			                         : nullptr;
++			if (manager == nullptr) {
++				range_func(index * TRACKER_REGION_SIZE + offset, bytes);
++			} else {
++				std::scoped_lock lock(manager->lock);
++				manager->template ForEachModifiedRange<DirtySource::Cpu, false>(
++				    manager->GetCpuAddr() + offset, bytes, range_func, 0);
++			}
++			remaining -= bytes;
++			offset = 0;
++			index++;
++		}
++	}
++
+ 	// Removes protection from a range and flushes GPU-owned data when required.
+ 	template <typename Flush>
+ 	void InvalidateRegion(uint64_t vaddr, uint64_t size, Flush&& on_flush) noexcept {
 diff --git a/src/graphics/host_gpu/renderer/cache/bufferCache.cpp b/src/graphics/host_gpu/renderer/cache/bufferCache.cpp
-index 8ca7a86..919ad01 100644
+index 8ca7a86..e03edde 100644
 --- a/src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 +++ b/src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 @@ -1063,7 +1063,7 @@ struct BufferCache::QueuedReadback {
@@ -432,6 +484,105 @@ index 8ca7a86..919ad01 100644
  		for (const auto& [address, bytes]: download.ranges) {
  			if (address < end && address + bytes > vaddr) {
  				return true;
+@@ -4880,9 +4942,85 @@ void BufferCache::ProcessFaultBuffer() {
+ 	m_fault_manager.ProcessFaultBuffer();
+ }
+ 
++// KYTY_PERF_BDA_DIRTY_FILTER=0: walk every cached buffer in the range (the old path).
++static bool BdaDirtyFilterEnabled() {
++	static const bool enabled = [] {
++		const char* text = KYTY_GETENV("KYTY_PERF_BDA_DIRTY_FILTER");
++		return text == nullptr || text[0] != '0';
++	}();
++	return enabled;
++}
++
+ void BufferCache::SynchronizeBuffersInRange(uint64_t vaddr, uint64_t size) {
+-	const auto end = vaddr + size;
+-	auto       it  = m_buffers.upper_bound(vaddr);
++	const auto end        = vaddr + size;
++	const auto sync_piece = [&](Buffer& buffer, uint64_t start, uint64_t finish) {
++		if (start < finish) {
++			(void)SynchronizeBuffer(buffer, start, finish - start, false, false);
++		}
++	};
++	if (BdaDirtyFilterEnabled()) {
++		// Step 3A (perf_bda_dirty_filter): query the exact CPU-dirty page runs once per region
++		// and jump over clean cached buffers in O(log N) instead of calling SynchronizeBuffer
++		// (and taking its tracker locks) for every buffer covering the range.
++		thread_local std::vector<std::pair<uint64_t, uint64_t>> dirty_runs;
++		dirty_runs.clear();
++		m_memory_tracker.ForEachCpuDirtySubrange(
++		    vaddr, size, [&](uint64_t dirty_addr, uint64_t dirty_bytes) {
++			    const uint64_t start  = std::max(dirty_addr, vaddr);
++			    const uint64_t finish = std::min(dirty_addr + dirty_bytes, end);
++			    if (start >= finish) {
++				    return;
++			    }
++			    if (!dirty_runs.empty() && dirty_runs.back().second >= start) {
++				    dirty_runs.back().second = std::max(dirty_runs.back().second, finish);
++			    } else {
++				    dirty_runs.emplace_back(start, finish);
++			    }
++		    });
++		if (dirty_runs.empty()) {
++			return;
++		}
++		auto it = m_buffers.upper_bound(dirty_runs.front().first);
++		if (it != m_buffers.begin()) {
++			--it;
++		}
++		size_t         run     = 0;
++		const uint64_t max_end = dirty_runs.back().second;
++		while (it != m_buffers.end() && it->first < max_end) {
++			auto&          buffer  = m_slot_buffers[it->second];
++			const uint64_t b_start = buffer.CpuAddress();
++			const uint64_t b_end   = b_start + buffer.Size();
++			while (run < dirty_runs.size() && dirty_runs[run].second <= b_start) {
++				++run;
++			}
++			if (run >= dirty_runs.size()) {
++				break;
++			}
++			if (b_end <= dirty_runs[run].first) {
++				auto next_it = m_buffers.upper_bound(dirty_runs[run].first);
++				if (next_it != m_buffers.begin()) {
++					auto prev_it = std::prev(next_it);
++					if (prev_it->first > it->first) {
++						it = prev_it;
++						continue;
++					}
++				}
++				it = next_it;
++				continue;
++			}
++			const uint64_t s_start = std::max(b_start, dirty_runs[run].first);
++			size_t         run_end = run;
++			while (run_end + 1 < dirty_runs.size() &&
++			       dirty_runs[run_end + 1].first < b_end) {
++				++run_end;
++			}
++			const uint64_t s_end = std::min(b_end, dirty_runs[run_end].second);
++			sync_piece(buffer, s_start, s_end);
++			++it;
++		}
++		return;
++	}
++	auto it = m_buffers.upper_bound(vaddr);
+ 	if (it != m_buffers.begin()) {
+ 		--it;
+ 	}
+@@ -4890,9 +5028,7 @@ void BufferCache::SynchronizeBuffersInRange(uint64_t vaddr, uint64_t size) {
+ 		auto&      buffer = m_slot_buffers[it->second];
+ 		const auto start  = std::max(buffer.CpuAddress(), vaddr);
+ 		const auto finish = std::min(buffer.CpuAddress() + buffer.Size(), end);
+-		if (start < finish) {
+-			(void)SynchronizeBuffer(buffer, start, finish - start, false, false);
+-		}
++		sync_piece(buffer, start, finish);
+ 	}
+ }
+ 
 diff --git a/src/graphics/host_gpu/renderer/cache/bufferCache.h b/src/graphics/host_gpu/renderer/cache/bufferCache.h
 index 583a4f0..4f82587 100644
 --- a/src/graphics/host_gpu/renderer/cache/bufferCache.h
@@ -1562,7 +1713,7 @@ index e618696..682c47b 100644
  
  [[nodiscard]] inline bool
 diff --git a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-index 4750658..30d2b3f 100644
+index 4750658..6565c17 100644
 --- a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 +++ b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 @@ -24,6 +24,7 @@
@@ -1582,7 +1733,15 @@ index 4750658..30d2b3f 100644
  #include <future>
  #include <limits>
  #include <memory>
-@@ -71,6 +74,15 @@ namespace {
+@@ -62,6 +65,7 @@
+ #include <utility>
+ #include <vector>
+ #include <xxhash.h>
++#include <zstd.h>
+ 
+ namespace Libs::Graphics {
+ 
+@@ -71,6 +75,15 @@ namespace {
  // descriptor indexing and --bindless asked for it.
  bool g_bindless_images = false;
  
@@ -1598,7 +1757,7 @@ index 4750658..30d2b3f 100644
  // Set while a look-ahead predicts a draw's or dispatch's programs: permutations it compiles are
  // journaled only once a real draw or dispatch uses them (see Permutation::unrecorded).
  thread_local bool t_speculative_lookup = false;
-@@ -1335,6 +1347,9 @@ struct PipelineCache::ProgramCache {
+@@ -1335,6 +1348,9 @@ struct PipelineCache::ProgramCache {
  		if (recording.IsOpen() && params.base_address == 0) {
  			auto record = ShaderPrecompile::Capture(params, options, permutation.specialization,
  			                                        push_data_cursor, input_info);
@@ -1608,7 +1767,7 @@ index 4750658..30d2b3f 100644
  			if (t_speculative_lookup) {
  				permutation.unrecorded = std::move(record);
  			} else {
-@@ -1796,6 +1811,7 @@ PipelineCache::PipelineCache(GraphicContext& graphics)
+@@ -1796,6 +1812,7 @@ PipelineCache::PipelineCache(GraphicContext& graphics)
  	EXIT_NOT_IMPLEMENTED(!Common::Thread::IsMainThread());
  	g_bindless_images = graphics.bindless_enabled && Config::BindlessImagesEnabled();
  	ShaderRecompiler::Spirv::SetMaximalReconvergence(graphics.maximal_reconvergence_enabled);
@@ -1616,7 +1775,247 @@ index 4750658..30d2b3f 100644
  	InitializeDriverCache();
  	// Before the precompile replay, which queues the journal's compute pipelines on it.
  	m_compute_queue = std::make_unique<ComputePipelineQueue>(Config::PipelineCompileThreads(),
-@@ -1981,6 +1997,111 @@ vk::PipelineCache PipelineCache::LoadDriverCacheShard(const std::filesystem::pat
+@@ -1910,6 +1927,186 @@ void PipelineCache::InitializeDriverCache() {
+ 	}
+ }
+ 
++// Transparent zstd compression for _PipelineCache/<title>.bin (enabled by default;
++// KYTY_PIPELINE_CACHE_ZSTD=0 disables). The stored payload starts with the KZST magic and the
++// uncompressed size; uncompressed files (no magic) still load, and a decompressed payload is
++// verified against the same XXH3 hash as before.
++namespace {
++
++constexpr char   kDriverCacheZstdMagic[4]    = {'K', 'Z', 'S', 'T'};
++constexpr size_t kDriverCacheZstdHeaderBytes = sizeof(kDriverCacheZstdMagic) + sizeof(uint64_t);
++
++bool DriverCacheZstdEnabled() {
++	static const bool enabled = [] {
++		const char* value = KYTY_GETENV("KYTY_PIPELINE_CACHE_ZSTD");
++		return value == nullptr ||
++		       (value[0] != '0' && value[0] != 'f' && value[0] != 'F' && value[0] != 'n' &&
++		        value[0] != 'N');
++	}();
++	return enabled;
++}
++
++// Common::File reads and writes 32-bit sizes; the payload goes in 1 GiB pieces.
++constexpr uint64_t kPipelineCacheFileChunk = uint64_t {1} << 30u;
++
++uint64_t ReadFileChunked(Common::File& file, uint8_t* data, uint64_t size) {
++	uint64_t done = 0;
++	while (done < size) {
++		const auto piece = static_cast<uint32_t>(
++		    std::min(size - done, kPipelineCacheFileChunk));
++		uint32_t read = 0;
++		file.Read(data + done, piece, &read);
++		done += read;
++		if (read != piece) {
++			break;
++		}
++	}
++	return done;
++}
++
++uint64_t WriteFileChunked(Common::File& file, const uint8_t* data, uint64_t size) {
++	uint64_t done = 0;
++	while (done < size) {
++		const auto piece = static_cast<uint32_t>(
++		    std::min(size - done, kPipelineCacheFileChunk));
++		uint32_t written = 0;
++		file.Write(data + done, piece, &written);
++		done += written;
++		if (written != piece) {
++			break;
++		}
++	}
++	return done;
++}
++
++bool DecompressDriverCacheZstd(const uint8_t* stored, size_t stored_size,
++                               std::vector<uint8_t>& out) {
++	if (stored_size < kDriverCacheZstdHeaderBytes ||
++	    std::memcmp(stored, kDriverCacheZstdMagic, sizeof(kDriverCacheZstdMagic)) != 0) {
++		return false;
++	}
++	uint64_t raw_size = 0;
++	std::memcpy(&raw_size, stored + sizeof(kDriverCacheZstdMagic), sizeof(raw_size));
++	if (raw_size == 0 || raw_size > (uint64_t {16} << 30u)) {
++		return false;
++	}
++	out.resize(static_cast<size_t>(raw_size));
++	ZSTD_DStream* dstream = ZSTD_createDStream();
++	if (dstream == nullptr) {
++		out.clear();
++		return false;
++	}
++	ZSTD_inBuffer input = {stored + kDriverCacheZstdHeaderBytes,
++	                       stored_size - kDriverCacheZstdHeaderBytes, 0};
++	ZSTD_outBuffer output = {out.data(), out.size(), 0};
++	size_t         ret    = 0;
++	while (input.pos < input.size) {
++		ret = ZSTD_decompressStream(dstream, &output, &input);
++		if (ZSTD_isError(ret)) {
++			break;
++		}
++		if (ret == 0) {
++			break;
++		}
++		if (output.pos == output.size && input.pos < input.size) {
++			ret = 1; // unexpected extra input beyond declared raw_size
++			break;
++		}
++	}
++	ZSTD_freeDStream(dstream);
++	if (ZSTD_isError(ret) || ret != 0 || output.pos != out.size()) {
++		out.clear();
++		return false;
++	}
++	return true;
++}
++
++bool WriteDriverCacheFile(const std::filesystem::path& path, const std::string& prefix,
++                          const uint8_t* payload_ptr, size_t payload_size,
++                          uint64_t& out_disk_bytes) {
++	out_disk_bytes = 0;
++	if (!Common::File::CreateDirectories(path.parent_path())) {
++		PipelineCacheLog("Vulkan pipeline cache: failed to create cache directory");
++		return false;
++	}
++	auto temp_path = path;
++	temp_path += ".tmp";
++	Common::File file;
++	if (!file.Create(temp_path)) {
++		return false;
++	}
++
++	uint32_t prefix_written = 0;
++	file.Write(prefix.data(), static_cast<uint32_t>(prefix.size()), &prefix_written);
++	bool     ok    = prefix_written == prefix.size();
++	uint64_t total = prefix_written;
++
++	if (ok && DriverCacheZstdEnabled()) {
++		const uint64_t raw_size   = static_cast<uint64_t>(payload_size);
++		uint32_t       hdr_written = 0;
++		uint8_t        hdr[kDriverCacheZstdHeaderBytes];
++		std::memcpy(hdr, kDriverCacheZstdMagic, sizeof(kDriverCacheZstdMagic));
++		std::memcpy(hdr + sizeof(kDriverCacheZstdMagic), &raw_size, sizeof(raw_size));
++		file.Write(hdr, static_cast<uint32_t>(sizeof(hdr)), &hdr_written);
++		ok = hdr_written == sizeof(hdr);
++		total += hdr_written;
++
++		ZSTD_CCtx* cctx = ok ? ZSTD_createCCtx() : nullptr;
++		if (cctx == nullptr) {
++			ok = false;
++		} else {
++			// The build disables ZSTD_MULTITHREAD_SUPPORT, so the stream stays single-threaded;
++			// level 3 keeps save latency low while shrinking the cache substantially.
++			(void)ZSTD_CCtx_setParameter(cctx, ZSTD_c_compressionLevel, 3);
++			std::vector<uint8_t> out_buf(size_t {4} << 20u); // 4 MiB streaming output buffer
++			size_t               offset = 0;
++			do {
++				const size_t chunk =
++				    std::min(payload_size - offset, size_t {16} << 20u);
++				const bool last_part = offset + chunk == payload_size;
++				const ZSTD_EndDirective mode = last_part ? ZSTD_e_end : ZSTD_e_continue;
++				ZSTD_inBuffer input = {payload_ptr + offset, chunk, 0};
++				bool          finished = false;
++				do {
++					ZSTD_outBuffer output = {out_buf.data(), out_buf.size(), 0};
++					const size_t   rem    = ZSTD_compressStream2(cctx, &output, &input, mode);
++					if (ZSTD_isError(rem)) {
++						ok = false;
++						break;
++					}
++					if (output.pos > 0) {
++						const uint64_t w = WriteFileChunked(file, out_buf.data(), output.pos);
++						if (w != output.pos) {
++							ok = false;
++							break;
++						}
++						total += w;
++					}
++					finished = last_part ? (rem == 0) : (input.pos == input.size);
++				} while (!finished);
++				offset += chunk;
++			} while (ok && offset < payload_size);
++			ZSTD_freeCCtx(cctx);
++		}
++	} else if (ok) {
++		const uint64_t w = WriteFileChunked(file, payload_ptr, payload_size);
++		ok               = w == payload_size;
++		total += w;
++	}
++
++	const bool flushed = ok && !file.IsInvalid() && file.Flush();
++	file.Close();
++	if (!ok || !flushed || !Common::File::RenameFile(temp_path, path)) {
++		std::error_code error;
++		std::filesystem::remove(temp_path, error);
++		return false;
++	}
++	out_disk_bytes = total;
++	return true;
++}
++
++} // namespace
++
+ vk::PipelineCache PipelineCache::LoadDriverCacheShard(const std::filesystem::path& cache_path,
+                                                       size_t*                      loaded) {
+ 	*loaded                 = 0;
+@@ -1928,20 +2125,42 @@ vk::PipelineCache PipelineCache::LoadDriverCacheShard(const std::filesystem::pat
+ 		                                              m_graphics.descriptor_buffer_enabled);
+ 		if (file_size >= signature.size() + sizeof(uint64_t) &&
+ 		    file_size <= std::numeric_limits<uint32_t>::max()) {
+-			std::string cached_signature(signature.size(), '\0');
+-			uint64_t    payload_hash = 0;
+-			initial_data.resize(file_size - signature.size() - sizeof(payload_hash));
+-			uint32_t signature_read = 0;
+-			uint32_t hash_read      = 0;
+-			uint32_t payload_read   = 0;
++			std::string          cached_signature(signature.size(), '\0');
++			uint64_t             payload_hash = 0;
++			std::vector<uint8_t> stored_data(file_size - signature.size() -
++			                                 sizeof(payload_hash));
++			uint32_t             signature_read = 0;
++			uint32_t             hash_read      = 0;
+ 			file.Read(cached_signature.data(), static_cast<uint32_t>(cached_signature.size()),
+ 			          &signature_read);
+ 			file.Read(&payload_hash, sizeof(payload_hash), &hash_read);
+-			file.Read(initial_data.data(), static_cast<uint32_t>(initial_data.size()),
+-			          &payload_read);
++			const uint64_t payload_read =
++			    ReadFileChunked(file, stored_data.data(), stored_data.size());
+ 			file.Close();
+-			if (signature_read != cached_signature.size() || hash_read != sizeof(payload_hash) ||
+-			    payload_read != initial_data.size() || cached_signature != signature ||
++			bool header_ok = signature_read == cached_signature.size() &&
++			                 hash_read == sizeof(payload_hash) &&
++			                 payload_read == stored_data.size() &&
++			                 cached_signature == signature;
++			if (header_ok) {
++				if (stored_data.size() >= kDriverCacheZstdHeaderBytes &&
++				    std::memcmp(stored_data.data(), kDriverCacheZstdMagic,
++				                sizeof(kDriverCacheZstdMagic)) == 0) {
++					const size_t disk_bytes = stored_data.size();
++					if (!DecompressDriverCacheZstd(stored_data.data(), stored_data.size(),
++					                               initial_data)) {
++						header_ok = false;
++					} else {
++						PipelineCacheLog("Vulkan pipeline cache: decompressed {} -> {} bytes "
++						                 "(zstd), {}",
++						                 disk_bytes, initial_data.size(), path);
++					}
++					stored_data.clear();
++					stored_data.shrink_to_fit();
++				} else {
++					initial_data = std::move(stored_data);
++				}
++			}
++			if (!header_ok ||
+ 			    XXH3_64bits(initial_data.data(), initial_data.size()) != payload_hash) {
+ 				initial_data.clear();
+ 				PipelineCacheLog(
+@@ -1981,6 +2200,111 @@ vk::PipelineCache PipelineCache::LoadDriverCacheShard(const std::filesystem::pat
  	return cache;
  }
  
@@ -1728,7 +2127,7 @@ index 4750658..30d2b3f 100644
  void PipelineCache::InitializeShaderPrecompile() {
  	// Reuse the Release/source-key/driver gate: records from different recompiler or pipeline
  	// sources carry a different key and are discarded.
-@@ -1989,6 +2110,7 @@ void PipelineCache::InitializeShaderPrecompile() {
+@@ -1989,6 +2313,7 @@ void PipelineCache::InitializeShaderPrecompile() {
  		return;
  	auto path = m_driver_cache_path;
  	path.replace_extension(".shaders");
@@ -1736,7 +2135,7 @@ index 4750658..30d2b3f 100644
  	auto        key = DriverCacheSignature(m_graphics.GetPhysicalDeviceProperties(),
  	                                       m_graphics.descriptor_buffer_enabled);
  	std::string app_version;
-@@ -2002,6 +2124,8 @@ void PipelineCache::InitializeShaderPrecompile() {
+@@ -2002,6 +2327,8 @@ void PipelineCache::InitializeShaderPrecompile() {
  	bool carried  = false;
  	bool from_map = false;
  	auto records  = m_program_cache->recording.Open(path, key, carry ? &carried : nullptr);
@@ -1745,14 +2144,14 @@ index 4750658..30d2b3f 100644
  	// The shipped map was recorded on NVIDIA; the replay adapts it to this GPU's subgroups. AMD's
  	// proprietary driver crashed on three of its shaders until their shuffle chains were hidden
  	// (HideShuffleChains). Others start empty and record their own journal.
-@@ -2032,7 +2156,45 @@ void PipelineCache::InitializeShaderPrecompile() {
+@@ -2032,9 +2359,47 @@ void PipelineCache::InitializeShaderPrecompile() {
  			if (!records.empty()) {
  				carried  = true;
  				from_map = true;
 +				map_from = 0;
-+			}
-+		}
-+	}
+ 			}
+ 		}
+ 	}
 +	// KYTY_SHADER_MAP_MERGE=0 (default on): a journal that has records never got the entries of the
 +	// shipped map it does not know (an RX 6700 XT waited 31 s for 20 shaders the map held). Read each
 +	// map once into it: the file beside the journal names the last one merged.
@@ -1786,12 +2185,14 @@ index 4750658..30d2b3f 100644
 +			                 map_stats.rebuilt_records, map_stats.total_records, records.size());
 +			if (from_shipped.empty()) {
 +				map_digest.clear(); // Game files not readable now: try again at the next start.
- 			}
++			}
 +			std::ranges::move(from_shipped, std::back_inserter(records));
- 		}
- 	}
++		}
++	}
  	if (records.empty()) return;
-@@ -2042,8 +2204,13 @@ void PipelineCache::InitializeShaderPrecompile() {
+ 	PipelineCacheLog("Shader precompile: replaying {} recorded permutations{}", records.size(),
+ 	                 from_map ? " (rebuilt from shader map)"
+@@ -2042,8 +2407,13 @@ void PipelineCache::InitializeShaderPrecompile() {
  	                           : "");
  	m_precompile_done.store(false, std::memory_order_release);
  	m_precompile_thread =
@@ -1807,7 +2208,7 @@ index 4750658..30d2b3f 100644
  	    });
  }
  
-@@ -2099,11 +2266,20 @@ void PipelineCache::WaitForPrecompile() {
+@@ -2099,11 +2469,20 @@ void PipelineCache::WaitForPrecompile() {
  		}
  	}
  	m_precompile_done.store(true, std::memory_order_release);
@@ -1829,7 +2230,7 @@ index 4750658..30d2b3f 100644
  	KYTY_PROFILER_THREAD("ShaderPrecompile");
  	// The first draw waits for the replay, so it translates and compiles the records on several
  	// threads without the cache lock, then adds them in order under it.
-@@ -2123,12 +2299,12 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2123,12 +2502,12 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  		return on;
  	}();
  	static const bool adapt_gpu_env = PrecompileEnvFlag("KYTY_PRECOMPILE_ADAPT_GPU");
@@ -1845,7 +2246,7 @@ index 4750658..30d2b3f 100644
  			if (auto* cs = std::get_if<ShaderComputeInputInfo>(&record.info)) {
  				const bool need_lds_storage = cs->lds_size_dwords * 4u > max_lds;
  				if (cs->host_subgroup_size != host_sg || cs->lds_storage != need_lds_storage) {
-@@ -2149,12 +2325,29 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2149,12 +2528,29 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  		                 adapted, host_sg, max_lds);
  	}
  
@@ -1877,7 +2278,7 @@ index 4750658..30d2b3f 100644
  			(void)m_program_cache->recording.Append(record, !precompile_fast);
  		}
  		if (precompile_fast) {
-@@ -2242,6 +2435,7 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2242,6 +2638,7 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  	size_t queued   = 0;
  	// The program id each record's permutation got (0: skipped or known already).
  	std::vector<uint64_t> record_ids(records.size(), 0);
@@ -1885,7 +2286,7 @@ index 4750658..30d2b3f 100644
  	// Adds a replayed record's permutation; null when the record failed or is known already.
  	const auto insert = [&](size_t index) -> const ProgramCache::Permutation* {
  		auto& record = records[index];
-@@ -2275,6 +2469,9 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2275,6 +2672,9 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  		}
  		auto new_permutation = m_program_cache->MakePermutation(
  		    options, record.specialization, std::move(result.compiled));
@@ -1895,7 +2296,7 @@ index 4750658..30d2b3f 100644
  		if (ReplayVerifyEnabled()) [[unlikely]] {
  			new_permutation.replay_source =
  			    std::make_shared<const ShaderPrecompile::PermutationRecord>(record);
-@@ -2283,6 +2480,7 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2283,6 +2683,7 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  		{
  			std::unique_lock insert_lock(m_program_cache->programs_mutex);
  			entry->second.permutations.push_back(std::move(new_permutation));
@@ -1903,7 +2304,7 @@ index 4750658..30d2b3f 100644
  		}
  		++compiled;
  		record_ids[index] = entry->second.permutations.back().handle.id;
-@@ -2321,6 +2519,147 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
+@@ -2321,6 +2722,147 @@ void PipelineCache::ReplayPrecompiled(std::vector<ShaderPrecompile::PermutationR
  		for (auto index = compute_end; index != order.end(); ++index) {
  			(void)insert(*index);
  		}
@@ -2051,7 +2452,48 @@ index 4750658..30d2b3f 100644
  	}
  	// KYTY_DEBUG_REPLAY_DETERMINISM=1: translates every record twice more, the two copies on
  	// different threads at the same time, and names each shader whose SPIR-V differs between
-@@ -3739,6 +4078,8 @@ PipelineCache::Pipeline* PipelineCache::GetGraphicsPipeline(
+@@ -2523,29 +3065,21 @@ bool PipelineCache::WriteDriverCache() {
+ 	                                               m_graphics.descriptor_buffer_enabled);
+ 	const auto payload_hash = XXH3_64bits(payload.data(), payload.size());
+ 	prefix.append(reinterpret_cast<const char*>(&payload_hash), sizeof(payload_hash));
+-	if (!Common::File::CreateDirectories(m_driver_cache_write_path.parent_path())) {
+-		PipelineCacheLog("Vulkan pipeline cache: failed to create cache directory");
+-		return false;
+-	}
+-	auto temp_path = m_driver_cache_write_path;
+-	temp_path += ".tmp";
+-	Common::File file;
+-	uint32_t     prefix_written  = 0;
+-	uint32_t     payload_written = 0;
+-	if (file.Create(temp_path)) {
+-		file.Write(prefix.data(), static_cast<uint32_t>(prefix.size()), &prefix_written);
+-		file.Write(payload.data(), static_cast<uint32_t>(payload.size()), &payload_written);
+-	}
+-	const bool flushed = !file.IsInvalid() && file.Flush();
+-	file.Close();
+-	if (prefix_written != prefix.size() || payload_written != payload.size() || !flushed ||
+-	    !Common::File::RenameFile(temp_path, m_driver_cache_write_path)) {
++	uint64_t disk_bytes = 0;
++	if (!WriteDriverCacheFile(m_driver_cache_write_path, prefix, payload.data(), payload.size(),
++	                          disk_bytes)) {
+ 		PipelineCacheLog("Vulkan pipeline cache: failed to write {}",
+ 		                 Common::PathToString(m_driver_cache_write_path));
+ 		return false;
+ 	}
+-	PipelineCacheLog("Vulkan pipeline cache: saved {} bytes to {}", payload.size(),
+-	                 Common::PathToString(m_driver_cache_write_path));
++	if (DriverCacheZstdEnabled()) {
++		PipelineCacheLog("Vulkan pipeline cache: saved {} bytes ({} bytes zstd) to {}",
++		                 payload.size(), disk_bytes,
++		                 Common::PathToString(m_driver_cache_write_path));
++	} else {
++		PipelineCacheLog("Vulkan pipeline cache: saved {} bytes to {}", payload.size(),
++		                 Common::PathToString(m_driver_cache_write_path));
++	}
+ 	return true;
+ }
+ 
+@@ -3739,6 +4273,8 @@ PipelineCache::Pipeline* PipelineCache::GetGraphicsPipeline(
  
  	auto [iter, inserted] = m_graphics_pipelines.emplace(std::move(key), std::move(cached));
  	EXIT_IF(!inserted);
@@ -3543,6 +3985,19 @@ index 789341e..af2854f 100644
  
  	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast)
  	pthread_cleanup_pop(1);
+diff --git a/src/launcher/src/mainDialog.cpp b/src/launcher/src/mainDialog.cpp
+index 697c3bb..d8960f3 100644
+--- a/src/launcher/src/mainDialog.cpp
++++ b/src/launcher/src/mainDialog.cpp
+@@ -303,6 +303,8 @@ static QStringList CreateEmulatorArgs(const Configuration& info) {
+ 		AddBool(args, true, "--perf-overlay");
+ 	}
+ 	if (info.skip_notice_screen) {
++		// The emulator's own splash is separate from the game's notice screen; skip both.
++		args << "--no-splash";
+ 		AddBool(args, true, "--skip-notice-screen");
+ 	}
+ 	if (info.network_connected) {
 diff --git a/src/loader/gamePatch.cpp b/src/loader/gamePatch.cpp
 index 47a4693..098d611 100644
 --- a/src/loader/gamePatch.cpp
