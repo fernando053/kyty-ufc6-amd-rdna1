@@ -18,4 +18,4 @@
 - **One emulator instance at a time.** A stale `kyty_emulator.exe` blocks/confuses new launches;
   `jogar.ps1 -ForceClose` closes only the emulator (never browsers).
 
-- **Hair white/flicker fix:** use the shipped `5429ea1e` replacement (verified cloud-16 bit-exact shader, wave-size agnostic metadata). The earlier wave-size-agnostic rewrite caused a white crown/flicker; it was replaced.
+- **Hair white/flicker fix:** shipped `5429ea1e` replacements attenuate the white Marschner glint (x0.25) and R lobe (x0.5) for all three interfaces (`ebc6`, `e2f8`, `f3bbb`); fixed `r20b-fixed` skin shaders `2398a94b`/`72122c80` replace the old quarantined versions; film grain is off. Smoke: 0 errors, ~55-60 fps tutorial, hair/skin normal.

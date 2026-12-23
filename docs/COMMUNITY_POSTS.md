@@ -69,7 +69,7 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
 > driver does not expose, so I added an implicit Vulkan layer that rewrites those SPIR-V
 > modules to `VK_AMD_shader_explicit_vertex_parameter` (plus narrow amdvlk driver guards).
 > The package also includes 44 precompiled 64-lane wave shaders, FSR 3.1.6 sharpness 0.0,
-> tuned visual patches (post-fx off, dynamic res off) and a cache-prewarm script.
+> tuned visual patches (filmic/vignette/lens dirt/motion blur restored, film grain off, dynamic res off) and a cache-prewarm script.
 >
 > Tested on RX 5700 XT + amdvlk 26.12.1, Ryzen 5 5600, 16 GB, 1920×1080 fullscreen:
 > - Default 0.7 preset + `KYTY_PORTABILITY_FORCE=1` (applied by the launcher/wrappers):

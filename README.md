@@ -43,7 +43,7 @@ Check the SHA-256 in `SHA256SUMS.txt` inside the release assets if you want to v
 
 ## Performance measured
 
-Tested on **Radeon RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600, 16 GB**, 1920×1080 output with 1344×756 internal render scale and FSR 3.1.6 (RCAS sharpness 0.0, i.e. sharpening disabled; measured before the sharpness/grain mitigation, fps impact of sharpness 0 is negligible):
+Tested on **Radeon RX 5700 XT (RDNA1, gfx1010), amdvlk 26.12.1, Ryzen 5 5600, 16 GB**, 1920×1080 output with 1344×756 internal render scale and FSR 3.1.6 (RCAS sharpness 0.0; the FSR path is mostly inactive in the base TAAU route, so this does not change the measured fps):
 
 | Scene | FPS (typical) | Notes |
 |---|---:|---|
@@ -69,7 +69,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 
 ## Source, GPL and reproducibility
 
-- **Emulator changes:** `source/kytyps5-ufc6-rdna1.patch` is the full 42-file / ~1287-line delta of `kyty_emulator.exe` against public upstream `Womack1127/KytyPS5-UFC6` commit `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e`; patched tree commit `dbe90d01c2ea9e83bb231df9da4ba70b6b73742d`. Build instructions and helper script: `source/README.md`, `source/build.ps1`.
+- **Emulator changes:** `source/kytyps5-ufc6-rdna1.patch` is the full delta of `kyty_emulator.exe` against public upstream `Womack1127/KytyPS5-UFC6` commit `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e`; current patched tree commit and file stats are recorded in `source/README.md`. Build instructions and helper script: `source/README.md`, `source/build.ps1`.
 - **Vulkan layer:** full source in `rdna1/ufc6_barycentric_layer.cpp` (+ manifest/def).
 - **Parsectagon overlay:** upstream project `thyaguster/ufc6-parsectagon-overlay` (v0.9.97); this repo ships the diff/notices and compiled overlay helpers, not the full overlay source tree.
 - **License:** project code GPL-2.0 (`LICENSE.txt`); Parsectagon overlay notices and AMD FidelityFX license are included; additional component notes are in `THIRD_PARTY_NOTICES-Additional.md`. Runtime files in the Release ZIP correspond to tracked configs/scripts in this repo plus the source patch above.
@@ -81,7 +81,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 - Collect GPU/driver/env/logs into a zip: `powershell -File tools/diagnose.ps1`; review before sharing (no game files/keys).
 - Verify patch offsets against your own 01.004 `eboot.bin` before playing: `python tools/verify-patches.py <game-folder>` (warns on mismatches; `--strict` fails).
 - Double-click entries: `UFC6-Launcher.exe` (native AMD profile + Settings > Graphics > AMD visual quality selector 0.7/0.5/0.8), `Iniciar-UFC6-AMD.cmd` (prompts 0.7/0.5 and forwards optional game path; use `jogar.ps1 -Quality 0.8` for experimental 0.8/extra options), or `Otimizar-Jogar.cmd` (one-click system/patch checks, optional prewarm and launch; see `docs/OPTIMIZER.md`); more in `docs/UX-GUIDE.md`.
-- Issue forms: `.github/ISSUE_TEMPLATE/` bug and performance reports; CI `.github/workflows/validate.yml` checks JSON, PowerShell syntax and the benchmark helper on pushes/PRs.
+- Issue forms: `.github/ISSUE_TEMPLATE/` bug and performance reports. GitHub Actions workflows are archived in `docs/ci-disabled/` (account billing lock); use `Validar-Repositorio.cmd` locally instead (see `docs/ci-disabled/README.md`).
 - Docs: [Performance A/B results](docs/PERF-AB-RESULTS.md) · [UX guide](docs/UX-GUIDE.md) · [Known issues](docs/KNOWN_ISSUES.md) · [FAQ](docs/FAQ.md) · [Performance next steps](docs/PERFORMANCE-NEXT.md) · [Roadmap](docs/ROADMAP.md) · [Legal audit](docs/LEGAL-AUDIT.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Community posts](docs/COMMUNITY_POSTS.md) · [Media notes](docs/media/README.md) · [Changelog](CHANGELOG.md).
 
 ## Requirements
@@ -124,7 +124,7 @@ Lowering the render scale constant in `ufc6-visual-01.004.json` to `0.5` gets cl
 ## Credits and license
 
 - Upstream KytyPS5 UFC 6 fork: **Womack1127/KytyPS5-UFC6** (v1.3.5-testing3 base) and the KytyPS5 community.
-- RDNA1 layer, shader set, configs and build fixes: this repository (see `docs/RDNA1-ADAPTATION.diff` for the source-side RDNA1 changes).
+- RDNA1 layer, shader set, configs and build fixes: this repository (source-side emulator changes are in `source/kytyps5-ufc6-rdna1.patch` with build notes in `source/README.md`).
 - Parsectagon overlay diff/notices: `LICENSE-Parsectagon-Overlay.txt`, `CHANGES-Parsectagon-Overlay.txt`, `THIRD_PARTY_NOTICES-Parsectagon-Overlay.md`.
 - AMD FidelityFX runtime: `fsr/LICENSE-AMD-FidelityFX.txt`.
 - Project code: **GPL-2.0** (`LICENSE.txt`).
