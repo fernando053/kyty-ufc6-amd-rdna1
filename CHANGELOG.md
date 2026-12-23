@@ -86,3 +86,6 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 ## DOF restored + docs audit cleanup (2026-12-23)
 - Restored depth of field (`No depth of field` disabled) in all three visual presets after neutral A/B (tutorial 55.6 vs 55.3 fps, 0 errors, clean menus/brightness); profile/ufcprofile hashes updated.
 - Applied docs audit cleanup (50-file patch stats, current payload hashes, 45 shader pairs, three 5429 interfaces, fixed skin shaders, filme grain off, SHADOW_INTERVAL=2, local validation replacing archived Actions, dead links/privacy).
+
+## BC6H storage alias fallback (2026-12-23)
+- BC6H_UFLOAT_BLOCK storage views now redirect to a separate raw RGBA32_UINT mirror with guarded pair sync (`KYTY_BC_STORAGE_ALIAS`, default on); removes invalid-usage warning/potential dropped writes. Smoke: 0 errors, ~58 fps tutorial, clean visuals.

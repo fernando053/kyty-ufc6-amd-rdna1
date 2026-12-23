@@ -263,3 +263,7 @@ block-texel-view storage request, but the host image genuinely lacks storage usa
 `EXIT` was downgraded to a one-shot warning without implementing the `TEXTURE-READBACK-ANALYSIS.md`
 §1.2/§1.3 redirect that the warning implies. The warning being non-fatal does not make the
 binding valid, and the smoke pass only shows AMDVLK tolerated it.
+
+
+## Applied fix (2026-12-23)
+- `docs/BC6H-STORAGE-FIX.md`: BC6H storage views now redirect to a separate raw RGBA32_UINT mirror with pair-only sync; smoke shows `raw-storage-alias`, no warning, 0 errors, ~58 fps tutorial.

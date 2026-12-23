@@ -474,10 +474,108 @@ index 583a4f0..4f82587 100644
  	uint64_t              m_gpu_writes_from    = UINT64_MAX;
  	// HasGpuDirtyBytes: tracker pages found clean, valid while m_gpu_dirty_generation is
 diff --git a/src/graphics/host_gpu/renderer/cache/textureCache.cpp b/src/graphics/host_gpu/renderer/cache/textureCache.cpp
-index f0a8b53..b689971 100644
+index f0a8b53..9a80013 100644
 --- a/src/graphics/host_gpu/renderer/cache/textureCache.cpp
 +++ b/src/graphics/host_gpu/renderer/cache/textureCache.cpp
-@@ -522,6 +522,8 @@ TextureCache::TextureCache(GraphicContext& graphics, CommandScheduler& scheduler
+@@ -84,6 +84,97 @@ void NoteExtentMismatch(const ImageInfo& requested, const ImageInfo& cached, Tex
+ 	std::fflush(stdout);
+ }
+ 
++// Defined with the alias publication helpers below; declared here for the storage redirect in
++// ResolveOverlap.
++bool EqualLayout(const ImageInfo& a, const ImageInfo& b);
++
++// KYTY_BC_STORAGE_ALIAS=0 restores the old behavior (the block image is reused for the raw storage
++// view, which is invalid when the image has no VK_IMAGE_USAGE_STORAGE_BIT).
++bool BlockStorageAliasEnabled() {
++	static const bool enabled = [] {
++		const char* text = std::getenv("KYTY_BC_STORAGE_ALIAS");
++		return text == nullptr || std::strcmp(text, "0") != 0;
++	}();
++	return enabled;
++}
++
++// The information-only part of TextureCache::CanPublish: the image's contents lie whole in its
++// guest range and can be tiled back into the buffer (no stencil, no HTile, single-sampled,
++// uncompressed). A pair is only formed when both images are publishable.
++bool BlockStorageAliasPublishable(const ImageInfo& info) {
++	return !info.IsDepth() && !info.HasStencil() && info.metadata.kind != ImageMetadataKind::Htile &&
++	       info.samples == 1 && info.metadata.compression == VideoOutCompression::Uncompressed;
++}
++
++// A block-compressed image whose format could not be created with storage usage and an
++// uncompressed size-compatible view over the same guest bytes (the 256x256 BC6H / 64x64
++// R32G32B32A32_UINT pair in the audit): same tile mode, 16-byte block/texel, and the same mip
++// layout per layer (the same element/block grid at every level). The guest treats them as one
++// surface through a block-texel view; since the block image cannot legally carry storage usage on
++// this device, the raw request gets its own VkImage and their contents are synchronized through
++// the guest-memory buffer (the alias publication machinery, enabled only for this pair while
++// KYTY_ALIAS_SYNC stays off). The raw request can be a layer subrange of the block image (the
++// observed storage T#s select 2..43 layers of the 132-layer BC6H array).
++bool BlockStorageAliasPair(const ImageInfo& a, const ImageInfo& b) {
++	if (!BlockStorageAliasEnabled() || a.IsBlock() == b.IsBlock()) {
++		return false;
++	}
++	const auto& block = a.IsBlock() ? a : b;
++	const auto& raw   = a.IsBlock() ? b : a;
++	if (!IsBlockFormatStorageUnavailable(block.pixel_format)) {
++		return false;
++	}
++	if (!BlockStorageAliasPublishable(block) || !BlockStorageAliasPublishable(raw) ||
++	    block.IsVolume() || raw.IsVolume() || block.resources.levels == 0 ||
++	    raw.resources.levels == 0 || block.resources.layers == 0 || raw.resources.layers == 0 ||
++	    block.resources.levels != raw.resources.levels) {
++		return false;
++	}
++	if (block.data.address != raw.data.address || block.data.size == 0 ||
++	    raw.data.size == 0 || raw.data.size > block.data.size) {
++		return false;
++	}
++	for (uint32_t level = 0; level < block.resources.levels; level++) {
++		const auto& block_mip = block.mip_layout[level];
++		const auto& raw_mip   = raw.mip_layout[level];
++		if (block_mip.offset != raw_mip.offset || block_mip.pitch != raw_mip.pitch ||
++		    block_mip.height != raw_mip.height || block_mip.size == 0 || raw_mip.size == 0 ||
++		    block_mip.size % block.resources.layers != 0 ||
++		    raw_mip.size % raw.resources.layers != 0 ||
++		    block_mip.size / block.resources.layers != raw_mip.size / raw.resources.layers) {
++			return false;
++		}
++	}
++	const auto block_extent = block.BlockExtent();
++	const auto raw_extent   = raw.BlockExtent();
++	return block_extent.width == raw_extent.width && block_extent.height == raw_extent.height &&
++	       EqualLayout(block, raw);
++}
++
++// The raw image that mirrors a block image over its whole guest range: the raw format/extent at
++// the block image's guest size, levels and layers. Built so every storage T# selecting a layer
++// subrange of the block image finds this one image through ResolveOverlap's format-alias path.
++ImageInfo BlockStorageAliasRawInfo(const ImageInfo& raw, const ImageInfo& block) {
++	ImageInfo info   = raw;
++	info.data        = block.data;
++	info.resources   = block.resources;
++	info.metadata    = {};
++	info.stencil     = {};
++	TileSizeOffset levels[16] {};
++	TilePaddedSize padded[16] {};
++	TileGetTextureSize(info.guest_format, info.extent.width, info.extent.height,
++	                   info.resources.levels, info.tile_mode, nullptr, levels, padded);
++	for (uint32_t level = 0; level < info.resources.levels; level++) {
++		const auto offset =
++		    levels[level].src_size != 0 ? levels[level].src_offset : levels[level].offset;
++		auto size = static_cast<uint64_t>(levels[level].src_size != 0 ? levels[level].src_size
++		                                                              : levels[level].size);
++		size *= info.resources.layers;
++		info.mip_layout[level] = {offset, size, padded[level].width, padded[level].height};
++	}
++	return info;
++}
++
+ // KYTY_GPU_ZONES: describe an image the first time it is refreshed for each cause, so the guest
+ // addresses that key its zone rows can be matched to a size, format, and writer.
+ // KYTY_GPU_ZONES: the binding whose lookup is refreshing an image, for the refresh log.
+@@ -522,6 +613,8 @@ TextureCache::TextureCache(GraphicContext& graphics, CommandScheduler& scheduler
  		    std::max<int64_t>(std::min(budget - 2 * threshold / 10, budget - GiB / 2), 3 * GiB));
  		m_trigger_gc_memory = static_cast<uint64_t>(std::max<int64_t>((budget - threshold) / 2, 0));
  	}
@@ -486,7 +584,7 @@ index f0a8b53..b689971 100644
  }
  
  TextureCache::~TextureCache() {
-@@ -707,7 +709,18 @@ void TextureCache::DescribeRecentImages() const {
+@@ -707,7 +800,18 @@ void TextureCache::DescribeRecentImages() const {
  }
  
  ImageId TextureCache::InsertImage(const ImageInfo& info) {
@@ -506,7 +604,7 @@ index f0a8b53..b689971 100644
  	LogImageChurn("new", m_slot_images[id]);
  	NoteRecentImage(m_graphics, m_slot_images[id], false, m_scheduler.CurrentTick());
  	// KYTY_DEBUG_DEVICE_FAULT: a new image's VkImage must not belong to another live image (the title
-@@ -797,6 +810,66 @@ uint64_t TextureCache::RangeGeneration(GuestRange range) const noexcept {
+@@ -797,6 +901,66 @@ uint64_t TextureCache::RangeGeneration(GuestRange range) const noexcept {
  	return generation;
  }
  
@@ -573,7 +671,196 @@ index f0a8b53..b689971 100644
  void TextureCache::RegisterImage(ImageId id) {
  	auto& image = m_slot_images[id];
  	if (image.registered || image.info.data.Empty()) {
-@@ -5834,7 +5907,28 @@ void TextureCache::DescribeImagesIn(uint64_t address, uint64_t size) {
+@@ -1604,7 +1768,7 @@ TextureCache::OverlapResult TextureCache::ResolveOverlap(const ImageInfo& reques
+ 	// an image the game still uses (the title places several transient targets at one address every
+ 	// frame) stays: it is retired only when unused for OverlapRetireFrames presented frames, and its
+ 	// latest GPU write is published first instead of dropped.
+-	const bool alias_sync = AliasSyncEnabled();
++	const bool alias_sync = AliasSyncEnabled() || cached.block_alias_sync;
+ 	const bool safe_to_delete =
+ 	    current_tick - std::min(current_tick, cached.tick_accessed_last) > NumFramesBeforeRemoval &&
+ 	    (!alias_sync || m_gc_tick - std::min(m_gc_tick, cached.lru_tick) >= OverlapRetireFrames);
+@@ -1688,9 +1852,24 @@ TextureCache::OverlapResult TextureCache::ResolveOverlap(const ImageInfo& reques
+ 		                     requested.extent.width <= cached.info.extent.width &&
+ 		                     requested.extent.height <= cached.info.extent.height &&
+ 		                     requested.extent != cached.info.extent;
++		const bool block_storage_alias =
++		    binding == BindingType::Storage && !merged_id && cached.info.IsBlock() &&
++		    !requested.IsBlock() && requested.pixel_format != cached.info.pixel_format &&
++		    BlockStorageAliasPair(cached.info, requested);
+ 		if (requested.extent != cached.info.extent) {
+ 			NoteExtentMismatch(requested, cached.info, binding,
+-			                   shrinks && !merged_id && ShrinkEnabled() ? "shrink" : "keep");
++			                   block_storage_alias
++			                       ? "raw-storage-alias"
++			                       : (shrinks && !merged_id && ShrinkEnabled() ? "shrink" : "keep"));
++		}
++		if (block_storage_alias) {
++			// The cached block image has no storage usage (its format probe failed), so a storage
++			// view of it would violate VUID-VkImageViewCreateInfo-pNext-02662. Return no match:
++			// FindImage inserts the uncompressed raw storage image over the same guest bytes, and
++			// AssociateBlockStorageAliases enables pair-only alias publication so its writes reach
++			// the block image's sampled binds (see BlockStorageAliasPair).
++			cached.block_alias_sync = true;
++			return {};
+ 		}
+ 		if (shrinks && !merged_id && ShrinkEnabled()) {
+ 			return {ExpandImage(requested, cached_id)};
+@@ -3495,7 +3674,21 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_format, uint64_t* un
+ 			}
+ 			if (!result) {
+ 				ChurnReason reason("find-miss");
+-				result = InsertImage(desc.info);
++				auto        insert_info = desc.info;
++				if (desc.type == BindingType::Storage && !desc.info.IsBlock() &&
++				    BlockStorageAliasEnabled()) {
++					for (const auto candidate:
++					     FindImagesInRegion(desc.info.data.address, desc.info.data.size, false)) {
++						auto* other = m_slot_images.try_get(candidate);
++						if (other != nullptr && other->info.IsBlock() &&
++						    BlockStorageAliasPair(other->info, desc.info)) {
++							insert_info = BlockStorageAliasRawInfo(desc.info, other->info);
++							break;
++						}
++					}
++				}
++				result = InsertImage(insert_info);
++				AssociateBlockStorageAliases(result);
+ 				// A plain 2D R8Uint view (a stencil aspect view is uint), and no newer GPU buffer write
+ 				// over the plane than the depth image holds.
+ 				const ImageId stencil_depth =
+@@ -3840,7 +4033,8 @@ bool TextureCache::IsTextureClean(ImageId id) const noexcept {
+ 	    image.info.data.Empty() || image.IsCpuDirty() || image.IsBufferModified() ||
+ 	    image.track_addr != image.info.data.address ||
+ 	    image.track_addr_end != image.info.data.End() ||
+-	    (AliasSyncEnabled() && image.alone_generation != RangeGeneration(image.info.data))) {
++	    ((AliasSyncEnabled() || image.block_alias_sync || image.storage_unavailable_block) &&
++	     image.alone_generation != RangeGeneration(image.info.data))) {
+ 		return false;
+ 	}
+ 	if (image.info.HasStencil()) {
+@@ -5045,6 +5239,58 @@ void NotePublish(const Image& image) {
+ }
+ } // namespace
+ 
++// Marks two images over the same guest bytes as a block/raw storage alias pair: one is a block
++// image created without storage usage, the other its uncompressed block-texel storage view (see
++// BlockStorageAliasPair). Called under m_lock for a freshly inserted image; the pair stays
++// coordinated through SyncAliases/PublishImage even while KYTY_ALIAS_SYNC is off.
++void TextureCache::AssociateBlockStorageAliases(ImageId id) {
++	if (!BlockStorageAliasEnabled()) {
++		return;
++	}
++	auto* owner = m_slot_images.try_get(id);
++	if (owner == nullptr || owner->info.data.Empty()) {
++		return;
++	}
++	std::vector<ImageId> aliases;
++	for (const auto candidate:
++	     FindImagesInRegion(owner->info.data.address, owner->info.data.size, false)) {
++		if (candidate == id) {
++			continue;
++		}
++		auto* other = m_slot_images.try_get(candidate);
++		if (other != nullptr && BlockStorageAliasPair(owner->info, other->info)) {
++			aliases.push_back(candidate);
++		}
++	}
++	if (aliases.empty()) {
++		return;
++	}
++	owner->block_alias_sync = true;
++	for (const auto candidate: aliases) {
++		auto* other = m_slot_images.try_get(candidate);
++		if (other == nullptr || candidate == id) {
++			continue;
++		}
++		other->block_alias_sync = true;
++		static std::atomic<uint32_t> logged {0};
++		if (logged.fetch_add(1, std::memory_order_relaxed) < 16u) {
++			const auto& raw   = owner->info.IsBlock() ? other->info : owner->info;
++			const auto& block = owner->info.IsBlock() ? owner->info : other->info;
++			std::printf("bc-storage-alias: guest=0x%016" PRIx64 " raw=%ux%u fmt=%u layers=%u "
++			            "block=%ux%u fmt=%u layers=%u tile=%u levels=%u: block image has no storage "
++			            "usage; using a separate raw storage image and syncing its writes through "
++			            "guest memory\n",
++			            block.data.address, raw.extent.width, raw.extent.height,
++			            static_cast<uint32_t>(raw.pixel_format), raw.resources.layers,
++			            block.extent.width, block.extent.height,
++			            static_cast<uint32_t>(block.pixel_format), block.resources.layers,
++			            static_cast<uint32_t>(block.tile_mode), block.resources.levels);
++			std::fflush(stdout);
++		}
++	}
++	BumpImageCleanEpoch();
++}
++
+ // Tiles the image's latest GPU write into the guest-memory buffer (on the GPU), after older
+ // unpublished writes over the same bytes, so the buffer holds what the console's memory would.
+ // Overlapping images whose contents are older then upload from the buffer when next used.
+@@ -5081,15 +5327,17 @@ bool TextureCache::PublishImage(ImageId id) {
+ 			return false;
+ 		}
+ 	}
+-	const auto range = m_slot_images[id].info.data;
+-	const auto stamp = m_slot_images[id].write_stamp;
+-	const auto overlaps = FindImagesInRegion(range.address, range.size, false);
++	const bool global_alias_sync = AliasSyncEnabled();
++	const auto range             = m_slot_images[id].info.data;
++	const auto stamp             = m_slot_images[id].write_stamp;
++	const auto overlaps          = FindImagesInRegion(range.address, range.size, false);
+ 	std::vector<ImageId> older;
+ 	for (const auto candidate: overlaps) {
+ 		const auto& alias = m_slot_images[candidate];
+ 		if (candidate != id && alias.unpublished_write && alias.write_stamp < stamp &&
+ 		    CanPublish(alias) && alias.SafeToDownload() &&
+-		    EqualLayout(alias.info, m_slot_images[id].info)) {
++		    EqualLayout(alias.info, m_slot_images[id].info) &&
++		    (global_alias_sync || BlockStorageAliasPair(alias.info, m_slot_images[id].info))) {
+ 			older.push_back(candidate);
+ 		}
+ 	}
+@@ -5118,6 +5366,7 @@ bool TextureCache::PublishImage(ImageId id) {
+ 		}
+ 		auto& alias = m_slot_images[candidate];
+ 		if (!CanPublish(alias) || !EqualLayout(alias.info, image.info) ||
++		    (!global_alias_sync && !BlockStorageAliasPair(alias.info, image.info)) ||
+ 		    (alias.unpublished_write && alias.write_stamp > stamp)) {
+ 			continue;
+ 		}
+@@ -5135,10 +5384,14 @@ bool TextureCache::PublishImage(ImageId id) {
+ // Before an image is used: writes of overlapping images that are newer than its contents are
+ // published, which marks it for an upload from the buffer (RefreshImage does it next).
+ void TextureCache::SyncAliases(ImageId id) {
+-	if (!AliasSyncEnabled()) {
++	auto&      image             = m_slot_images[id];
++	const bool global_alias_sync = AliasSyncEnabled();
++	// Pair-only mode for a block image whose format could not be created with storage usage: its
++	// raw storage counterpart (see BlockStorageAliasPair) must publish through the guest buffer
++	// while global alias sync stays off.
++	if (!global_alias_sync && !image.block_alias_sync && !image.storage_unavailable_block) {
+ 		return;
+ 	}
+-	auto&      image      = m_slot_images[id];
+ 	const auto generation = RangeGeneration(image.info.data);
+ 	if (image.alone_generation == generation || image.info.data.Empty()) {
+ 		return;
+@@ -5156,7 +5409,14 @@ void TextureCache::SyncAliases(ImageId id) {
+ 		if (candidate == id || !CanPublish(alias) || !EqualLayout(alias.info, image.info)) {
+ 			continue;
+ 		}
++		if (!global_alias_sync && !BlockStorageAliasPair(image.info, alias.info)) {
++			continue;
++		}
+ 		aliased = true;
++		if (!global_alias_sync) {
++			image.block_alias_sync = true;
++			m_slot_images[candidate].block_alias_sync = true;
++		}
+ 		if (alias.unpublished_write && alias.SafeToDownload() &&
+ 		    !(image.unpublished_write && image.write_stamp > alias.write_stamp)) {
+ 			writers.push_back(candidate);
+@@ -5834,7 +6094,28 @@ void TextureCache::DescribeImagesIn(uint64_t address, uint64_t size) {
  	std::fflush(stdout);
  }
  
@@ -603,7 +890,7 @@ index f0a8b53..b689971 100644
  	ChurnReason reason("unmap");
  	if (!GuestRange {address, size}.Valid()) {
  		EXIT("TextureCache: invalid unmap range\n");
-@@ -5859,13 +5953,58 @@ void TextureCache::UnmapMemory(uint64_t address, uint64_t size) {
+@@ -5859,13 +6140,58 @@ void TextureCache::UnmapMemory(uint64_t address, uint64_t size) {
  	});
  	m_pending_htile_any.store(!m_pending_htile_fills.empty(), std::memory_order_relaxed);
  	auto images = FindImagesInRegion(address, size, false);
@@ -662,7 +949,7 @@ index f0a8b53..b689971 100644
  }
  
  // KYTY_DEBUG_DUMP_IMAGES=<guest address, hex>[,...] with KYTY_DEBUG_DUMP_IMAGES_FILE=<path>: when
-@@ -6097,6 +6236,15 @@ bool TextureCache::CollectGarbage(bool pressure_only) {
+@@ -6097,6 +6423,15 @@ bool TextureCache::CollectGarbage(bool pressure_only) {
  	const uint64_t   tick = m_gc_tick;
  	if (m_graphics.CanReportMemoryUsage()) {
  		m_total_used_memory = m_graphics.GetDeviceMemoryUsage();
@@ -679,7 +966,7 @@ index f0a8b53..b689971 100644
  	if (m_total_used_memory < (pressure_only ? m_pressure_gc_memory : m_trigger_gc_memory)) {
  		return false;
 diff --git a/src/graphics/host_gpu/renderer/cache/textureCache.h b/src/graphics/host_gpu/renderer/cache/textureCache.h
-index dbaca49..293ce7c 100644
+index dbaca49..09dd61d 100644
 --- a/src/graphics/host_gpu/renderer/cache/textureCache.h
 +++ b/src/graphics/host_gpu/renderer/cache/textureCache.h
 @@ -306,7 +306,9 @@ public:
@@ -701,7 +988,17 @@ index dbaca49..293ce7c 100644
  	[[nodiscard]] ImageId     GetNullImage(const ImageDesc& desc);
  	void                      RegisterImage(ImageId id);
  	void                      UnregisterImage(ImageId id);
-@@ -620,6 +623,8 @@ private:
+@@ -392,6 +395,9 @@ private:
+ 	                                               bool page_overlap) const;
+ 	[[nodiscard]] OverlapResult ResolveOverlap(const ImageInfo& requested, BindingType binding,
+ 	                                           ImageId cached, ImageId merged);
++	// Marks a freshly inserted image and any equal-layout block/raw storage counterpart as an
++	// alias-sync pair (only when the block format could not be created with storage usage).
++	void                        AssociateBlockStorageAliases(ImageId id);
+ 	[[nodiscard]] ImageId       ResolveDepthOverlap(const ImageInfo& requested, BindingType binding,
+ 	                                                ImageId cached);
+ 	[[nodiscard]] ImageId       ExpandImage(const ImageInfo& info, ImageId source);
+@@ -620,6 +626,8 @@ private:
  	uint64_t                                          m_trigger_gc_memory  = 0;
  	uint64_t                                          m_pressure_gc_memory = 1536ull * 1024 * 1024;
  	uint64_t         m_critical_gc_memory     = 3ull * 1024 * 1024 * 1024;
@@ -1030,7 +1327,7 @@ index e72b734..2887d3c 100644
  	// disable FG, clear UI resource, destroy FG context, then destroy FG swapchain context.
  	DestroyFgContextLocked();
 diff --git a/src/graphics/host_gpu/renderer/image/image.cpp b/src/graphics/host_gpu/renderer/image/image.cpp
-index 29fd689..793453b 100644
+index 29fd689..3cc104d 100644
 --- a/src/graphics/host_gpu/renderer/image/image.cpp
 +++ b/src/graphics/host_gpu/renderer/image/image.cpp
 @@ -2,7 +2,6 @@
@@ -1049,7 +1346,7 @@ index 29fd689..793453b 100644
  #include <mutex>
  #include <span>
  #include <unordered_set>
-@@ -184,19 +182,61 @@ std::span<const vk::BufferImageCopy> ClampCopyRegions(const ImageInfo& info, vk:
+@@ -184,19 +182,62 @@ std::span<const vk::BufferImageCopy> ClampCopyRegions(const ImageInfo& info, vk:
  	}
  }
  
@@ -1063,8 +1360,9 @@ index 29fd689..793453b 100644
 +}
 +
 +// Process-wide record of block formats that the device could not create with storage usage. It is
-+// read by ValidateStorageColorView (imageView.h) before a guest storage binding creates a view:
-+// the binding then fails loudly instead of creating an eStorage view on a non-storage image.
++// read by TextureCache::ResolveOverlap (textureCache.cpp), which binds a separate uncompressed
++// raw storage image for the same guest bytes instead of an invalid block-texel storage view, and by
++// ValidateStorageColorView (imageView.h) to warn when that raw-image fallback does not apply.
 +std::mutex                   g_block_storage_mutex;
 +std::unordered_set<uint32_t> g_block_storage_unavailable;
 +
@@ -1114,7 +1412,7 @@ index 29fd689..793453b 100644
  	return flags;
  }
  
-@@ -209,22 +249,14 @@ std::span<const vk::BufferImageCopy> ClampCopyRegions(const ImageInfo& info, vk:
+@@ -209,22 +250,14 @@ std::span<const vk::BufferImageCopy> ClampCopyRegions(const ImageInfo& info, vk:
  	auto usage = vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst;
  	if (info.IsBlock()) {
  		usage |= vk::ImageUsageFlagBits::eSampled;
@@ -1145,7 +1443,7 @@ index 29fd689..793453b 100644
  		}
  		return usage;
  	}
-@@ -258,6 +290,11 @@ void ValidateOptionalRange(GuestRange range, const char* name) {
+@@ -258,6 +291,38 @@ void ValidateOptionalRange(GuestRange range, const char* name) {
  
  } // namespace
  
@@ -1154,10 +1452,46 @@ index 29fd689..793453b 100644
 +	return g_block_storage_unavailable.contains(static_cast<uint32_t>(format));
 +}
 +
++void ReportBlockStorageViewWarning(vk::Format image_format, vk::Format view_format,
++                                   uint32_t swizzle) noexcept {
++	// Once per (image format, view format) pair: the old process-wide one-shot hid the later BC3
++	// hits, and a remaining block-storage view is still an invalid usage of the host image.
++	static std::mutex              mutex;
++	static std::array<uint64_t, 32> warned {};
++	static size_t                  warned_count = 0;
++	const uint64_t key =
++	    (static_cast<uint64_t>(static_cast<uint32_t>(image_format)) << 32u) |
++	    static_cast<uint32_t>(view_format);
++	std::scoped_lock lock(mutex);
++	for (size_t i = 0; i < warned_count; i++) {
++		if (warned[i] == key) {
++			return;
++		}
++	}
++	if (warned_count < warned.size()) {
++		warned[warned_count++] = key;
++	}
++	std::printf("Warning: block-compressed storage image format=%d view=%d swizzle=0x%03x: the host "
++	            "image was created without VK_IMAGE_USAGE_STORAGE_BIT; an eStorage view on it "
++	            "violates VUID-VkImageViewCreateInfo-pNext-02662 and guest writes through it are "
++	            "undefined (raw-image fallback disabled or layout unsupported).\n",
++	            static_cast<int>(image_format), static_cast<int>(view_format), swizzle);
++	std::fflush(stdout);
++}
++
  vk::ImageAspectFlags Image::FullAspectMask(vk::Format format) noexcept {
  	switch (format) {
  		case vk::Format::eD16Unorm:
-@@ -1288,9 +1325,9 @@ Image::Image(GraphicContext& graphics, CommandScheduler& scheduler, const ImageI
+@@ -1273,6 +1338,8 @@ Image::Image(GraphicContext& graphics, CommandScheduler& scheduler, const ImageI
+ 	create.tiling        = vk::ImageTiling::eOptimal;
+ 	create.initialLayout = vk::ImageLayout::eUndefined;
+ 	create.usage         = ImageUsageFlags(graphics, info);
++	storage_unavailable_block =
++	    info.IsBlock() && !static_cast<bool>(create.usage & vk::ImageUsageFlagBits::eStorage);
+ 	create.samples       = vulkan_sample_count(info.samples);
+ 
+ 	vk::ImageFormatProperties properties {};
+@@ -1288,9 +1355,9 @@ Image::Image(GraphicContext& graphics, CommandScheduler& scheduler, const ImageI
  	}
  
  	if (!graphics.CreateImage(create, backing)) {
@@ -1170,27 +1504,50 @@ index 29fd689..793453b 100644
  	}
  	SetVulkanObjectNameF(
  	    graphics.device, backing.image,
+diff --git a/src/graphics/host_gpu/renderer/image/image.h b/src/graphics/host_gpu/renderer/image/image.h
+index e9c13a9..c6c63f9 100644
+--- a/src/graphics/host_gpu/renderer/image/image.h
++++ b/src/graphics/host_gpu/renderer/image/image.h
+@@ -462,6 +462,13 @@ public:
+ 	// the guest-memory buffer, where other images over the same bytes take it from).
+ 	uint64_t         write_stamp        = 0;
+ 	bool             unpublished_write  = false;
++	// A block-compressed image created without storage usage because the device could not expose
++	// storage for its format (set from the ImageUsageFlags probe in Image::Image).
++	bool             storage_unavailable_block = false;
++	// The image is one side of a block-compressed/raw storage alias pair (see
++	// TextureCache::AssociateBlockStorageAliases): its contents must be coordinated through the
++	// guest-memory buffer even while global KYTY_ALIAS_SYNC stays off.
++	bool             block_alias_sync          = false;
+ 	// The image's range generation when it was last found to overlap no other image.
+ 	uint64_t         alone_generation   = 0;
+ 	size_t           lru_id             = 0;
 diff --git a/src/graphics/host_gpu/renderer/image/imageView.h b/src/graphics/host_gpu/renderer/image/imageView.h
-index e618696..76e3e9f 100644
+index e618696..682c47b 100644
 --- a/src/graphics/host_gpu/renderer/image/imageView.h
 +++ b/src/graphics/host_gpu/renderer/image/imageView.h
-@@ -2,6 +2,9 @@
+@@ -2,6 +2,7 @@
  #define EMULATOR_SRC_GRAPHICS_HOST_GPU_RENDERER_IMAGEVIEW_H_
  
  #include "common/assert.h"
 +
-+#include <atomic>
-+#include <cstdio>
  #include "graphics/host_gpu/renderer/image/imageInfo.h"
  #include "graphics/shader/recompiler/ir/ShaderIR.h"
  #include "graphics/shader/shader.h"
-@@ -115,12 +118,25 @@ IsSupportedSampledDepthResource(const ShaderRecompiler::IR::ImageResource& resou
+@@ -115,12 +116,26 @@ IsSupportedSampledDepthResource(const ShaderRecompiler::IR::ImageResource& resou
  	       resource.read && !resource.written && !resource.atomic;
  }
  
 +// Set in image.cpp when a block-compressed host format could not be created with
 +// VK_IMAGE_USAGE_STORAGE_BIT on this device (probed per format at image creation).
 +[[nodiscard]] bool IsBlockFormatStorageUnavailable(vk::Format format) noexcept;
++
++// Warns once per (image format, view format) that a block-compressed storage view has no legal
++// VK_IMAGE_USAGE_STORAGE_BIT on its host image, so the view violates
++// VUID-VkImageViewCreateInfo-pNext-02662 and writes through it are undefined. The texture cache
++// normally redirects such a binding to an uncompressed raw storage image (textureCache.cpp).
++void ReportBlockStorageViewWarning(vk::Format image_format, vk::Format view_format,
++                                   uint32_t swizzle) noexcept;
 +
  inline void ValidateStorageColorView(vk::Format image_format, vk::Format view_format,
                                       uint32_t swizzle) noexcept {
@@ -1199,13 +1556,7 @@ index e618696..76e3e9f 100644
  		UnsupportedColorView("storage", image_format, view_format, swizzle);
  	}
 +	if (IsBlockFormatStorageUnavailable(image_format)) {
-+		static std::atomic<bool> warned {false};
-+		if (!warned.exchange(true, std::memory_order_relaxed)) {
-+			std::printf("Warning: block-compressed storage image format=%d view=%d swizzle=0x%03x "
-+			            "is not storage-capable; guest writes to this view may not render.\n",
-+			            static_cast<int>(image_format), static_cast<int>(view_format), swizzle);
-+			std::fflush(stdout);
-+		}
++		ReportBlockStorageViewWarning(image_format, view_format, swizzle);
 +	}
  }
  
