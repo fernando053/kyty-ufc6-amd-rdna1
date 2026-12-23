@@ -204,3 +204,7 @@ Interpretation (from `docs/INTRO-GAP-NEXT.md` §4 T2):
 
 Unset `KYTY_LABEL_FLUSH_INTERVAL_US` for runtime rollback, or revert the single file
 `SRC/src/common/emulatorConfig.cpp`; no cache or payload migration is involved.
+
+
+## T2 result (2026-12-23)
+- Built candidate and tested `KYTY_LABEL_FLUSH_INTERVAL_US=500` in 260s smoke: GAME SMOKE PASS, 0 errors, log `label-flush-interval: 500 us (KYTY_LABEL_FLUSH_INTERVAL_US)`. Steady intro rows were ~54.6 fps / 3.35 ms gap vs baseline ~56.0 fps / 3.46 ms (gap slightly lower but fps lower), tutorial intervals dropped to ~52-56 vs ~58 baseline. No pass criteria met; reverted the env override experiment and restored the verified BC6H binary. (Optional env support can be re-added if a future test needs it.)
