@@ -295,6 +295,42 @@
           "on": "0000003F"
         }
       ]
+    },
+    {
+      "name": "Skip intro: shorten legal timer (01.004)",
+      "type": "checkbox",
+      "enabled": true,
+      "memory": [
+        {
+          "offset": "0x57305C0",
+          "off": "31c0c3cccccccccccccccccccccccccc",
+          "on": "b801000000c3cccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "Skip intro: short movie (01.004)",
+      "type": "checkbox",
+      "enabled": true,
+      "memory": [
+        {
+          "offset": "0x57305D0",
+          "off": "31c0c3cccccccccccccccccccccccccc",
+          "on": "b801000000c3cccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "Skip intro: allow skip movie (01.004)",
+      "type": "checkbox",
+      "enabled": true,
+      "memory": [
+        {
+          "offset": "0x5730240",
+          "off": "31c0c3cccccccccccccccccccccccccc",
+          "on": "b801000000c3cccccccccccccccccccc"
+        }
+      ]
     }
   ],
   "name": "EA SPORTS UFC 6",

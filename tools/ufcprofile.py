@@ -63,9 +63,9 @@ QUALITY_SCALE_MOD = {
 # Expected SHA-256 of the shipped visual patches (used only when the patch file
 # is not present under the selected root, e.g. creating a profile elsewhere).
 KNOWN_PATCH_SHA256 = {
-    "ufc6-visual-01.004.json": "b24e6a42c9daa3a2a15781f8c8237548ec52446141d2be49bfdb2270a3f9c6ae",
-    "ufc6-visual-01.004.performance.json": "281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db",
-    "ufc6-visual-01.004.quality08.json": "4373597aab34efbbfac79846bf9b83bbecccf06d78620d891ee313553b668746",
+    "ufc6-visual-01.004.json": "7e32cb9094d5baa79d943cc7128c3af3c3187492b966e16ce77d295933c98685",
+    "ufc6-visual-01.004.performance.json": "899f493dfc5dc192875dd783fafbc9c85854f4a7a44f56d22587163655a5dbd2",
+    "ufc6-visual-01.004.quality08.json": "a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a",
 }
 
 # Safe env allowlist, derived from the tuning block in jogar.ps1.
