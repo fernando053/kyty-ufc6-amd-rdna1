@@ -35,3 +35,5 @@ spv_*.spv
 /rdna1/*.dll
 _start_stdout.txt
 Sem t*.png
+
+tmp/
