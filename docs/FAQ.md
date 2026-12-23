@@ -55,7 +55,7 @@ release is specifically for AMD RDNA1 drivers exposing `VK_AMD_shader_explicit_v
 
 **Where is the source?**
 Emulator changes are in `source/kytyps5-ufc6-rdna1.patch` (current 52 files, 2,718 insertions(+),
-209 deletions(-), patched tree `8a79352`; with rebuild notes in `source/README.md`); the Vulkan
+209 deletions(-), patched tree `d10343a`; with rebuild notes in `source/README.md`); the Vulkan
 layer source is in `rdna1/`. The GPL-2.0 license applies to project code; third-party notices are
 in the root files and `fsr/`.
 

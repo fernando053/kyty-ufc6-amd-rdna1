@@ -3,7 +3,7 @@
 ## Final docs sync + current payload (2026-12-23)
 
 - Current verified root payload: `kyty_emulator.exe` = 35,234,816 B, SHA-256
-  `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c` (includes the BC6H
+  `ddc68f3ccaa80ed196237da4c53bec8c7878d9c08043ed21a800903edfb10250` (includes the BC6H
   raw-storage alias fallback); `UFC6-Launcher.exe` = 516,608 B, SHA-256
   `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220` (HDR toggle
   hidden/disabled, `--hdr` stripped, `--selftest` passes). Release ZIP SHA-256
@@ -13,13 +13,13 @@
 - Current visual presets (all restore depth of field, `No depth of field` disabled;
   film grain off; filmic pass/vignette/lens dirt/motion blur restored; High quarter
   shadows + `KYTY_SHADOW_INTERVAL=1`): `ufc6-visual-01.004.json` SHA-256
-  `b24e6a42c9daa3a2a15781f8c8237548ec52446141d2be49bfdb2270a3f9c6ae`,
+  `7e32cb9094d5baa79d943cc7128c3af3c3187492b966e16ce77d295933c98685`,
   `ufc6-visual-01.004.performance.json` `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db`,
-  `ufc6-visual-01.004.quality08.json` `4373597aab34efbbfac79846bf9b83bbecccf06d78620d891ee313553b668746`.
+  `ufc6-visual-01.004.quality08.json` `a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a`.
   Profiles and `tools/ufcprofile.py` hashes match them.
 - `source/kytyps5-ufc6-rdna1.patch` is now 52 files, 2,718 insertions(+), 209
   deletions(-), SHA-256 `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`;
-  `source/README.md` records patched tree `8a79352` (the earlier 50-file / `e6f7b41`
+  `source/README.md` records patched tree `d10343a` (the earlier 50-file / `e6f7b41`
   state is historical).
 - Shader set: 45 `.spv`/`.meta` pairs with feature/subgroup guards; five upgraded
   shaders (`0df40019`, `0e9d8b7f`, `a31f7bf9`, `df673177`, `eaa2e431`); subgroup
