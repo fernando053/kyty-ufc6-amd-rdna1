@@ -175,7 +175,7 @@
     {
       "name": "No depth of field (01.004)",
       "type": "checkbox",
-      "enabled": true,
+      "enabled": false,
       "memory": [
         {
           "off": "418B8E08070000",
