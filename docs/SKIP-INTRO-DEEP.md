@@ -297,3 +297,7 @@ Brightness setup / saved brightness:
   `ui_short_bootflow` bypasses the Brightness page, is untested.
 - Save-data writes performed by the Brightness/Contrast `CONTINUE` action are not verified;
   backup/restore is required until a runtime check proves otherwise.
+
+
+## Runtime test (2026-12-23)
+- Applied the three guest patches (`0x57305C0`, `0x57305D0`, `0x5730240`) via a temp visual JSON and ran with the Cross-only replay. Bootflow was shortened (title 25s, brightness 45s with BRIGHTNESS -0% untouched, cinematic 65s), but at 145s a story cinematic was still playing; the Cross replay did not trigger the in-game SKIP prompt. The patches alone do not skip the opening movie; guest skip handler/input mapping remains required.
