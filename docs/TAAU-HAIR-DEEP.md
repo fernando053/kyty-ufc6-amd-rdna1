@@ -575,3 +575,7 @@ from `jogar.ps1:195-300`. Keep `KYTY_REPLACE_PORTABLE_V2` unset (schema v1).
   shallow validate.
 - `f3bbb.comp` and the attenuated 5429 source exist only in `%TEMP%`; lab still has the
   unattenuated source. Save them to `<lab>/study16` before relying on reproducibility.
+
+
+## Runtime adoption (2026-12-24)
+- `taa_alpha_14` adopted in shipped 37eda09a after smoke: loaded iface 46991d19, 0 Error/Fatal, clean fight screenshots; intended less smear/ghost with faster temporal response.

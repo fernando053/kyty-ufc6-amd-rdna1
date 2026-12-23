@@ -513,3 +513,7 @@ Pass criteria (all must hold to promote):
   `ks1` must stay blocked until dumped.
 - `0df40019` AMD RX 5700 XT per-shader ms is not recorded anywhere in the repo; cost estimates
   above are relative and derived from static instruction/gather counts.
+
+
+## Runtime adoption (2026-12-24)
+- `v_pcf2x` adopted in shipped 0df40019 after smoke: loaded iface c7669257 subgroup 64, 0 Error/Fatal, clean fight screenshots; doubles PCF gathers for smoother shadow edges.
