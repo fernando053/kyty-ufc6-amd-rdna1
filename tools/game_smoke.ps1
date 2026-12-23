@@ -1,6 +1,6 @@
 param(
     [string]$Game = '',
-    [ValidateSet('0.5','0.7','0.8')][string]$Quality = '0.7',
+    [ValidateSet('0.5','0.7','0.8','0.9','1.0')][string]$Quality = '0.7',
     [string]$Replay = '',
     [int]$DurationSeconds = 60,
     [int]$StartDelaySeconds = 15,
@@ -73,6 +73,10 @@ $visualPatchRel = if ($Quality -eq '0.5') {
     'ufc6-visual-01.004.performance.json'
 } elseif ($Quality -eq '0.8') {
     'ufc6-visual-01.004.quality08.json'
+} elseif ($Quality -eq '0.9') {
+    'ufc6-visual-01.004.quality09.json'
+} elseif ($Quality -eq '1.0') {
+    'ufc6-visual-01.004.quality10.json'
 } else {
     'ufc6-visual-01.004.json'
 }

@@ -7,6 +7,7 @@ rem Usage / Uso:
 rem   Iniciar-UFC6-AMD.cmd
 rem   Iniciar-UFC6-AMD.cmd 0.7
 rem   Iniciar-UFC6-AMD.cmd 0.5 "D:\Games\PPSA23566-app0"
+rem   Iniciar-UFC6-AMD.cmd 0.8|0.9|1.0  (experimental presets)
 rem   Iniciar-UFC6-AMD.cmd -Quality 0.5 -Game "D:\Games\PPSA23566-app0"
 rem   Iniciar-UFC6-AMD.cmd "D:\Games\PPSA23566-app0" -DryRun
 rem   Iniciar-UFC6-AMD.cmd -Help
@@ -46,6 +47,12 @@ if /I "%~1"=="0.7" goto q07
 if /I "%~1"=="7" goto q07
 if /I "%~1"=="0.5" goto q05
 if /I "%~1"=="5" goto q05
+if /I "%~1"=="0.8" goto q08
+if /I "%~1"=="8" goto q08
+if /I "%~1"=="0.9" goto q09
+if /I "%~1"=="9" goto q09
+if /I "%~1"=="1.0" goto q10
+if /I "%~1"=="10" goto q10
 set "ARG1=%~1"
 if "%ARG1:~0,1%"=="-" goto collect_extra
 if "%ARG1:~0,1%"=="/" goto collect_extra
@@ -66,6 +73,21 @@ set "QUALITY=0.5"
 shift
 goto parse
 
+:q08
+set "QUALITY=0.8"
+shift
+goto parse
+
+:q09
+set "QUALITY=0.9"
+shift
+goto parse
+
+:q10
+set "QUALITY=1.0"
+shift
+goto parse
+
 :opt_quality
 if "%~2"=="" goto missing_quality
 set "QVAL=%~2"
@@ -73,12 +95,27 @@ if /I "%QVAL%"=="0.7" goto opt_quality_07
 if /I "%QVAL%"=="7" goto opt_quality_07
 if /I "%QVAL%"=="0.5" goto opt_quality_05
 if /I "%QVAL%"=="5" goto opt_quality_05
+if /I "%QVAL%"=="0.8" goto opt_quality_08
+if /I "%QVAL%"=="8" goto opt_quality_08
+if /I "%QVAL%"=="0.9" goto opt_quality_09
+if /I "%QVAL%"=="9" goto opt_quality_09
+if /I "%QVAL%"=="1.0" goto opt_quality_10
+if /I "%QVAL%"=="10" goto opt_quality_10
 goto bad_quality
 :opt_quality_07
 set "QUALITY=0.7"
 goto opt_quality_done
 :opt_quality_05
 set "QUALITY=0.5"
+goto opt_quality_done
+:opt_quality_08
+set "QUALITY=0.8"
+goto opt_quality_done
+:opt_quality_09
+set "QUALITY=0.9"
+goto opt_quality_done
+:opt_quality_10
+set "QUALITY=1.0"
 :opt_quality_done
 shift
 shift
@@ -112,7 +149,7 @@ if defined DRYRUN (
 )
 goto ask_quality
 
-rem --- (2b) Simple quality choice when no 0.7/0.5 argument was given ----------
+rem --- (2b) Simple quality choice when no explicit quality argument was given ---
 :ask_quality
 echo.
 echo  UFC 6 - KytyPS5 AMD RDNA1
@@ -122,6 +159,8 @@ echo  Escolhe a qualidade / Choose quality:
 echo.
 echo    [1] 0.7  Nitida, padrao / sharper, default  - about 59-60 fps in fights (FORCE=1)
 echo    [2] 0.5  Mais rapida, imagem mais suave / faster, softer image
+echo.
+echo  0.8 / 0.9 / 1.0: usa -Quality 0.8, 0.9 ou 1.0 ou o launcher / use -Quality or the launcher
 echo.
 set "CHOICE="
 set /p "CHOICE=Opcao / Choice [Enter = 1]: "
@@ -142,6 +181,9 @@ set "DRYRUN_ARG="
 if defined DRYRUN set "DRYRUN_ARG=-DryRun"
 set "PRESET=ufc6-visual-01.004.json"
 if "%QUALITY%"=="0.5" set "PRESET=ufc6-visual-01.004.performance.json"
+if "%QUALITY%"=="0.8" set "PRESET=ufc6-visual-01.004.quality08.json"
+if "%QUALITY%"=="0.9" set "PRESET=ufc6-visual-01.004.quality09.json"
+if "%QUALITY%"=="1.0" set "PRESET=ufc6-visual-01.004.quality10.json"
 echo.
 echo  A iniciar / Starting with quality %QUALITY% (preset %PRESET%)
 if defined GAME echo  Pasta do jogo / Game folder: "%GAME%"
@@ -185,6 +227,9 @@ echo.
 echo  Opcoes / Options:
 echo    0.7, 7, -Quality 0.7   nitida, padrao / sharper, default
 echo    0.5, 5, -Quality 0.5   mais rapida, imagem mais suave / faster, softer image
+echo    0.8, 8, -Quality 0.8   sharp, experimental / experimental (1536x864)
+echo    0.9, 9, -Quality 0.9   ultra, experimental / experimental (1728x972)
+echo    1.0, -Quality 1.0      nativo 1080p, experimental / native, experimental
 echo    -Game ^<pasta^>          pasta do jogo com eboot.bin / game folder with eboot.bin
 echo    -DryRun                mostra caminhos e comando sem arrancar / print paths and command, do not launch
 echo    -ForceClose            fecha apenas um kyty_emulator.exe antigo / close only a stale kyty_emulator.exe
@@ -198,12 +243,12 @@ goto :eof
 
 :missing_quality
 echo.
-echo  [ERRO] Falta o valor de -Quality (0.7 ou 0.5). / Missing value for -Quality (0.7 or 0.5).
+echo  [ERRO] Falta o valor de -Quality (0.5, 0.7, 0.8, 0.9 ou 1.0). / Missing value for -Quality (0.5, 0.7, 0.8, 0.9 or 1.0).
 goto usage_error
 
 :bad_quality
 echo.
-echo  [ERRO] Qualidade invalida: "%QVAL%". Usa 0.7 ou 0.5. / Invalid quality: "%QVAL%". Use 0.7 or 0.5.
+echo  [ERRO] Qualidade invalida: "%QVAL%". Usa 0.5, 0.7, 0.8, 0.9 ou 1.0. / Invalid quality: "%QVAL%". Use 0.5, 0.7, 0.8, 0.9 or 1.0.
 goto usage_error
 
 :missing_game

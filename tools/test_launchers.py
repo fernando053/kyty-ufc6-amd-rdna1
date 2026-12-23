@@ -67,12 +67,25 @@ SCRIPT_NAMES = ("jogar.ps1", "precarregar-cache.ps1", "Iniciar-UFC6-AMD.cmd")
 VISUAL_NAMES = (
     "ufc6-visual-01.004.json",
     "ufc6-visual-01.004.performance.json",
+    "ufc6-visual-01.004.quality08.json",
+    "ufc6-visual-01.004.quality09.json",
+    "ufc6-visual-01.004.quality10.json",
 )
 DEFAULT_PRESET = "ufc6-visual-01.004.json"
 PERF_PRESET = "ufc6-visual-01.004.performance.json"
-PROFILE_NAMES = ("default-07.ufcprofile.json", "fast-05.ufcprofile.json")
+Q08_PRESET = "ufc6-visual-01.004.quality08.json"
+Q09_PRESET = "ufc6-visual-01.004.quality09.json"
+Q10_PRESET = "ufc6-visual-01.004.quality10.json"
+PROFILE_NAMES = (
+    "default-07.ufcprofile.json",
+    "fast-05.ufcprofile.json",
+    "quality-09.ufcprofile.json",
+    "quality-10.ufcprofile.json",
+)
 DEFAULT_PROFILE = "default-07.ufcprofile.json"
 FAST_PROFILE = "fast-05.ufcprofile.json"
+Q09_PROFILE = "quality-09.ufcprofile.json"
+Q10_PROFILE = "quality-10.ufcprofile.json"
 PROFILE_ENV_COUNT = 75
 
 # Harmless stand-in for jogar.ps1 used only to exercise the .cmd argument /
@@ -337,12 +350,36 @@ def test_jogar_dryrun_quality_05_selects_performance(tmp):
     assert_no_logs(root)
 
 
-def test_jogar_invalid_quality_rejected(tmp):
+def test_jogar_dryrun_quality_09_selects_quality09(tmp):
     root = Path(tmp)
     game = build_stub_tree(root)
     rc, out = run_ps_script(
         root / "jogar.ps1",
         ["-Quality", "0.9", "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 0, f"expected dry-run exit 0, got {rc}\n{out}")
+    assert_dryrun_preset(out, "0.9", Q09_PRESET, DEFAULT_PRESET)
+    assert_no_logs(root)
+
+
+def test_jogar_dryrun_quality_10_selects_quality10(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    rc, out = run_ps_script(
+        root / "jogar.ps1",
+        ["-Quality", "1.0", "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 0, f"expected dry-run exit 0, got {rc}\n{out}")
+    assert_dryrun_preset(out, "1.0", Q10_PRESET, DEFAULT_PRESET)
+    assert_no_logs(root)
+
+
+def test_jogar_invalid_quality_rejected(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    rc, out = run_ps_script(
+        root / "jogar.ps1",
+        ["-Quality", "0.6", "-Game", str(game), "-DryRun"],
     )
     assert_true(rc != 0, f"expected nonzero exit for invalid quality, got 0\n{out}")
     assert_not_in(out, "DRY RUN")
@@ -404,6 +441,34 @@ def test_jogar_dryrun_profile_fast_05(tmp):
     assert_true(rc == 0, f"expected profile dry-run exit 0, got {rc}\n{out}")
     assert_dryrun_preset(out, "0.5", PERF_PRESET, DEFAULT_PRESET)
     assert_profile_dryrun(out, FAST_PROFILE, "0.5", PERF_PRESET, PROFILE_ENV_COUNT)
+    assert_no_logs(root)
+
+
+def test_jogar_dryrun_profile_quality_09(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    profile = root / "profiles" / Q09_PROFILE
+    rc, out = run_ps_script(
+        root / "jogar.ps1",
+        ["-Profile", str(profile), "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 0, f"expected profile dry-run exit 0, got {rc}\n{out}")
+    assert_dryrun_preset(out, "0.9", Q09_PRESET, DEFAULT_PRESET)
+    assert_profile_dryrun(out, Q09_PROFILE, "0.9", Q09_PRESET, PROFILE_ENV_COUNT)
+    assert_no_logs(root)
+
+
+def test_jogar_dryrun_profile_quality_10(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    profile = root / "profiles" / Q10_PROFILE
+    rc, out = run_ps_script(
+        root / "jogar.ps1",
+        ["-Profile", str(profile), "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 0, f"expected profile dry-run exit 0, got {rc}\n{out}")
+    assert_dryrun_preset(out, "1.0", Q10_PRESET, DEFAULT_PRESET)
+    assert_profile_dryrun(out, Q10_PROFILE, "1.0", Q10_PRESET, PROFILE_ENV_COUNT)
     assert_no_logs(root)
 
 
@@ -547,6 +612,25 @@ def test_precarregar_dryrun_quality_05_preset(tmp):
     assert_no_logs(root)
 
 
+def test_precarregar_dryrun_quality_10_preset(tmp):
+    root = Path(tmp)
+    game = build_stub_tree(root)
+    rc, out = run_ps_script(
+        root / "precarregar-cache.ps1",
+        ["-Quality", "1.0", "-Game", str(game), "-DryRun"],
+    )
+    assert_true(rc == 0, f"expected dry-run exit 0, got {rc}\n{out}")
+    assert_in(out, "DRY RUN: game=")
+    assert_in(out, "qualidade=1.0")
+    assert_in(out, Q10_PRESET)
+    assert_not_in(out, DEFAULT_PRESET)
+    assert_regex(
+        out,
+        r"--game-patch\s+\"?[^\r\n]*" + re.escape(Q10_PRESET.lower()),
+    )
+    assert_no_logs(root)
+
+
 def test_precarregar_dryrun_profile_fast_05(tmp):
     root = Path(tmp)
     game = build_stub_tree(root)
@@ -652,6 +736,19 @@ def test_cmd_passthrough_quality_alias_7(tmp):
     assert_no_logs(root)
 
 
+def test_cmd_passthrough_quality_09_and_10(tmp):
+    for token, quality, preset in (("0.9", "0.9", Q09_PRESET), ("1.0", "1.0", Q10_PRESET)):
+        root = Path(tmp) / ("case-" + token)
+        game = build_stub_tree(root)
+        rc, out = run_cmd_script(
+            root / "Iniciar-UFC6-AMD.cmd", [token, str(game), "-DryRun"]
+        )
+        assert_true(rc == 0, f"expected cmd wrapper exit 0 for {token}, got {rc}\n{out}")
+        assert_in(out, f"Starting with quality {quality}")
+        assert_dryrun_preset(out, quality, preset, DEFAULT_PRESET)
+        assert_no_logs(root)
+
+
 def test_cmd_named_options_dryrun_05(tmp):
     root = Path(tmp)
     game = build_stub_tree(root)
@@ -681,7 +778,7 @@ def test_cmd_dryrun_without_quality_defaults_07_no_prompt(tmp):
 def test_cmd_invalid_quality_option_rejected(tmp):
     root = build_cmd_stub_tree(tmp)
     rc, out = run_cmd_script(
-        root / "Iniciar-UFC6-AMD.cmd", ["-Quality", "0.9"]
+        root / "Iniciar-UFC6-AMD.cmd", ["-Quality", "0.6"]
     )
     assert_true(rc == 1, f"expected exit 1 for invalid quality, got {rc}\n{out}")
     assert_in(out, "Invalid quality")
@@ -774,6 +871,8 @@ def test_static_quality_json_mapping():
     for text in (jogar, pre):
         assert_in(text, PERF_PRESET)
         assert_in(text, DEFAULT_PRESET)
+        assert_in(text, Q09_PRESET)
+        assert_in(text, Q10_PRESET)
         assert_in(text, "$Quality -eq '0.5'")
     for name in VISUAL_NAMES + (
         "ufc6-perf-01.004.json",
@@ -799,10 +898,14 @@ RUNTIME_TESTS = (
         "jogar_dryrun_quality_05_selects_performance",
         test_jogar_dryrun_quality_05_selects_performance,
     ),
+    ("jogar_dryrun_quality_09_selects_quality09", test_jogar_dryrun_quality_09_selects_quality09),
+    ("jogar_dryrun_quality_10_selects_quality10", test_jogar_dryrun_quality_10_selects_quality10),
     ("jogar_invalid_quality_rejected", test_jogar_invalid_quality_rejected),
     ("jogar_missing_visual_patch_error", test_jogar_missing_visual_patch_error),
     ("jogar_dryrun_profile_default_07", test_jogar_dryrun_profile_default_07),
     ("jogar_dryrun_profile_fast_05", test_jogar_dryrun_profile_fast_05),
+    ("jogar_dryrun_profile_quality_09", test_jogar_dryrun_profile_quality_09),
+    ("jogar_dryrun_profile_quality_10", test_jogar_dryrun_profile_quality_10),
     ("jogar_profile_missing_file_rejected", test_jogar_profile_missing_file_rejected),
     ("jogar_profile_tampered_env_key_rejected", test_jogar_profile_tampered_env_key_rejected),
     ("jogar_profile_tampered_patch_hash_rejected", test_jogar_profile_tampered_patch_hash_rejected),
@@ -812,6 +915,7 @@ RUNTIME_TESTS = (
     ("precarregar_game_without_eboot_error", test_precarregar_game_without_eboot_error),
     ("precarregar_dryrun_default_preset", test_precarregar_dryrun_default_preset),
     ("precarregar_dryrun_quality_05_preset", test_precarregar_dryrun_quality_05_preset),
+    ("precarregar_dryrun_quality_10_preset", test_precarregar_dryrun_quality_10_preset),
     ("precarregar_dryrun_profile_fast_05", test_precarregar_dryrun_profile_fast_05),
     ("precarregar_profile_invalid_rejected", test_precarregar_profile_invalid_rejected),
     ("precarregar_profile_missing_file_rejected", test_precarregar_profile_missing_file_rejected),
@@ -819,6 +923,7 @@ RUNTIME_TESTS = (
     ("cmd_missing_runtime_message", test_cmd_missing_runtime_message),
     ("cmd_passthrough_quality_05", test_cmd_passthrough_quality_05),
     ("cmd_passthrough_quality_alias_7", test_cmd_passthrough_quality_alias_7),
+    ("cmd_passthrough_quality_09_and_10", test_cmd_passthrough_quality_09_and_10),
     ("cmd_named_options_dryrun_05", test_cmd_named_options_dryrun_05),
     (
         "cmd_dryrun_without_quality_defaults_07_no_prompt",

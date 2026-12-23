@@ -16,7 +16,7 @@ Um perfil da comunidade e um ficheiro **JSON de dados** (nunca codigo) que descr
 configuracao reproduzivel para UFC 6 no KytyPS5 (AMD RDNA1, jogo `01.004.000`):
 
 - metadados (nome, autor opcional, descricao, GPU alvo, versao do jogo, data, licenca);
-- qualidade de render (`0.5`, `0.7` ou `0.8`) e o patch visual correspondente;
+- qualidade de render (`0.5`, `0.7`, `0.8`, `0.9` ou `1.0`) e o patch visual correspondente;
 - overrides de ambiente **apenas** de uma allowlist segura de chaves `KYTY_*`;
 - hashes SHA-256 esperados dos ficheiros de patch (`patch_files`, opcional mas recomendado).
 
@@ -26,9 +26,11 @@ Exemplos no repositorio:
   (`ufc6-visual-01.004.json`).
 - `profiles/fast-05.ufcprofile.json` — corresponde ao preset 0.5 do `jogar.ps1`
   (`ufc6-visual-01.004.performance.json`).
+- `profiles/quality-09.ufcprofile.json` — preset experimental 0.9 (`ufc6-visual-01.004.quality09.json`).
+- `profiles/quality-10.ufcprofile.json` — preset experimental 1.0 nativo (`ufc6-visual-01.004.quality10.json`).
 
 O `0.8` experimental (`ufc6-visual-01.004.quality08.json`) pode ser gerado com
-`create --quality 0.8`.
+`create --quality 0.8`; os presets 0.9/1.0 tambem com `create --quality 0.9|1.0`.
 
 ### 2. Esquema `ufcprofile/v1`
 
@@ -53,15 +55,17 @@ O `0.8` experimental (`ufc6-visual-01.004.quality08.json`) pode ser gerado com
     "KYTY_PRO_SKIP_SHADERS": "939730bf775eaf46,4136896e866848ff"
   },
   "patch_files": {
-    "ufc6-visual-01.004.json": "04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b"
+    "ufc6-visual-01.004.json": "7e32cb9094d5baa79d943cc7128c3af3c3187492b966e16ce77d295933c98685"
   }
 }
 ```
 
-Hashes atuais dos patches visuais (2026-12-23, todos com DOF restaurado):
-`ufc6-visual-01.004.json` `04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b`,
-`ufc6-visual-01.004.performance.json` `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db`,
-`ufc6-visual-01.004.quality08.json` `878528612d097345037db873248f08db38027556216e8b26f373fa4a993e0806`.
+Hashes atuais dos patches visuais (2026-12-23, todos com DOF restaurado, full shadows e skip-intro):
+`ufc6-visual-01.004.json` `7e32cb9094d5baa79d943cc7128c3af3c3187492b966e16ce77d295933c98685`,
+`ufc6-visual-01.004.performance.json` `899f493dfc5dc192875dd783fafbc9c85854f4a7a44f56d22587163655a5dbd2`,
+`ufc6-visual-01.004.quality08.json` `a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a`,
+`ufc6-visual-01.004.quality09.json` `ec65b311aad3322da4588c83a1376fdf09da19f1a1fd19f3c14f1b95f32c372a`,
+`ufc6-visual-01.004.quality10.json` `f69542507081ddd47dfe88d31b588e92c0349578c81146419aa42477454d2a2e`.
 
 | Campo | Obrigatorio | Regras |
 | --- | --- | --- |
@@ -73,7 +77,7 @@ Hashes atuais dos patches visuais (2026-12-23, todos com DOF restaurado):
 | `metadata.game_version` | sim | exatamente `"01.004.000"` |
 | `metadata.created` | sim | data `YYYY-MM-DD` valida |
 | `metadata.license` | sim | texto ate 64 caracteres (por exemplo `GPL-2.0-or-later` ou `MIT`) |
-| `render.quality` | sim | numero `0.5`, `0.7` ou `0.8` |
+| `render.quality` | sim | numero `0.5`, `0.7`, `0.8`, `0.9` ou `1.0` |
 | `render.visual_patch` | sim | nome simples `.json` (sem pastas, drive, `\` ou `..`) |
 | `env` | nao (objeto vazio) | chaves da allowlist segura; valores string |
 | `patch_files` | nao (objeto vazio) | caminho relativo seguro -> SHA-256 (64 hex) |
@@ -89,14 +93,16 @@ Todos os textos sao verificados contra caracteres de controlo e caminhos pessoai
 | `0.5` | `ufc6-visual-01.004.performance.json` | `Render scale constant 0.5 (performance)` / `0000003F` |
 | `0.7` | `ufc6-visual-01.004.json` | `Render scale constant 0.7` / `3333333F` |
 | `0.8` | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` / `CDCC4C3F` (pode estar desligado, como no `jogar.ps1`) |
+| `0.9` | `ufc6-visual-01.004.quality09.json` | `Render scale constant 0.9 (experimental)` / `6666663F` (tem de estar ligado) |
+| `1.0` | `ufc6-visual-01.004.quality10.json` | `Render scale constant 1.0 (native 1080p)` / `0000803F` (tem de estar ligado) |
 
-- Os tres nomes oficiais tem de corresponder a qualidade indicada (um perfil `0.7` com o patch
+- Os cinco nomes oficiais tem de corresponder a qualidade indicada (um perfil `0.7` com o patch
   `performance` e rejeitado).
 - Um `visual_patch` personalizado e aceite desde que seja um nome simples `.json` e esteja
   listado em `patch_files` com o SHA-256 esperado.
 - Nota: com `-Profile <ficheiro>`, o `jogar.ps1`/`precarregar-cache.ps1` usam a qualidade e o
   `visual_patch` do perfil (validado com `validate --check-files`); sem `-Profile` escolhem o
-  patch apenas por `-Quality` (0.5/0.7/0.8). Um `visual_patch` personalizado so e usado via
+  patch apenas por `-Quality` (0.5/0.7/0.8/0.9/1.0). Um `visual_patch` personalizado so e usado via
   `-Profile` quando listado em `patch_files` com o SHA-256 esperado.
 
 ### 3. Allowlist de ambiente e modelo de seguranca
@@ -219,8 +225,8 @@ O `jogar.ps1` e o `precarregar-cache.ps1` aceitam `-Profile <ficheiro>` (o `joga
   `KYTY_DEBUG_SKIP_SHADERS` nao existe;
 - `-DryRun` mostra o caminho do perfil, a qualidade, o patch e o numero de overrides `env`.
 
-Regra de conflito: o perfil define a qualidade, por isso `-Profile` com `-Quality 0.5` ou
-`-Quality 0.8` e rejeitado (codigo 1). `-Quality 0.7` (valor por defeito, tambem passado por
+Regra de conflito: o perfil define a qualidade, por isso `-Profile` com `-Quality 0.5`, `0.8`,
+`0.9` ou `1.0` e rejeitado (codigo 1). `-Quality 0.7` (valor por defeito, tambem passado por
 wrappers como o `Iniciar-UFC6-AMD.cmd`) e aceite e o perfil prevalece. Sem `-Profile` o
 comportamento e identico ao anterior.
 
@@ -259,7 +265,8 @@ repositorio); `--no-verify-files` salta essa verificacao (com aviso implicito no
     SHA-256 coincide (erro se falhar);
   - o `render.visual_patch`: existe, tem JSON valido, `id` esperado (`PPSA23566`, aviso se
     diferente), o mod de render scale da qualidade esta presente/ativo e o valor `on`
-    coincide (`0000003F`/`3333333F`/`CDCC4C3F`); nos patches oficiais a ausencia do mod e erro.
+    coincide (`0000003F`/`3333333F`/`CDCC4C3F`/`6666663F`/`0000803F`); nos patches oficiais a
+    ausencia do mod e erro.
 - Para partilhar um perfil, calcula o hash do ficheiro e divulga-o (por exemplo
   `Get-FileHash -Algorithm SHA256 profiles\default-07.ufcprofile.json` no PowerShell ou
   `sha256sum profiles/default-07.ufcprofile.json`). O `validate` tambem o mostra.
@@ -278,7 +285,7 @@ Formato JSONL: um objeto JSON por linha (linhas vazias ignoradas). Esquema:
 | `profile` | sim | nome de perfil valido (`[A-Za-z0-9][A-Za-z0-9._-]{0,63}`) |
 | `median_fps` | sim | numero finito em `(0, 1000]` |
 | `p95_ms` | nao / pode ser `null` | numero finito em `(0, 1000]` |
-| `quality` | nao | `0.5`, `0.7` ou `0.8` |
+| `quality` | nao | `0.5`, `0.7`, `0.8`, `0.9` ou `1.0` |
 | `gpu`, `driver`, `route`, `notes` | nao | texto; caminhos pessoais sao redigidos para `<user>` |
 | `game_version` | nao | texto curto |
 
@@ -336,7 +343,7 @@ A community profile is a **data-only JSON file** (never code) describing a repro
 configuration for UFC 6 on KytyPS5 (AMD RDNA1, game `01.004.000`):
 
 - metadata (name, optional author, description, target GPU, game version, date, license);
-- render quality (`0.5`, `0.7` or `0.8`) and the matching visual patch;
+- render quality (`0.5`, `0.7`, `0.8`, `0.9` or `1.0`) and the matching visual patch;
 - environment overrides restricted to a **safe allowlist** of `KYTY_*` keys;
 - expected SHA-256 hashes of patch files (`patch_files`, optional but recommended).
 
@@ -346,9 +353,11 @@ Samples in this repository:
   (`ufc6-visual-01.004.json`).
 - `profiles/fast-05.ufcprofile.json` — matches the 0.5 preset in `jogar.ps1`
   (`ufc6-visual-01.004.performance.json`).
+- `profiles/quality-09.ufcprofile.json` — experimental 0.9 preset (`ufc6-visual-01.004.quality09.json`).
+- `profiles/quality-10.ufcprofile.json` — experimental 1.0 native preset (`ufc6-visual-01.004.quality10.json`).
 
 The experimental `0.8` preset (`ufc6-visual-01.004.quality08.json`) can be generated with
-`create --quality 0.8`.
+`create --quality 0.8`; the 0.9/1.0 presets with `create --quality 0.9|1.0`.
 
 ### 2. `ufcprofile/v1` schema
 
@@ -364,7 +373,7 @@ The JSON example in section 2 above applies. Field rules:
 | `metadata.game_version` | yes | exactly `"01.004.000"` |
 | `metadata.created` | yes | valid `YYYY-MM-DD` date |
 | `metadata.license` | yes | text up to 64 characters (e.g. `GPL-2.0-or-later` or `MIT`) |
-| `render.quality` | yes | number `0.5`, `0.7` or `0.8` |
+| `render.quality` | yes | number `0.5`, `0.7`, `0.8`, `0.9` or `1.0` |
 | `render.visual_patch` | yes | plain `.json` filename (no folders, drive, `\` or `..`) |
 | `env` | no (empty object) | safe allowlist keys; string values |
 | `patch_files` | no (empty object) | safe relative path -> SHA-256 (64 hex) |
@@ -379,14 +388,16 @@ control characters and personal paths (`C:\Users\...`, `/home/...`, `/Users/...`
 | `0.5` | `ufc6-visual-01.004.performance.json` | `Render scale constant 0.5 (performance)` / `0000003F` |
 | `0.7` | `ufc6-visual-01.004.json` | `Render scale constant 0.7` / `3333333F` |
 | `0.8` | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` / `CDCC4C3F` (may be disabled, as in `jogar.ps1`) |
+| `0.9` | `ufc6-visual-01.004.quality09.json` | `Render scale constant 0.9 (experimental)` / `6666663F` (must be enabled) |
+| `1.0` | `ufc6-visual-01.004.quality10.json` | `Render scale constant 1.0 (native 1080p)` / `0000803F` (must be enabled) |
 
-- The three shipped names must match the selected quality (a `0.7` profile pointing at the
+- The five shipped names must match the selected quality (a `0.7` profile pointing at the
   `performance` patch is rejected).
 - A custom `visual_patch` is accepted if it is a plain `.json` filename and is listed in
   `patch_files` with its expected SHA-256.
 - Note: with `-Profile <file>`, `jogar.ps1`/`precarregar-cache.ps1` use the profile's quality
   and `visual_patch` (checked by `validate --check-files`); without `-Profile` they pick the
-  patch only from `-Quality` (0.5/0.7/0.8). A custom `visual_patch` is only used via `-Profile`
+  patch only from `-Quality` (0.5/0.7/0.8/0.9/1.0). A custom `visual_patch` is only used via `-Profile`
   when listed in `patch_files` with the expected SHA-256.
 
 ### 3. Environment allowlist and security model
@@ -505,8 +516,8 @@ Exit codes: `0` ok; `1` invalid profile or results; `2` usage, read or write err
   `KYTY_PRO_SKIP_SHADERS` is only the approved pair and `KYTY_DEBUG_SKIP_SHADERS` is absent;
 - `-DryRun` shows the profile path, quality, patch and number of `env` overrides.
 
-Conflict rule: the profile sets the quality, so `-Profile` combined with `-Quality 0.5` or
-`-Quality 0.8` is rejected (exit code 1). `-Quality 0.7` (the default, also passed by wrappers
+Conflict rule: the profile sets the quality, so `-Profile` combined with `-Quality 0.5`, `0.8`,
+`0.9` or `1.0` is rejected (exit code 1). `-Quality 0.7` (the default, also passed by wrappers
 such as `Iniciar-UFC6-AMD.cmd`) is accepted and the profile wins. Without `-Profile` behaviour
 is unchanged.
 
@@ -543,7 +554,8 @@ read a profile when given `-Profile <file>` (they validate it via
     and the SHA-256 matches (error on mismatch);
   - `render.visual_patch`: exists, valid JSON, expected `id` (`PPSA23566`, warning otherwise),
     the render-scale mod for the quality is present/enabled and its `on` value matches
-    (`0000003F`/`3333333F`/`CDCC4C3F`); for shipped patches a missing mod is an error.
+    (`0000003F`/`3333333F`/`CDCC4C3F`/`6666663F`/`0000803F`); for shipped patches a missing mod
+    is an error.
 - When sharing a profile, compute and publish the file hash (e.g.
   `Get-FileHash -Algorithm SHA256 profiles\default-07.ufcprofile.json` in PowerShell or
   `sha256sum profiles/default-07.ufcprofile.json`). `validate` also prints it.
@@ -551,9 +563,11 @@ read a profile when given `-Profile <file>` (they validate it via
   only used when the patch file is absent under the root during `create`. If a shipped patch
   changes in a release, recompute with `create`/`validate --check-files` and refresh the
   profile. Current values (2026-12-23, all presets with DOF restored):
-  `ufc6-visual-01.004.json` `04aaa1775f8bbe34f0a551e43514dea14d3dab7bc61287abe96fa98eb9c7183b`,
-  `ufc6-visual-01.004.performance.json` `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db`,
-  `ufc6-visual-01.004.quality08.json` `878528612d097345037db873248f08db38027556216e8b26f373fa4a993e0806`.
+  `ufc6-visual-01.004.json` `7e32cb9094d5baa79d943cc7128c3af3c3187492b966e16ce77d295933c98685`,
+  `ufc6-visual-01.004.performance.json` `899f493dfc5dc192875dd783fafbc9c85854f4a7a44f56d22587163655a5dbd2`,
+  `ufc6-visual-01.004.quality08.json` `a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a`,
+  `ufc6-visual-01.004.quality09.json` `ec65b311aad3322da4588c83a1376fdf09da19f1a1fd19f3c14f1b95f32c372a`,
+  `ufc6-visual-01.004.quality10.json` `f69542507081ddd47dfe88d31b588e92c0349578c81146419aa42477454d2a2e`.
 
 ### 6. Leaderboard (`leaderboard --input results.jsonl`)
 
@@ -565,7 +579,7 @@ JSONL format: one JSON object per line (blank lines ignored). Schema:
 | `profile` | yes | valid profile name (`[A-Za-z0-9][A-Za-z0-9._-]{0,63}`) |
 | `median_fps` | yes | finite number in `(0, 1000]` |
 | `p95_ms` | no / may be `null` | finite number in `(0, 1000]` |
-| `quality` | no | `0.5`, `0.7` or `0.8` |
+| `quality` | no | `0.5`, `0.7`, `0.8`, `0.9` or `1.0` |
 | `gpu`, `driver`, `route`, `notes` | no | text; personal paths are redacted to `<user>` |
 | `game_version` | no | short text |
 

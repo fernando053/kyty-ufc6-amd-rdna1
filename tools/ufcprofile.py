@@ -8,7 +8,7 @@ single output file explicitly requested by ``create --out FILE``.
 Usage:
   python tools/ufcprofile.py validate FILE [--root DIR] [--check-files]
                                            [--allow-experimental] [--json]
-  python tools/ufcprofile.py create --name NAME --quality 0.5|0.7|0.8
+  python tools/ufcprofile.py create --name NAME --quality 0.5|0.7|0.8|0.9|1.0
                                     --out FILE [--author TEXT]
                                     [--description TEXT] [--target-gpu TEXT]
                                     [--license TEXT] [--created YYYY-MM-DD]
@@ -50,6 +50,8 @@ QUALITY_VISUAL_PATCH = {
     0.5: "ufc6-visual-01.004.performance.json",
     0.7: "ufc6-visual-01.004.json",
     0.8: "ufc6-visual-01.004.quality08.json",
+    0.9: "ufc6-visual-01.004.quality09.json",
+    1.0: "ufc6-visual-01.004.quality10.json",
 }
 SHIPPED_PATCHES = set(QUALITY_VISUAL_PATCH.values())
 
@@ -58,6 +60,8 @@ QUALITY_SCALE_MOD = {
     0.5: ("Render scale constant 0.5 (performance)", "0000003F"),
     0.7: ("Render scale constant 0.7", "3333333F"),
     0.8: ("Render scale constant 0.8 (original value)", "CDCC4C3F"),
+    0.9: ("Render scale constant 0.9 (experimental)", "6666663F"),
+    1.0: ("Render scale constant 1.0 (native 1080p)", "0000803F"),
 }
 
 # Expected SHA-256 of the shipped visual patches (used only when the patch file
@@ -66,6 +70,8 @@ KNOWN_PATCH_SHA256 = {
     "ufc6-visual-01.004.json": "7e32cb9094d5baa79d943cc7128c3af3c3187492b966e16ce77d295933c98685",
     "ufc6-visual-01.004.performance.json": "899f493dfc5dc192875dd783fafbc9c85854f4a7a44f56d22587163655a5dbd2",
     "ufc6-visual-01.004.quality08.json": "a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a",
+    "ufc6-visual-01.004.quality09.json": "ec65b311aad3322da4588c83a1376fdf09da19f1a1fd19f3c14f1b95f32c372a",
+    "ufc6-visual-01.004.quality10.json": "f69542507081ddd47dfe88d31b588e92c0349578c81146419aa42477454d2a2e",
 }
 
 # Safe env allowlist, derived from the tuning block in jogar.ps1.
@@ -144,6 +150,8 @@ QUALITY_DESCRIPTIONS = {
     0.5: "Performance profile for AMD RDNA1: render scale 0.5 visual patch with the tuned jogar.ps1 AMD environment.",
     0.7: "Default profile for AMD RDNA1: render scale 0.7 visual patch with the tuned jogar.ps1 AMD environment.",
     0.8: "Experimental profile for AMD RDNA1: render scale 0.8 (original) visual patch with the tuned jogar.ps1 AMD environment.",
+    0.9: "Experimental profile for AMD RDNA1: render scale 0.9 visual patch with the tuned jogar.ps1 AMD environment.",
+    1.0: "Experimental profile for AMD RDNA1: render scale 1.0 (native 1080p) visual patch with the tuned jogar.ps1 AMD environment.",
 }
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -310,11 +318,11 @@ def validate_profile(data, allow_experimental: bool = False):
                 errors.append(f"render: unknown key {key!r}")
         q = render.get("quality")
         if isinstance(q, bool) or not isinstance(q, (int, float)):
-            errors.append("render.quality: must be a number (0.5, 0.7 or 0.8)")
+            errors.append("render.quality: must be a number (0.5, 0.7, 0.8, 0.9 or 1.0)")
         else:
             q = float(q)
             if q not in QUALITY_VISUAL_PATCH:
-                errors.append(f"render.quality: must be 0.5, 0.7 or 0.8 (got {q!r})")
+                errors.append(f"render.quality: must be 0.5, 0.7, 0.8, 0.9 or 1.0 (got {q!r})")
             else:
                 quality = q
         vp = render.get("visual_patch")
@@ -742,13 +750,13 @@ def cmd_apply(args) -> int:
     if visual_patch not in SHIPPED_PATCHES:
         lines.append(
             f"# NOTE: custom visual_patch {visual_patch!r} is not selected by jogar.ps1 -Quality; "
-            "jogar.ps1 only maps 0.5/0.7/0.8 to the shipped patches."
+            "jogar.ps1 only maps 0.5/0.7/0.8/0.9/1.0 to the shipped patches."
         )
     for key in sorted(env):
         lines.append(f"$env:{key} = '{env[key]}'")
     lines.append(
         "powershell -NoProfile -ExecutionPolicy Bypass -File jogar.ps1 "
-        f"-Quality {quality:g} -Game {_ps_single_quote(game)}"
+        f"-Quality {quality:.1f} -Game {_ps_single_quote(game)}"
     )
     print("\n".join(lines))
     return 0
@@ -812,7 +820,7 @@ def parse_results_text(text: str):
         quality = item.get("quality")
         if quality is not None:
             if isinstance(quality, bool) or not isinstance(quality, (int, float)) or float(quality) not in QUALITY_VISUAL_PATCH:
-                line_errors.append(f"line {line_no}: quality must be 0.5, 0.7 or 0.8")
+                line_errors.append(f"line {line_no}: quality must be 0.5, 0.7, 0.8, 0.9 or 1.0")
         labels = {}
         for key, max_len in (("gpu", 80), ("driver", 80), ("route", 80), ("notes", 200)):
             value = item.get(key)
@@ -999,13 +1007,34 @@ def selftest() -> int:
                 "memory": [{"off": "CDCC4C3F", "on": "0000003F", "offset": "0x94E3138"}],
             }],
         }
-        (root / QUALITY_VISUAL_PATCH[0.7]).write_text(json.dumps(patch07), encoding="utf-8")
-        (root / QUALITY_VISUAL_PATCH[0.5]).write_text(json.dumps(patch05), encoding="utf-8")
+        patch09 = {
+            "id": "PPSA23566",
+            "mods": [{
+                "name": "Render scale constant 0.9 (experimental)",
+                "type": "checkbox",
+                "enabled": True,
+                "memory": [{"off": "CDCC4C3F", "on": "6666663F", "offset": "0x94E3138"}],
+            }],
+        }
+        patch10 = {
+            "id": "PPSA23566",
+            "mods": [{
+                "name": "Render scale constant 1.0 (native 1080p)",
+                "type": "checkbox",
+                "enabled": True,
+                "memory": [{"off": "CDCC4C3F", "on": "0000803F", "offset": "0x94E3138"}],
+            }],
+        }
+        for q, patch in ((0.7, patch07), (0.5, patch05), (0.9, patch09), (1.0, patch10)):
+            (root / QUALITY_VISUAL_PATCH[q]).write_text(json.dumps(patch), encoding="utf-8")
 
         profiles = tmp / "profiles"
         p07 = profiles / "default-07.ufcprofile.json"
         p05 = profiles / "fast-05.ufcprofile.json"
-        for name, quality, out in (("default-07", "0.7", p07), ("fast-05", "0.5", p05)):
+        p09 = profiles / "quality-09.ufcprofile.json"
+        p10 = profiles / "quality-10.ufcprofile.json"
+        for name, quality, out in (("default-07", "0.7", p07), ("fast-05", "0.5", p05),
+                                   ("quality-09", "0.9", p09), ("quality-10", "1.0", p10)):
             code, out_text, err_text = _run_cli([
                 "create", "--name", name, "--quality", quality, "--out", str(out),
                 "--root", str(root), "--created", "2026-12-21",
@@ -1019,7 +1048,7 @@ def selftest() -> int:
                 "validate", str(out), "--root", str(root), "--check-files",
             ])
             assert code == 0, (code, out_text, err_text)
-            assert "OK default-07" in out_text or "OK fast-05" in out_text, out_text
+            assert f"OK {name}" in out_text, out_text
 
         # create refuses overwrite without --force, allows with --force
         code, _, err_text = _run_cli([
@@ -1041,6 +1070,13 @@ def selftest() -> int:
         base05 = load_json_text(p05.read_text(encoding="utf-8"))
         assert base05["render"]["quality"] == 0.5
         assert base05["render"]["visual_patch"] == QUALITY_VISUAL_PATCH[0.5]
+        base09 = load_json_text(p09.read_text(encoding="utf-8"))
+        assert base09["render"]["quality"] == 0.9
+        assert base09["render"]["visual_patch"] == QUALITY_VISUAL_PATCH[0.9]
+        base10 = load_json_text(p10.read_text(encoding="utf-8"))
+        assert base10["render"]["quality"] == 1.0
+        assert base10["render"]["visual_patch"] == QUALITY_VISUAL_PATCH[1.0]
+        assert "\"quality\": 1.0" in p10.read_text(encoding="utf-8")
 
         def mutate(fn, *, allow_experimental=False):
             obj = json.loads(json.dumps(base))
@@ -1133,6 +1169,14 @@ def selftest() -> int:
         assert QUALITY_VISUAL_PATCH[0.7] in out_text
         assert "profile sha256:" in out_text
         assert "NOTE:" not in out_text  # default profile matches jogar.ps1 env exactly
+        for pfile, qtext, patch_name in ((p09, "0.9", QUALITY_VISUAL_PATCH[0.9]),
+                                         (p10, "1.0", QUALITY_VISUAL_PATCH[1.0])):
+            code, out_text, err_text = _run_cli([
+                "apply", "--profile", str(pfile), "--root", str(root), "--dry-run",
+            ])
+            assert code == 0, (code, out_text, err_text)
+            assert f"-Quality {qtext} -Game '<game-folder>'" in out_text, out_text
+            assert patch_name in out_text
 
         code, out_text, err_text = _run_cli([
             "apply", "--profile", str(p07), "--root", str(root), "--dry-run",
@@ -1217,6 +1261,34 @@ def selftest() -> int:
         ])
         assert code == 1 and "expected '3333333F'" in err_text, (code, err_text)
         (root / QUALITY_VISUAL_PATCH[0.7]).write_text(json.dumps(patch07), encoding="utf-8")
+
+        # 0.9/1.0 constants require enabled mods and exact byte values
+        for q, patch_obj, wrong_on, label in (
+            (0.9, patch09, "3333333F", "0.9 experimental"),
+            (1.0, patch10, "6666663F", "1.0 native"),
+        ):
+            bad = json.loads(json.dumps(patch_obj))
+            bad["mods"][0]["memory"][0]["on"] = wrong_on
+            (root / QUALITY_VISUAL_PATCH[q]).write_text(json.dumps(bad), encoding="utf-8")
+            badp = json.loads(json.dumps(base09 if q == 0.9 else base10))
+            badp["patch_files"][QUALITY_VISUAL_PATCH[q]] = sha256_file(root / QUALITY_VISUAL_PATCH[q])
+            badfile = tmp / f"badscale-{q:.1f}.ufcprofile.json"
+            badfile.write_text(json.dumps(badp), encoding="utf-8")
+            code, _, err_text = _run_cli([
+                "validate", str(badfile), "--root", str(root), "--check-files",
+            ])
+            assert code == 1 and QUALITY_SCALE_MOD[q][1] in err_text, (q, code, err_text)
+            bad = json.loads(json.dumps(patch_obj))
+            bad["mods"][0]["enabled"] = False
+            (root / QUALITY_VISUAL_PATCH[q]).write_text(json.dumps(bad), encoding="utf-8")
+            badp = json.loads(json.dumps(base09 if q == 0.9 else base10))
+            badp["patch_files"][QUALITY_VISUAL_PATCH[q]] = sha256_file(root / QUALITY_VISUAL_PATCH[q])
+            badfile.write_text(json.dumps(badp), encoding="utf-8")
+            code, _, err_text = _run_cli([
+                "validate", str(badfile), "--root", str(root), "--check-files",
+            ])
+            assert code == 1 and "is disabled" in err_text, (q, code, err_text)
+            (root / QUALITY_VISUAL_PATCH[q]).write_text(json.dumps(patch_obj), encoding="utf-8")
 
         # ---- leaderboard ---------------------------------------------------
         results = tmp / "results.jsonl"
@@ -1307,7 +1379,7 @@ def build_parser():
 
     c = sub.add_parser("create", help="create a v1 profile from the tuned defaults")
     c.add_argument("--name", required=True)
-    c.add_argument("--quality", required=True, type=float, choices=[0.5, 0.7, 0.8])
+    c.add_argument("--quality", required=True, type=float, choices=[0.5, 0.7, 0.8, 0.9, 1.0])
     c.add_argument("--out", required=True, help="output .ufcprofile.json path")
     c.add_argument("--author", default=None)
     c.add_argument("--description", default=None)

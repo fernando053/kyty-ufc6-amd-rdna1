@@ -98,7 +98,7 @@ Iniciar-UFC6-AMD.cmd -Help
 ```
 
 - A pasta passada como argumento (ou arrastada para o `.cmd`) e entregue como `-Game`.
-- `-Quality 0.7|0.5` e `-Game <pasta>` tambem sao aceites directamente pelo `.cmd`.
+- `-Quality 0.5|0.7|0.8|0.9|1.0` e `-Game <pasta>` tambem sao aceites directamente pelo `.cmd` (0.8/0.9/1.0 experimentais).
 - Opcoes extra como `-DryRun` (mostra a pasta do jogo, o patch visual, o log, os caminhos de
   runtime e o comando, sem arrancar nada) ou `-ForceClose` (fecha apenas um `kyty_emulator.exe`
   antigo antes de arrancar) sao passadas ao `jogar.ps1`. Com `-DryRun` e sem qualidade indicada,
@@ -111,7 +111,7 @@ Iniciar-UFC6-AMD.cmd -Help
 **Opcao C — jogar.cmd directo**
 
 `jogar.cmd` usa o caminho guardado e a qualidade padrao 0.7. As opcoes avancadas estao em
-`jogar.ps1`: `-Game <pasta>`, `-Quality 0.5|0.7|0.8` (0.8 e experimental), `-Profile <ficheiro>`
+`jogar.ps1`: `-Game <pasta>`, `-Quality 0.5|0.7|0.8|0.9|1.0` (0.8/0.9/1.0 experimentais), `-Profile <ficheiro>`
 (perfil da comunidade, ver abaixo), `-DryRun` (mostra caminhos e comando sem arrancar),
 `-ForceClose`.
 
@@ -141,11 +141,13 @@ precarregar-cache.cmd -Profile profiles\default-07.ufcprofile.json -DryRun
 | **0.7** (padrao) | `ufc6-visual-01.004.json` | `Render scale constant 0.7` (`3333333F`) | ~1344x756 + FSR 3.1.6 | Mais nitido | Menus ~60; intro ~56; combate ~59.5 mediana / 60 media |
 | **0.5** | `ufc6-visual-01.004.performance.json` | `Render scale constant 0.5 (performance)` (`0000003F`) | ~960x540 + FSR 3.1.6 | Mais suave, mais rapido | Mais FPS em combate; imagem mais macia |
 | **0.8** (experimental) | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` (`CDCC4C3F`, valor original) | ~1536x864 + FSR 3.1.6 | Mais nitido | ~49-53 em combate (mais pesado que 0.7; nao e o padrao) |
+| **0.9** (experimental) | `ufc6-visual-01.004.quality09.json` | `Render scale constant 0.9 (experimental)` (`6666663F`) | ~1728x972 + FSR 3.1.6 | Mais nitido | Sem medicao (mais pesado que 0.8) |
+| **1.0** (experimental) | `ufc6-visual-01.004.quality10.json` | `Render scale constant 1.0 (native 1080p)` (`0000803F`) | 1920x1080 nativo (sem upscale) | Mais nitido | Sem medicao (mais pesado que 0.9) |
 
 Os numeros de 0.7 sao com `KYTY_PORTABILITY_FORCE=1` (aplicado pelo launcher e pelo `jogar.ps1`).
 Todos usam fullscreen 1920x1080, FSR 3.1.6 com sharpness 0.0 (RCAS desligado), film grain off, sombras High quarter (`KYTY_SHADOW_INTERVAL=1`), resolucao dinamica desligada e **depth of field restaurado** (`No depth of field` desativado; A/B neutro 55.6 vs 55.3 fps).
-Podes escolher 0.7 ou 0.5 em cada arranque (0.8 experimental via `jogar.ps1 -Quality 0.8`);
-nao precisas de editar ficheiros. Os tres presets incluem o mesmo mod de retarget `Render scale
+Podes escolher 0.7 ou 0.5 em cada arranque (0.8/0.9/1.0 experimentais via `jogar.ps1 -Quality 0.8|0.9|1.0`);
+nao precisas de editar ficheiros. Os cinco presets incluem o mesmo mod de retarget `Render scale
 fixed 0.5 (retarget 08 -> 0x94E3138)` (o nome refere-se ao patch de retarget, nao a escala
 final); a escala efetiva e o mod `Render scale constant ...` indicado na tabela. O `jogar.ps1`
 avisa se o JSON escolhido nao tiver o mod de escala esperado para a qualidade pedida. O unico
@@ -178,7 +180,7 @@ o que pode causar engasgos/stutter durante alguns minutos. Para reduzir isso:
 
 A pasta do jogo e resolvida como no passo 3 (tambem podes usar `-Game <pasta>`). Opcoes uteis do
 `precarregar-cache.ps1` (o `precarregar-cache.cmd` encaminha os argumentos): `-Game <pasta>`,
-`-Quality 0.7|0.5` (escolhe o mesmo preset do jogo), `-Profile <ficheiro>` (perfil da
+`-Quality 0.5|0.7|0.8|0.9|1.0` (escolhe o mesmo preset do jogo; 0.8/0.9/1.0 experimentais), `-Profile <ficheiro>` (perfil da
 comunidade, ver Opcao C), `-ReplayThreads <n>`, `-TimeoutSeconds <s>` e `-DryRun` (mostra
 caminhos e comando sem arrancar nem criar logs). Exemplo:
 `precarregar-cache.cmd -Quality 0.5 -DryRun` ou
@@ -313,7 +315,7 @@ Iniciar-UFC6-AMD.cmd -Help
 ```
 
 - A folder argument (or a folder dragged onto the `.cmd`) is passed as `-Game`.
-- `-Quality 0.7|0.5` and `-Game <path>` are also accepted directly by the `.cmd`.
+- `-Quality 0.5|0.7|0.8|0.9|1.0` and `-Game <path>` are also accepted directly by the `.cmd` (0.8/0.9/1.0 experimental).
 - Extra switches such as `-DryRun` (print the game folder, visual patch, log, runtime paths and
   command without launching anything) or `-ForceClose` (close only a stale `kyty_emulator.exe`
   first) are forwarded to `jogar.ps1`. With `-DryRun` and no quality given, the `.cmd` uses 0.7
@@ -326,7 +328,7 @@ Iniciar-UFC6-AMD.cmd -Help
 **Option C — jogar.cmd directly**
 
 `jogar.cmd` uses the saved game path and default quality 0.7. Advanced options live in
-`jogar.ps1`: `-Game <path>`, `-Quality 0.5|0.7|0.8` (0.8 is experimental), `-Profile <file>`
+`jogar.ps1`: `-Game <path>`, `-Quality 0.5|0.7|0.8|0.9|1.0` (0.8/0.9/1.0 experimental), `-Profile <file>`
 (community profile, see below), `-DryRun` (print paths and command without launching),
 `-ForceClose`.
 
@@ -357,11 +359,13 @@ precarregar-cache.cmd -Profile profiles\default-07.ufcprofile.json -DryRun
 | **0.7** (default) | `ufc6-visual-01.004.json` | `Render scale constant 0.7` (`3333333F`) | ~1344x756 + FSR 3.1.6 | Sharper | Menus ~60; intro ~56; fights ~59.5 median / 60 mean |
 | **0.5** | `ufc6-visual-01.004.performance.json` | `Render scale constant 0.5 (performance)` (`0000003F`) | ~960x540 + FSR 3.1.6 | Softer, faster | Higher fight fps; softer image |
 | **0.8** (experimental) | `ufc6-visual-01.004.quality08.json` | `Render scale constant 0.8 (original value)` (`CDCC4C3F`, original value) | ~1536x864 + FSR 3.1.6 | Sharper | ~49-53 in fights (heavier than 0.7; not default) |
+| **0.9** (experimental) | `ufc6-visual-01.004.quality09.json` | `Render scale constant 0.9 (experimental)` (`6666663F`) | ~1728x972 + FSR 3.1.6 | Sharper | Not measured (heavier than 0.8) |
+| **1.0** (experimental) | `ufc6-visual-01.004.quality10.json` | `Render scale constant 1.0 (native 1080p)` (`0000803F`) | native 1920x1080 (no upscale) | Sharper | Not measured (heavier than 0.9) |
 
 The 0.7 numbers are with `KYTY_PORTABILITY_FORCE=1` (applied by both the launcher and `jogar.ps1`).
 All use 1920x1080 fullscreen output, FSR 3.1.6 sharpness 0.0 (RCAS off), film grain off, full shadows (`KYTY_SHADOW_INTERVAL=1`), dynamic resolution off and **depth of field restored** (`No depth of field` disabled; neutral A/B 55.6 vs 55.3 fps).
-You can choose 0.7 or 0.5 on each launch (experimental 0.8 via `jogar.ps1 -Quality 0.8`); no file
-editing needed. All three presets include the same retarget mod `Render scale fixed 0.5
+You can choose 0.7 or 0.5 on each launch (experimental 0.8/0.9/1.0 via `jogar.ps1 -Quality 0.8|0.9|1.0`); no file
+editing needed. All five presets include the same retarget mod `Render scale fixed 0.5
 (retarget 08 -> 0x94E3138)` (its name refers to the retarget patch, not the final scale); the
 effective scale is the `Render scale constant ...` mod listed above. `jogar.ps1` warns if the
 selected JSON does not contain the scale mod expected for the requested quality. The only
@@ -394,7 +398,7 @@ cause stutter for a while. To reduce that:
 
 The game folder is resolved as in step 3 (you can also use `-Game <path>`). Useful
 `precarregar-cache.ps1` options (`precarregar-cache.cmd` forwards arguments): `-Game <path>`,
-`-Quality 0.7|0.5` (matches the game preset), `-Profile <file>` (community profile, see
+`-Quality 0.5|0.7|0.8|0.9|1.0` (matches the game preset; 0.8/0.9/1.0 experimental), `-Profile <file>` (community profile, see
 Option C), `-ReplayThreads <n>`, `-TimeoutSeconds <s>` and `-DryRun` (print paths and command
 without launching or creating logs). Example: `precarregar-cache.cmd -Quality 0.5 -DryRun` or
 `precarregar-cache.cmd -Profile profiles\fast-05.ufcprofile.json -DryRun`. Re-run the prewarm

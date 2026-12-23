@@ -128,19 +128,19 @@
           <article class="card">
             <span class="card-kicker">Emulator</span>
             <h3>Rebuilt KytyPS5 core</h3>
-            <p><code>kyty_emulator.exe</code> includes the image-release/clean-read fallback, SRT DCE plan-roots handling and the BC6H raw-storage alias fallback (<code>KYTY_BC_STORAGE_ALIAS</code>, default on: a raw <code>RGBA32_UINT</code> mirror removes the block-storage warning) that remove the white-hair and flicker artifacts in fights. The full delta is published as <code>source/kytyps5-ufc6-rdna1.patch</code> (52 files, 2,718 insertions(+), 209 deletions(-), patched tree <code>d10343a</code>) under GPL-2.0.</p>
+            <p><code>kyty_emulator.exe</code> includes the image-release/clean-read fallback, SRT DCE plan-roots handling and the BC6H raw-storage alias fallback (<code>KYTY_BC_STORAGE_ALIAS</code>, default on: a raw <code>RGBA32_UINT</code> mirror removes the block-storage warning) that remove the white-hair and flicker artifacts in fights. The full delta is published as <code>source/kytyps5-ufc6-rdna1.patch</code> (52 files, 2,718 insertions(+), 209 deletions(-), patched tree <code>920159f</code>) under GPL-2.0.</p>
           </article>
 
           <article class="card">
             <span class="card-kicker">Visual patches</span>
             <h3>Three render presets</h3>
-            <p><code>ufc6-visual-01.004.json</code> is the sharper 0.7 default; <code>.performance.json</code> is the softer, faster 0.5; <code>.quality08.json</code> is the experimental 0.8. All disable dynamic resolution, film grain and crowd rendering; restore the filmic pass, vignette, lens dirt, motion blur, depth of field (<code>No depth of field</code> disabled) and full shadows + <code>KYTY_SHADOW_INTERVAL=1</code>; and set the fixed render scale for the chosen preset.</p>
+            <p><code>ufc6-visual-01.004.json</code> is the sharper 0.7 default; <code>.performance.json</code> is the softer, faster 0.5; <code>.quality08.json</code>, <code>.quality09.json</code> and <code>.quality10.json</code> are experimental 0.8, 0.9 and 1.0 (native 1080p) presets (0.9/1.0 not yet runtime-measured). All disable dynamic resolution, film grain and crowd rendering; restore the filmic pass, vignette, lens dirt, motion blur, depth of field (<code>No depth of field</code> disabled) and full shadows + <code>KYTY_SHADOW_INTERVAL=1</code> (performance keeps High quarter shadows); include skip-intro mods; and set the fixed render scale for the chosen preset.</p>
           </article>
 
           <article class="card">
             <span class="card-kicker">Launch &amp; tuning</span>
             <h3>Launcher, wrapper &amp; optimizer</h3>
-            <p><code>UFC6-Launcher.exe</code> applies the tuned AMD profile natively (0.7 default), hides/disables the unvalidated HDR toggle (it never passes <code>--hdr</code>) and includes <strong>Settings &gt; Graphics &gt; AMD visual quality</strong> (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>). <code>Iniciar-UFC6-AMD.cmd</code> / <code>jogar.ps1</code> apply the same profile with <code>-Quality 0.7|0.5|0.8</code> plus extra options, and <code>Otimizar-Jogar.cmd</code> adds one-click system/patch checks, optional cache prewarm and launch. Run <code>precarregar-cache.cmd</code> once to warm the shader and pipeline cache.</p>
+            <p><code>UFC6-Launcher.exe</code> applies the tuned AMD profile natively (0.7 default), hides/disables the unvalidated HDR toggle (it never passes <code>--hdr</code>) and includes <strong>Settings &gt; Graphics &gt; AMD visual quality</strong> (<code>0.7 Default</code>, <code>0.5 Fast</code>, experimental <code>0.8 Sharp</code>). <code>Iniciar-UFC6-AMD.cmd</code> / <code>jogar.ps1</code> apply the same profile with <code>-Quality 0.5|0.7|0.8|0.9|1.0</code> plus extra options (0.9/1.0 experimental via scripts/profiles; the launcher selector remains 0.7/0.5/0.8), and <code>Otimizar-Jogar.cmd</code> adds one-click system/patch checks, optional cache prewarm and launch. Run <code>precarregar-cache.cmd</code> once to warm the shader and pipeline cache.</p>
           </article>
         </div>
 
@@ -265,10 +265,10 @@
             <ol>
               <li>Double-click <code>UFC6-Launcher.exe</code> in the extracted folder.</li>
               <li>Click <strong>CHOOSE GAME</strong> and select the folder containing <code>eboot.bin</code>.</li>
-              <li>Optional: open <strong>Settings &gt; Graphics &gt; AMD visual quality</strong> and pick <code>0.7 Default</code> (recommended), <code>0.5 Fast</code> (softer, faster) or <code>0.8 Sharp</code> (experimental; falls back to 0.7 if the preset file is missing).</li>
+              <li>Optional: open <strong>Settings &gt; Graphics &gt; AMD visual quality</strong> and pick <code>0.7 Default</code> (recommended), <code>0.5 Fast</code> (softer, faster) or <code>0.8 Sharp</code> (experimental; falls back to 0.7 if the preset file is missing). For experimental 0.9/1.0 use <code>jogar.ps1 -Quality 0.9|1.0</code> or profiles <code>profiles/quality-09.ufcprofile.json</code>/<code>profiles/quality-10.ufcprofile.json</code> (untested in game).</li>
               <li>Click <strong>PLAY</strong>. The rebuilt launcher applies the tuned AMD profile natively and saves the selected visual preset.</li>
             </ol>
-            <p><strong>Option B &mdash; <code>Iniciar-UFC6-AMD.cmd</code> / <code>jogar.ps1</code></strong> (command-line presets 0.7/0.5/0.8 and extra options)</p>
+            <p><strong>Option B &mdash; <code>Iniciar-UFC6-AMD.cmd</code> / <code>jogar.ps1</code></strong> (command-line presets 0.5/0.7/0.8/0.9/1.0 and extra options)</p>
             <ol>
               <li>Double-click <code>Iniciar-UFC6-AMD.cmd</code> and choose <code>[1] 0.7</code> (sharper default) or <code>[2] 0.5</code> (faster, softer); press Enter for 0.7.</li>
               <li>Or pass options directly &mdash; the wrapper forwards them to <code>jogar.ps1</code>:</li>
@@ -346,7 +346,7 @@ powershell -File jogar.ps1 -Quality 0.8</code></pre>
           <article class="card">
             <span class="card-kicker">Community profiles</span>
             <h3>Profiles &amp; leaderboard</h3>
-            <p><code>tools/ufcprofile.py</code> validates and creates data-only <code>ufcprofile/v1</code> JSON profiles (0.5/0.7/0.8, safe <code>KYTY_*</code> allowlist, expected patch hashes), supports dry-run apply and a benchmark leaderboard. Samples: <code>profiles/default-07.ufcprofile.json</code> and <code>profiles/fast-05.ufcprofile.json</code>.</p>
+            <p><code>tools/ufcprofile.py</code> validates and creates data-only <code>ufcprofile/v1</code> JSON profiles (0.5/0.7/0.8/0.9/1.0, safe <code>KYTY_*</code> allowlist, expected patch hashes), supports dry-run apply and a benchmark leaderboard. Samples: <code>profiles/default-07.ufcprofile.json</code>, <code>profiles/fast-05.ufcprofile.json</code>, <code>profiles/quality-09.ufcprofile.json</code> and <code>profiles/quality-10.ufcprofile.json</code>.</p>
             <p class="small"><a href="https://github.com/fernando053/kyty-ufc6-amd-rdna1/blob/main/docs/UFCPROFILE.md">Profile guide (PT/EN)</a></p>
           </article>
 

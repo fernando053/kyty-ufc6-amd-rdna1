@@ -6,7 +6,7 @@ def main():
         print('json ok', p)
     required = ['README.md','CHANGELOG.md','LICENSE.txt','source/kytyps5-ufc6-rdna1.patch',
                 'jogar.ps1','precarregar-cache.ps1','ufc6-visual-01.004.json',
-                'ufc6-visual-01.004.performance.json','docs/media/fight.webp','rdna1/ufc6_barycentric_layer.cpp']
+                'ufc6-visual-01.004.performance.json','ufc6-visual-01.004.quality08.json','ufc6-visual-01.004.quality09.json','ufc6-visual-01.004.quality10.json','docs/media/fight.webp','rdna1/ufc6_barycentric_layer.cpp']
     for p in required:
         assert os.path.exists(p), f'missing {p}'
     if os.path.isdir('shaders'):

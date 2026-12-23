@@ -162,7 +162,7 @@ python tools\visual_regression.py --hair-check <temp>\smoke\shots\shot_045s.png 
 
 - Anexa `card.png` (1200x630) ou cola o Markdown/HTML. O cartao nao tem imagens do jogo, caminhos
   nem linhas de log.
-- Inclui sempre contexto: GPU, driver, `-Quality` (0.5/0.7/0.8), rota/duracao, cache frio/quente e a
+- Inclui sempre contexto: GPU, driver, `-Quality` (0.5/0.7/0.8/0.9/1.0), rota/duracao, cache frio/quente e a
   nota de que o tier e grosseiro e que os intervalos hot excluem boot/loading.
 - Exemplo para Reddit/Discord:
   > RX 5700 XT / amdvlk 26.12.1, quality 0.7, 60s route. Hot intervals (>= 30 fps): median 52.3 fps,
@@ -344,7 +344,7 @@ python tools\visual_regression.py --hair-check <temp>\smoke\shots\shot_045s.png 
 
 - Attach `card.png` (1200x630) or paste the Markdown/HTML. The card contains no game imagery, paths
   or log lines.
-- Always add context: GPU, driver, `-Quality` (0.5/0.7/0.8), route/duration, cold/warm cache, and the
+- Always add context: GPU, driver, `-Quality` (0.5/0.7/0.8/0.9/1.0), route/duration, cold/warm cache, and the
   note that the tier is coarse and hot intervals exclude boot/loading.
 - Reddit/Discord example:
   > RX 5700 XT / amdvlk 26.12.1, quality 0.7, 60s route. Hot intervals (>= 30 fps): median 52.3 fps,

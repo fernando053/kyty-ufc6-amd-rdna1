@@ -2,9 +2,11 @@
 
 Scope: PPSA23566 01.004 guest `eboot.bin` render-scale selection (`0x1b44ea0`), the
 dynamic-resolution controller (`0x3bd55a0`) and the render-scale constant slot (`0x94e3138`),
-plus the current visual presets / profiles / scripts / launcher quality selector. This file
-only adds analysis and proposed integration steps; no source, preset, profile or launcher file
-was edited for it.
+plus the current visual presets / profiles / scripts / wrappers / launcher quality selector.
+The static findings below are unchanged; §7-§9 record the implementation applied in this
+repository on 2026-12-23: presets `quality09`/`quality10`, profiles `quality-09`/`quality-10`,
+scripts/`ufcprofile.py`/ancillary tools and tests were updated, and the launcher binary/source
+was intentionally left at 0.5/0.7/0.8 (no MSVC build tools on this host; see §8.5).
 
 Method and limits
 -----------------
@@ -13,63 +15,85 @@ Method and limits
   `eboot.bin` at `%TEMP%\eboot-flat.bin` (179,175,516 bytes; flat index = ELF RVA, because the
   flat image starts at the `0x4000` file bias used by `tools/verify-patches.py`). No REA MCP
   (`REA` server was not exposed in this session) and no Ghidra decompilation is claimed.
-- All enabled byte patterns in the three shipped visual JSONs were re-checked against the
-  image. All match at their declared `offset`, except the disabled legacy
-  `Render scale fixed 0.8 (NAO TESTADO)` mod whose `off` bytes are from another version
-  (not used). Evidence snippets are given with addresses; current repo state was also checked
-  against `git` HEAD (`381138f`) and the actual JSON files.
+- All enabled byte patterns in the five shipped visual JSONs (`default`, `performance`,
+  `quality08`, `quality09`, `quality10`) were re-checked against the image. All match at their
+  declared `offset`, except the disabled legacy `Render scale fixed 0.8 (NAO TESTADO)` mod
+  whose `off` bytes are from another version (not used). Evidence snippets are given with
+  addresses; current repo state was also checked against git HEAD (`0c72308` at apply time)
+  and the actual JSON files.
 - No game launch, runtime trace, GPU timing or screenshot capture was performed. All
   performance numbers below are either existing repo measurements (cited) or clearly marked
   derived projections from pixel counts.
-- The external launcher source tree (`<source-clone>/ufc6/launcher/launch.c`) is **not in this
-  repository**; only the source delta in `source/kytyps5-ufc6-rdna1.patch` (hunk starting
-  `@@ -206,7 +212,10 @@`, plus `LaunchVisualPatchPath()` / self-test checks `9050`-`9055`) and
-  `source/LAUNCHER-UI-REPORT.md` / `source/LAUNCHER-REPORT.md` are available here.
+- The external launcher source tree was found at `../ufc6rel/src/KytyPS5-UFC6-v135`
+  (`ufc6/launcher/launch.c`, `launch.h`, `build.cmd`); it is outside this repository. The
+  released binary in this repository corresponds to that tree (`UFC6-Launcher.exe` 517,120 B,
+  SHA-256 `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220`). MSVC Build
+  Tools `vcvars64.bat` is absent on this host, so the launcher could not be rebuilt safely;
+  its selector remains 0.7/0.5/0.8 and no launcher source/binary/patch edit was made. Details
+  are in §8.5.
 
-Current repo state (2026-12-23, verified from files, not from older docs)
-----------------------------------------------------------------------
+Current repo state (2026-12-23 after apply, verified from files)
+----------------------------------------------------------------
 
-Older docs (`docs/REA-RENDER-ANALYSIS.md` §5-6, `docs/FIDELITY-MAX-PLAN.md` rows for
-`ufc6-visual-01.004.json`) describe an older preset state (High-quarter shadows on, DOF off,
-hashes `04aaa177…`/`87852861…`). After commits `5527cbd` (DOF restored) and `5e71bef` (full
-shadows, interval 1) the actual files are:
+Current visual presets (all keep depth of field restored (`No depth of field` disabled), film
+grain off (`No film grain` enabled), filmic/vignette/lens dirt/motion blur restored, dynamic
+resolution off, no crowd, real-time game speed v3, and the three `Skip intro` mods at
+`0x57305C0` / `0x57305D0` / `0x5730240` enabled; the legacy `Render scale fixed 0.8 (NAO
+TESTADO)` mod stays disabled):
 
-| File | Effective render scale | Retarget mod | Constant mod | Shadows | DOF | SHA-256 of JSON |
-| --- | --- | --- | --- | --- | --- | --- |
-| `ufc6-visual-01.004.json` | 0.7 | enabled | `Render scale constant 0.7`, enabled, `3333333F` | all `Shadows quarter` pairs **disabled** (full shadows) | restored (`No depth of field` disabled) | `b24e6a42c9daa3a2a15781f8c8237548ec52446141d2be49bfdb2270a3f9c6ae` |
-| `ufc6-visual-01.004.performance.json` | 0.5 | enabled | `Render scale constant 0.5 (performance)`, enabled, `0000003F` | High mode 12 + High fallback **enabled** (quartered) | restored | `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db` |
-| `ufc6-visual-01.004.quality08.json` | 0.8 | enabled | `Render scale constant 0.8 (original value)`, **disabled**, `on=CDCC4C3F` (= original 0.8) | all `Shadows quarter` pairs **disabled** (full shadows) | restored | `4373597aab34efbbfac79846bf9b83bbecccf06d78620d891ee313553b668746` |
+| File | Effective render scale | Retarget mod | Constant mod | Shadows | SHA-256 of JSON | Bytes |
+| --- | --- | --- | --- | --- | --- | ---: |
+| `ufc6-visual-01.004.json` | 0.7 | enabled | `Render scale constant 0.7`, enabled, `3333333F` | all `Shadows quarter` pairs disabled (full shadows) | `7e32cb9094d5baa79d943cc7128c3af3c3187492b966e16ce77d295933c98685` | 9,499 |
+| `ufc6-visual-01.004.performance.json` | 0.5 | enabled | `Render scale constant 0.5 (performance)`, enabled, `0000003F` | High mode 12 + High fallback enabled (quartered) | `899f493dfc5dc192875dd783fafbc9c85854f4a7a44f56d22587163655a5dbd2` | 9,511 |
+| `ufc6-visual-01.004.quality08.json` | 0.8 | enabled | `Render scale constant 0.8 (original value)`, **disabled**, `on=CDCC4C3F` (= original 0.8) | all `Shadows quarter` pairs disabled (full shadows) | `a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a` | 9,517 |
+| **`ufc6-visual-01.004.quality09.json`** | **0.9** | **enabled** | `Render scale constant 0.9 (experimental)`, **enabled**, `6666663F` | all `Shadows quarter` pairs disabled (full shadows) | **`ec65b311aad3322da4588c83a1376fdf09da19f1a1fd19f3c14f1b95f32c372a`** | **9,514** |
+| **`ufc6-visual-01.004.quality10.json`** | **1.0** | **enabled** | `Render scale constant 1.0 (native 1080p)`, **enabled**, `0000803F` | all `Shadows quarter` pairs disabled (full shadows) | **`f69542507081ddd47dfe88d31b588e92c0349578c81146419aa42477454d2a2e`** | **9,514** |
 
-All three keep `Dynamic resolution off` enabled, `No film grain` enabled, filmic/vignette/lens
-dirt/motion blur restored (their "No …" mods disabled), `No crowd + no crowd animation` enabled,
-`Real-time game speed v3` enabled, `Fight at the PS5 pace` disabled, and the legacy
-`Render scale fixed 0.8 (NAO TESTADO)` disabled. Note the quality08 constant mod is disabled
-but still effective: the enabled retarget reads the original `CDCC4C3F` at `0x94e3138`.
+The new 0.9/1.0 files are byte copies of the current default JSON with only the final render
+scale mod text changed, so they carry every current default mod including the three
+`Skip intro` patchers (`31c0c3cc... -> b801000000c3cc...` at `0x57305C0`, `0x57305D0`,
+`0x5730240`). Disabled legacy mod `Render scale fixed 0.8 (NAO TESTADO)` remains present and
+non-matching on 01.004, as in the default file.
 
-Scripts / profiles / launcher as shipped:
+Scripts / profiles / tools / wrappers / launcher as applied:
 
-- `jogar.ps1`: `-Quality` `ValidateSet` `0.5/0.7/0.8`; `KYTY_FSR_SHARPNESS='0.0'`,
-  `KYTY_SHADOW_INTERVAL='1'`; maps `0.5 -> performance.json`, `0.8 -> quality08.json`, else
-  `default JSON`; `Test-VisualPreset` expects `0.5/Render scale constant 0.5 (performance)/
-  0000003F`, `0.8/Render scale constant 0.8 (original value)/CDCC4C3F` (disabled allowed),
-  `0.7/Render scale constant 0.7/3333333F`.
-- `precarregar-cache.ps1`: same quality mapping/checks and same `KYTY_SHADOW_INTERVAL='1'`.
-- `profiles/default-07.ufcprofile.json`: `render.quality=0.7`,
-  `render.visual_patch=ufc6-visual-01.004.json`, `patch_files` hash `b24e…`, env
-  `KYTY_SHADOW_INTERVAL="1"`.
-- `profiles/fast-05.ufcprofile.json`: `render.quality=0.5`,
-  `render.visual_patch=ufc6-visual-01.004.performance.json`, `patch_files` hash `281f…`, env
-  `KYTY_SHADOW_INTERVAL="2"` (profile override). No shipped 0.8 profile file exists.
-- `tools/ufcprofile.py`: quality tables only contain `0.5/0.7/0.8`; `KNOWN_PATCH_SHA256`
-  matches the three hashes above; `create --quality` choices are `[0.5, 0.7, 0.8]`;
-  `cmd_apply` prints `-Quality {quality:g}` (prints `1` for `1.0`; see integration trap).
-- `UFC6-Launcher.exe` (source hunk in `source/kytyps5-ufc6-rdna1.patch`):
-  `LO_AMD_QUALITY` segmented control with 3 values `0.7 Default` / `0.5 Fast` / `0.8 Sharp`
-  and `VISUAL_PATCH_NAME[3]`; `LaunchVisualPatchPath()` falls back to the 0.7 file when the
-  chosen variant file is missing.
+- `jogar.ps1`: `ValidateSet('0.5','0.7','0.8','0.9','1.0')`; maps `0.9 -> quality09.json`
+  and `1.0 -> quality10.json`; `Test-VisualPreset` checks
+  `0.9/Render scale constant 0.9 (experimental)/6666663F` and
+  `1.0/Render scale constant 1.0 (native 1080p)/0000803F` (both must be enabled; only 0.8
+  allows a disabled constant mod). Same quality list in the `-Profile` validator and
+  `$shippedPatches`.
+- `precarregar-cache.ps1`: mirror of the same `ValidateSet`, profile whitelist, mapping,
+  shipped list and constant name/`on` checks.
+- `Iniciar-UFC6-AMD.cmd` and `Otimizar-Jogar.cmd`: accept positional/`-Quality` `0.9` and
+  `1.0` (aliases `9`/`10`), map to the new preset files and show them in `-Help`; the
+  `Iniciar-UFC6-AMD.cmd` interactive prompt keeps its original `[1] 0.7` / `[2] 0.5` choices
+  and points to `-Quality 0.8|0.9|1.0` for experimental presets.
+- `tools/ufcprofile.py`: quality tables include `0.9`/`1.0` (names/`on` values above),
+  `KNOWN_PATCH_SHA256` includes the new hashes, `create --quality` accepts them, and
+  `apply --dry-run` prints `-Quality {quality:.1f}` (so 1.0 renders `-Quality 1.0`, not
+  `-Quality 1`). `--selftest` covers 0.9/1.0 create/validate/apply and wrong/disabled mods.
+- Profiles: `profiles/default-07.ufcprofile.json` (0.7), `profiles/fast-05.ufcprofile.json`
+  (0.5, `KYTY_SHADOW_INTERVAL=2`), and new `profiles/quality-09.ufcprofile.json` (0.9,
+  SHA-256 `b54d1228a40da08de2e33c870a08310a3d98b79a229b8a8e8d96cce2c06ea62c`) and
+  `profiles/quality-10.ufcprofile.json` (1.0, SHA-256
+  `ff1991ce5ebf18c293d965832b8bb44acd7f4e838bf8f029f9773b702cf26230`); both copy the
+  default-07 env (full shadows, `KYTY_SHADOW_INTERVAL=1`, FSR sharpness 0.0) and use the new
+  preset hashes. All four validate with `--check-files`.
+- Ancillary maps updated: `tools/companion_server.py` / `tools/flight_recorder.py`
+  (`PATCH_QUALITY`/`VISUAL_PATCH_QUALITY` and quality regex for `1.0`),
+  `tools/game_smoke.ps1`, `tools/optimize_play.ps1`, `tools/release.py`,
+  `Instalar-UFC6-AMD.ps1`, `tools/validate_repo.py`, `docs/UFCPROFILE.md`, `docs/OPTIMIZER.md`,
+  `docs/UX-GUIDE.md`, `README.md`, `CHANGELOG.md`.
+- `UFC6-Launcher.exe` (source hunk in `source/kytyps5-ufc6-rdna1.patch`, external clone
+  `../ufc6rel/src/KytyPS5-UFC6-v135`): **unchanged**; its `AMD visual quality` selector remains
+  `0.7 Default` / `0.5 Fast` / `0.8 Sharp` and its `VISUAL_PATCH_NAME[3]` is unchanged. It
+  will fall back to 0.7 if its selected file is missing; 0.9/1.0 are available through
+  `jogar.ps1`/`precarregar-cache.ps1`/wrappers/profiles. No MSVC compiler is installed here
+  to rebuild/selftest a modified launcher, so no untested binary was produced.
+- `tools/smoke_check.py` adds the 0.9/1.0 diff invariant (only the render-scale constant mod
+  name/`on` differs from default, enabled at `0x94E3138`, retarget enabled).
 
-Note: `README.md` line 64 still says "shadow interval 2"; `jogar.ps1`, `precarregar-cache.ps1`
-and `tools/ufcprofile.py` default are `1`.
 
 1. Render-scale selection: `0x1b44ea0` (mode 12 path)
 ----------------------------------------------------
@@ -168,8 +192,8 @@ Exact float formats / patch bytes at `0x94E3138` (little-endian IEEE-754 binary3
 | 0.5 | `0x3F000000` | `00 00 00 3F` | `CDCC4C3F` -> `0000003F` | shipped performance preset |
 | 0.7 | `0x3F333333` | `33 33 33 3F` | `CDCC4C3F` -> `3333333F` | shipped default (0.699999988) |
 | 0.8 | `0x3F4CCCCD` | `CD CC 4C 3F` | original / `CDCC4C3F` -> `CDCC4C3F` | shipped quality08 (mod disabled, no-op) |
-| **0.9** | **`0x3F666666`** | **`66 66 66 3F`** | **`CDCC4C3F` -> `6666663F`** | proposed; 0.899999976 |
-| **1.0** | **`0x3F800000`** | **`00 00 80 3F`** | **`CDCC4C3F` -> `0000803F`** | proposed; exact 1.0 |
+| **0.9** | **`0x3F666666`** | **`66 66 66 3F`** | **`CDCC4C3F` -> `6666663F`** | shipped `quality09`; 0.899999976 |
+| **1.0** | **`0x3F800000`** | **`00 00 80 3F`** | **`CDCC4C3F` -> `0000803F`** | shipped `quality10`; exact 1.0 |
 | 0.75 (optional) | `0x3F400000` | `00 00 40 3F` | — | 1440x812 after 4-px rounding |
 | 0.85 (optional) | `0x3F59999A` | `9A 99 59 3F` | — | 1632x920 |
 | 0.95 (optional) | `0x3F733333` | `33 33 73 3F` | — | 1824x1028 after 4-px rounding |
@@ -181,7 +205,7 @@ address; `tools/verify-patches.py` checks the same RVA+0x4000 mapping in raw `eb
 `0x3F800000` occurs 9,346 times in the image; do not use a bare byte search to apply it —
 keep `offset: "0x94E3138"`.
 
-Important preset trap: `0x94e3138` originally contains 0.8. A new 0.9/1.0 preset **must have
+Important preset trap: `0x94e3138` originally contains 0.8. The 0.9/1.0 presets **have
 its constant mod `enabled: true`**; a disabled mod (like current quality08) leaves 0.8.
 Conversely, for an explicit 0.8 preset either enable a no-op `CDCC4C3F -> CDCC4C3F` mod or keep
 the current disabled form; both resolve to 0.8 after the enabled retarget.
@@ -382,13 +406,14 @@ Computed with float32 multiplication, `+0.5f`, truncation and `+3 & ~3` for 1920
   shadows, VRAM pressure and run-to-run drift; it is a planning estimate, not a claim. Both
   0.9 and 1.0 are expected to be clearly below 0.8 in fights on RX 5700 XT; keep 0.7 default.
 
-7. Proposed preset files and exact byte-level patches
------------------------------------------------------
+7. Applied preset files and byte-level patches (2026-12-23)
+----------------------------------------------------------
 
-Create two new root presets (recommended names follow `.quality08.json`):
+Added at repository root:
 
-- `ufc6-visual-01.004.quality09.json` — copy current `ufc6-visual-01.004.json` and replace only
-  the final `Render scale constant 0.7` mod with:
+- `ufc6-visual-01.004.quality09.json` — 9,514 B, SHA-256
+  `ec65b311aad3322da4588c83a1376fdf09da19f1a1fd19f3c14f1b95f32c372a`. Byte copy of current `ufc6-visual-01.004.json`, with the
+  last render-scale mod changed to:
 
 ```json
 {
@@ -405,7 +430,8 @@ Create two new root presets (recommended names follow `.quality08.json`):
 }
 ```
 
-- `ufc6-visual-01.004.quality10.json` — same copy, final mod:
+- `ufc6-visual-01.004.quality10.json` — 9,514 B, SHA-256
+  `f69542507081ddd47dfe88d31b588e92c0349578c81146419aa42477454d2a2e`. Same copy with:
 
 ```json
 {
@@ -422,120 +448,92 @@ Create two new root presets (recommended names follow `.quality08.json`):
 }
 ```
 
-Keep everything else identical to current default: `Dynamic resolution off` **enabled**,
-`Render scale fixed 0.5 (retarget 08 -> 0x94E3138)` **enabled** (the legacy-named retarget),
-`No film grain` enabled, filmic/vignette/lens dirt/motion blur restored, all `Shadows quarter`
-pairs disabled (full shadows), `No depth of field` disabled (DOF on), `No crowd + no crowd
-animation` enabled, `Real-time game speed v3` enabled, `Fight at the PS5 pace` disabled, and
-the legacy `Render scale fixed 0.8 (NAO TESTADO)` disabled. Preserving full shadows/DOF makes
-0.9/1.0 directly comparable with the 0.7 default; if a lower-cost variant is desired instead,
-copy the performance preset's High-quarter shadow state explicitly and record it in the preset
-name/docs.
+Copied from the current default, not from the earlier temp candidates: all other mods are
+identical to `ufc6-visual-01.004.json`, including `Dynamic resolution off` enabled, the
+legacy-named retarget `Render scale fixed 0.5 (retarget 08 -> 0x94E3138)` enabled, `No film
+grain` enabled, filmic/vignette/lens dirt/motion blur restored, all `Shadows quarter` pairs
+disabled (full shadows), `No depth of field` disabled (DOF on), `No crowd + no crowd
+animation` enabled, `Real-time game speed v3` enabled, `Fight at the PS5 pace` disabled,
+the legacy `Render scale fixed 0.8 (NAO TESTADO)` disabled, and all three `Skip intro` mods
+enabled (`offset` `0x57305C0`, `0x57305D0`, `0x5730240`; `off`
+`31c0c3cccccccccccccccccccccccccc` -> `on` `b801000000c3cccccccccccccccccccc`).
 
-Byte-level verification done here against `%TEMP%\eboot-flat.bin`:
+Byte-level verification against `%TEMP%\eboot-flat.bin`:
 
 - Retarget mod at `0x1b453d6`: 32-byte `off` matches; applying it changes `0x1b453e2..0x1b453e8`
   to `48 8D 15 4F DD 99 07` -> target `0x94E3138`.
 - Constant slot at `0x94E3138`: original `CD CC 4C 3F`; `0.9` bytes `66 66 66 3F` and `1.0`
   bytes `00 00 80 3F` produce `0.899999976` and `1.0`.
-- Every other enabled `off` pattern in the candidate files matches the flat image. The only
-  non-matching entry is the same pre-existing disabled `Render scale fixed 0.8 (NAO TESTADO)`
-  mod that is already non-matching in the shipped default.
-- Temp candidates were written outside the repo at `%TEMP%\ufc6-renderscale\` (for exact
-  current CRLF/byte copies: `ufc6-visual-01.004.quality09.json` SHA-256
-  `cf706e539a075733131f5785c1e41282d330e8981e25f9e8127c0d5aa50acea4`, size 8,580 B;
-  `ufc6-visual-01.004.quality10.json` SHA-256
-  `b620ccfb894315c68601722ae9fe63ba74f536565ce02b5824657b29a026e187`, size 8,580 B). These
-  hashes change if the JSON text/line endings are re-serialized, so recompute after adding
-  the files.
+- Every enabled `off` pattern in both new files matches the flat image. The only non-matching
+  entry is the pre-existing disabled legacy `Render scale fixed 0.8 (NAO TESTADO)` mod, which
+  is also non-matching in the shipped default.
+- Earlier temp candidates (`%TEMP%\ufc6-renderscale\*.json`, SHA-256 `cf706e53…` /
+  `b620ccfb…`) were built before the skip-intro mods were added and were **not** shipped;
+  the repository files above are the current-default copies with the final hashes.
 
-Optional 0.8 profile (for the already-shipped quality08 file): copy
-`profiles/default-07.ufcprofile.json` to `profiles/sharp-08.ufcprofile.json`, set
-`metadata.name`/description, `render.quality=0.8`,
-`render.visual_patch="ufc6-visual-01.004.quality08.json"`, and `patch_files` hash
-`4373597aab34efbbfac79846bf9b83bbecccf06d78620d891ee313553b668746`; keep the default-07 env
-(`KYTY_SHADOW_INTERVAL="1"`, FSR sharpness 0.0, etc.). For 0.9/1.0 profiles use the same
-template with `render.quality` `0.9`/`1.0`, the new `visual_patch` names and the corresponding
-`patch_files` hashes above.
-
-8. Integration steps (when the presets are adopted)
----------------------------------------------------
-
-No changes below were made in this analysis.
+8. Applied integration and verification (2026-12-23)
+----------------------------------------------------
 
 ### 8.1 Visual presets (root)
-1. Add `ufc6-visual-01.004.quality09.json` and `ufc6-visual-01.004.quality10.json` as in §7.
-2. Verify with `python tools/verify-patches.py` against the real `eboot.bin` (or
-   `python tools/port_patches.py validate --patch <preset> --eboot <eboot.bin> --strict`), and
-   confirm the emulator log shows the selected mod listed as applied (not rejected/missing).
-3. Update `tools/smoke_check.py` to add invariants for the new presets (same mods as default
-   except the last constant mod name/`on`, expected bytes), and update `tools/release.py`
-   (`ufc6-visual-01.004*.json` payload list) and `Instalar-UFC6-AMD.ps1` required file lists.
+1. Added `ufc6-visual-01.004.quality09.json` and `ufc6-visual-01.004.quality10.json` as in §7.
+2. All enabled `off` patterns verified against `eboot-flat.bin`; full emulator-log confirmation
+   is still pending a game run (not performed here). On the real eboot, equivalent check:
+   `python tools/verify-patches.py --strict` (or `port_patches.py validate`).
+3. Added `tools/smoke_check.py` invariants: both files must differ from default only in the
+   render-scale constant mod `name`/`on`; constant/retarget must be enabled.
 
-### 8.2 `jogar.ps1` and `precarregar-cache.ps1` (keep in lockstep)
-- `ValidateSet('0.5','0.7','0.8')` -> add `'0.9','1.0'` (jogar.ps1 line 3; precarregar line 5).
-  Tested in Windows PowerShell 5.1: passing `-Quality 1.0` binds as string `1.0` and passes the
-  set; `-Quality 1` fails, so always pass `1.0`.
-- Profile quality allowlist `@('0.5','0.7','0.8')` (jogar.ps1 line 124; precarregar line 118)
-  -> add `'0.9','1.0'`.
-- `$qualityPatchName` mapping (jogar.ps1 line 130; precarregar line 124) -> add
-  `'0.9' -> 'ufc6-visual-01.004.quality09.json'` and
-  `'1.0' -> 'ufc6-visual-01.004.quality10.json'`.
-- `$shippedPatches` list (jogar.ps1 line 139; precarregar line 133) -> add the two new files.
-- `Test-VisualPreset` expectedName/expectedOn (jogar.ps1 lines 167-168; precarregar lines
-  152-156 add on-value check too) -> add:
-  `0.9 -> 'Render scale constant 0.9 (experimental)' / '6666663F'`,
-  `1.0 -> 'Render scale constant 1.0 (native 1080p)' / '0000803F'`.
-  Keep `enabled` required for 0.9/1.0 (the existing `-and $Q -ne '0.8'` disabled exception must
-  not apply to them; disabled would silently mean 0.8).
-- Update user-facing quality messages/Portuguese text in both scripts; `-Profile` + explicit
-  `-Quality` rejection still works for new values.
+### 8.2 `jogar.ps1` and `precarregar-cache.ps1` (applied)
+- `ValidateSet('0.5','0.7','0.8')` -> `ValidateSet('0.5','0.7','0.8','0.9','1.0')` in both.
+- Profile quality allowlist includes `'0.9','1.0'`; `$qualityPatchName` maps
+  `'0.9' -> 'ufc6-visual-01.004.quality09.json'`,
+  `'1.0' -> 'ufc6-visual-01.004.quality10.json'`; `$shippedPatches` includes both.
+- `Test-VisualPreset` checks `Render scale constant 0.9 (experimental)` / `6666663F` and
+  `Render scale constant 1.0 (native 1080p)` / `0000803F`; 0.9/1.0 require `enabled: true`
+  (only 0.8 retains the disabled exception). `precarregar-cache.ps1` also checks `on`.
+- Tested in Windows PowerShell 5.1: `-Quality 1.0` binds as `1.0`; `-Quality 1` fails
+  `ValidateSet`, so always pass `1.0`.
+- User-facing messages document `0.5/0.7/0.8/0.9/1.0`.
 
-### 8.3 `tools/ufcprofile.py` (and profile docs)
-- Extend `QUALITY_VISUAL_PATCH` (`0.9`, `1.0` -> new filenames), `QUALITY_SCALE_MOD`
-  (`0.9 -> ("Render scale constant 0.9 (experimental)", "6666663F")`,
-  `1.0 -> ("Render scale constant 1.0 (native 1080p)", "0000803F")`),
-  `KNOWN_PATCH_SHA256` (hashes of the new files), and `QUALITY_DESCRIPTIONS`.
-- Update error text and validation lists that hardcode "0.5, 0.7 or 0.8" (lines ~313, 317,
-  815), and `cmd_create --quality choices=[0.5, 0.7, 0.8]` (line 1310) -> add `0.9, 1.0`.
-- Update `cmd_apply` line ~751: currently prints `-Quality {quality:g}`, which prints `1` for
-  `1.0` and fails `ValidateSet('1.0')` (verified in PowerShell). Use `f"{quality:.1f}"` (or
-  print `-Quality 1.0`) for the command line; also update the "jogar.ps1 only maps 0.5/0.7/0.8"
-  note. Profile `render.quality` numbers in JSON (`1.0`) are fine; Python `float(1)` also
-  normalizes to `1.0`.
-- Extend `--selftest` fixtures/expected maps and `docs/UFCPROFILE.md` tables/hashes to include
-  0.9/1.0; recompute hashes only after the new preset files are final.
+### 8.3 `tools/ufcprofile.py` (applied)
+- `QUALITY_VISUAL_PATCH`, `QUALITY_SCALE_MOD`, `KNOWN_PATCH_SHA256`, `QUALITY_DESCRIPTIONS`
+  include `0.9`/`1.0`; `create --quality` choices include `0.9, 1.0`; validation/leaderboard
+  error texts and helper comments mention `0.5/0.7/0.8/0.9/1.0`.
+- `cmd_apply` now prints `-Quality {quality:.1f}` (so 1.0 is not printed as invalid `1`);
+  verified via `--selftest`.
+- `--selftest` extended with 0.9/1.0 fixtures, create/validate/apply checks, wrong `on` and
+  disabled-mod rejection; `python tools/ufcprofile.py --selftest` passes.
 
-### 8.4 Profiles and ancillary tools
-- Add `profiles/ultra-09.ufcprofile.json` and `profiles/native-10.ufcprofile.json` (and
-  optionally `profiles/sharp-08.ufcprofile.json`) as described in §7. Validate with
-  `python tools/ufcprofile.py validate <profile> --check-files --root <repo>`. Each profile
-  must use `patch_files` hash matching its JSON and `render.quality` matching its file.
-- Update tool maps that list preset filenames:
-  `tools/companion_server.py` (`PATCH_QUALITY` / `VISUAL_PATCH_QUALITY` around lines 88-97),
-  `tools/flight_recorder.py` (around lines 119-128), `tools/game_smoke.ps1` (ValidateSet line 3
-  and `visualPatchRel` lines 69-77), `tools/optimize_play.ps1` (ValidateSet line 12 and mapping
-  lines 427-435), and the launcher/UI reports if replaced.
-- `Iniciar-UFC6-AMD.cmd` currently only documents/passes `0.7/0.5` (line 144 preset selection,
-  201/206 messages) and `Otimizar-Jogar.cmd` only `0.5/0.7/0.8` (lines 183/188); extend them
-  only if these presets should be first-class launcher choices. The minimal safe rollout is
-  scripts + profiles (`-Quality 0.9/1.0`, `-Profile`), keeping the launcher at 0.7/0.5/0.8.
+### 8.4 Profiles and ancillary tools (applied)
+- Added `profiles/quality-09.ufcprofile.json` and `profiles/quality-10.ufcprofile.json`
+  (based on current default-07 env, 75 keys, full shadows, skip-intro presets; patch_files
+  hashes above). Both pass `validate --check-files`; existing profiles also still pass.
+- Updated quality/patch lists in `tools/companion_server.py`,
+  `tools/flight_recorder.py`, `tools/game_smoke.ps1`, `tools/optimize_play.ps1`,
+  `tools/release.py`, `Instalar-UFC6-AMD.ps1`, `tools/validate_repo.py`.
+- Updated `Iniciar-UFC6-AMD.cmd` and `Otimizar-Jogar.cmd` to accept positional/`-Quality`
+  `0.9`/`1.0` (and aliases `9`/`10`), `0.8` where missing, map to the new presets, and print
+  help; the Iniciar interactive prompt keeps `[1] 0.7` / `[2] 0.5` and notes `-Quality
+  0.8|0.9|1.0` for experimental presets.
+- Tests updated/passing: `python tools/ufcprofile.py --selftest`,
+  `python tools/smoke_check.py` (6/6), `python tools/validate_repo.py`,
+  `python tools/test_launchers.py` (40 passed, including 0.9/1.0 dry-run, profile and wrapper
+  tests), `tools/verify-patches.py --selftest`, `tools/bench.py --selftest`,
+  `tools/companion_server.py --selftest`, `tools/flight_recorder.py --selftest`.
 
-### 8.5 Launcher (`ufc6/launcher/launch.c` / `launch.h`, external clone)
-The source clone is absent from this repo; the relevant code is visible in
-`source/kytyps5-ufc6-rdna1.patch` and `source/LAUNCHER-UI-REPORT.md`. To expose 0.9/1.0:
-- Add enum values after `LQ_SHARP_08` (e.g. `LQ_QUALITY_09`, `LQ_NATIVE_10`) in `launch.h`;
-  keep existing values `0,1,2` unchanged so saved `launch.amd_quality` DWORDs stay valid.
-- `LOPTS[LO_AMD_QUALITY]`: `nvals` 3 -> 5 and append labels (e.g. `0.9 Ultra` and `1.0 Native`);
-  update its help note text.
-- `VISUAL_PATCH_NAME[3]` -> `[5]` with the two new filenames; `LaunchVisualPatchPath()`
-  bounds check `q > LQ_SHARP_08` -> `q > LQ_NATIVE_10`; keep the existing fallback-to-0.7 rule
-  for a missing variant file.
-- Update `LaunchSelfTest()` checks `9050`-`9055` (option shape/nvals, per-variant fallback,
-  restore defaults) for the new values and add binary/selftest checks; rebuild the public
-  launcher, verify `--selftest` exit 0 and UTF-16 strings for new filenames/labels; update
-  `source/kytyps5-ufc6-rdna1.patch`, `source/LAUNCHER-UI-REPORT.md`, `docs/LIVE-VALIDATION.md`
-  and payload hashes. Until this is done, do not document 0.9/1.0 as launcher options.
+### 8.5 Launcher (`ufc6/launcher`) — not modified
+- The external source tree `../ufc6rel/src/KytyPS5-UFC6-v135/ufc6/launcher` exists and matches
+  the shipped `UFC6-Launcher.exe` (517,120 B, `87de273f…`), but neither
+  `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\...\vcvars64.bat` nor
+  another MSVC `vcvars64.bat` is installed on this host (`cl` not found). `build.cmd` cannot
+  run safely, so the launcher source, `source/kytyps5-ufc6-rdna1.patch` and the binary were
+  left unchanged.
+- Consequently `UFC6-Launcher.exe` still exposes only `0.7 Default`, `0.5 Fast`, `0.8 Sharp`
+  and `VISUAL_PATCH_NAME[3]`; scripts/wrappers/profiles support `-Quality 0.9|1.0`. This is the
+  documented fallback for this delivery. If MSVC Build Tools become available later, apply the
+  earlier plan: append `LQ_QUALITY_09`/`LQ_NATIVE_10` enums (keep 0/1/2 values), `nvals 3 -> 5`
+  with labels, `VISUAL_PATCH_NAME[5]`, `q > LQ_NATIVE_10` bound, update checks 9050-9055,
+  rebuild `build.cmd`, run `--selftest`, verify UTF-16 strings, and refresh
+  `source/kytyps5-ufc6-rdna1.patch` and hashes.
 
 9. Validation matrix, fps and visual quality criteria
 ------------------------------------------------------
@@ -550,8 +548,8 @@ no HDR. Do **not** attribute fixed-scale results while `Dynamic resolution off` 
 | --- | --- | --- | --- | --- | --- |
 | A | `ufc6-visual-01.004.json` | 0.7 / 1344x756 | off | full / on / off | current default baseline |
 | B | `ufc6-visual-01.004.quality08.json` | 0.8 / 1536x864 | off | full / on / off | 0.8 clarity reference (current file, constant mod disabled) |
-| C | `ufc6-visual-01.004.quality09.json` | 0.9 / 1728x972 | off | full / on / off | proposed 0.9 experimental |
-| D | `ufc6-visual-01.004.quality10.json` | 1.0 / 1920x1080 | off | full / on / off | proposed 1.0 native experimental |
+| C | `ufc6-visual-01.004.quality09.json` | 0.9 / 1728x972 | off | full / on / off | applied 0.9 experimental (not yet game-run validated) |
+| D | `ufc6-visual-01.004.quality10.json` | 1.0 / 1920x1080 | off | full / on / off | applied 1.0 native experimental (not yet game-run validated) |
 | E | optional `quality08` with explicit `CDCC4C3F` constant mod enabled | 0.8 / 1536x864 | off | full / on / off | sanity check that enabled no-op = disabled original |
 
 Functional/patch checks each row:
@@ -570,7 +568,7 @@ Performance matrix (per row, same route/scene):
   equivalent fixed fight clip); warm cache; 3 runs per row, report median fps, p95 ms,
   `gpu-busy`/`gpu-gap` (and `game%`) per interval. Record FSR/PSSR activity lines (`FSR:`,
   `FSR inputs:`, `PSSR2:`) to know whether FSR ran.
-- Acceptance guidelines (proposed):
+- Acceptance guidelines (derive from tests below; thresholds are targets, not measurements):
   - A (0.7) must remain the default and must not regress; B (0.8) must reproduce its existing
     ~49-53 fps class or document the current delta.
   - C (0.9): adopt as an experimental option only if it passes functional checks, shows no
@@ -602,9 +600,9 @@ Visual-quality matrix (per row, same camera/time, PNG lossless capture of the ga
 
 Rollback rule: if any row fails functional checks, shows post-fx/TAAU artifacts, or causes
 instability, keep the shipped 0.7/0.5/0.8 files and the existing scripts unchanged; 0.9/1.0
-remain temp-profile experiments only. All new preset/profile/tool work should be tested with
-`tools/smoke_check.py`, `tools/ufcprofile.py --selftest`, `tools/test_launchers.py`, and the
-existing validation scripts before any release/commit.
+remain experimental manual/-Quality/profile presets only (not default, not launcher). All new
+preset/profile/tool work passed static/script tests listed in §8.4; no game launch was run,
+so runtime validation and fps/visual captures remain pending.
 
 10. Open questions / not proven statically
 ------------------------------------------
@@ -621,4 +619,5 @@ existing validation scripts before any release/commit.
 - Dynamic-resolution behavior with `c=0.9/1.0` when the off patch is removed (threshold ratio
   clamps above); not validated and not needed for fixed presets.
 - Real 0.9/1.0 fps and visual measurements (none exist today); all cost statements above are
-  pixel-count calculations or rough projections from the historical 0.7/0.8 notes.
+  pixel-count calculations or rough projections from the historical 0.7/0.8 notes. The new
+  presets are shipped as experimental; the launcher does not yet expose them.

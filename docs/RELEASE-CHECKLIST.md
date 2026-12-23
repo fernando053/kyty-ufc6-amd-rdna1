@@ -60,10 +60,10 @@ Error/Fatal/materialize-failed lines, and reports median/max fps.
       `git diff` against the base must update `source/kytyps5-ufc6-rdna1.patch`; update the
       patched-tree commit in `source/README.md` and verification notes. Current state
       (2026-12-23): 52 files, 2,718 insertions(+), 209 deletions(-), SHA-256
-      `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; patched tree `d10343a`.
+      `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; patched tree `920159f`.
 - [ ] Confirm the payload binaries were rebuilt from that source and match: root
       `kyty_emulator.exe` = 35,234,816 B, SHA-256
-      `ddc68f3ccaa80ed196237da4c53bec8c7878d9c08043ed21a800903edfb10250`; `UFC6-Launcher.exe` =
+      `e4e0868a8d20c939da9d7cf46e347b6e81dbba0975e0007212ce66f3431e3e00`; `UFC6-Launcher.exe` =
       516,608 B, SHA-256
       `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220` (HDR guard, `--selftest` ok).
 - [ ] **Sanitize build paths:** build from a neutral path or strip debug/source path strings so
@@ -106,15 +106,19 @@ python tools/release.py --require-clean
       df673177, eaa2e431) and tightened guards on 46328ab4/7defe0f5/7646d6f0 (min 4) and
       ba78160c (min 32) — `fsr/`, `dlss/`, RDNA1 layer, launchers, configs, notices, source patch).
 - [ ] Payload/config expectations: root `kyty_emulator.exe` 35,234,816 B SHA-256
-      `ddc68f3ccaa80ed196237da4c53bec8c7878d9c08043ed21a800903edfb10250`; `UFC6-Launcher.exe`
-      516,608 B SHA-256
+      `e4e0868a8d20c939da9d7cf46e347b6e81dbba0975e0007212ce66f3431e3e00`; `UFC6-Launcher.exe`
+      517,120 B SHA-256
       `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220` (HDR toggle
-      hidden/disabled, no `--hdr`); visual JSONs all restore depth of field (`No depth of field`
-      disabled), film grain off, filmic/vignette/lens dirt/motion blur restored, High quarter
-      shadows + interval 2 — hashes
+      hidden/disabled, no `--hdr`; launcher selector remains 0.7/0.5/0.8, scripts/profiles
+      support experimental 0.9/1.0); visual JSONs restore depth of field (`No depth of field`
+      disabled), film grain off, filmic/vignette/lens dirt/motion blur restored, full shadows
+      (quarter mods OFF; `.performance.json` keeps High quarter) + `KYTY_SHADOW_INTERVAL=1`,
+      skip-intro mods on — current hashes
       `7e32cb9094d5baa79d943cc7128c3af3c3187492b966e16ce77d295933c98685` (0.7),
-      `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db` (0.5),
-      `a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a` (0.8);
+      `899f493dfc5dc192875dd783fafbc9c85854f4a7a44f56d22587163655a5dbd2` (0.5),
+      `a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a` (0.8),
+      `ec65b311aad3322da4588c83a1376fdf09da19f1a1fd19f3c14f1b95f32c372a` (0.9 experimental),
+      `f69542507081ddd47dfe88d31b588e92c0349578c81146419aa42477454d2a2e` (1.0 native experimental);
       `KYTY_BC_STORAGE_ALIAS` default on; intro T1/T2 probes remain off/reverted.
 - [ ] Current Release ZIP SHA-256 (2026-12-23): compare the uploaded asset against the release `SHA256SUMS.txt` (hashes are updated on upload; do not hardcode in docs);
       refresh `dist/SHA256SUMS.txt` if anything is rebuilt.
@@ -129,8 +133,8 @@ python tools/release.py --require-clean
       GitHub Actions is disabled (account billing lock; workflows are archived in
       `docs/ci-disabled/`). Run `Validar-Repositorio.cmd` (or `tools/validate_all.ps1`) /
       `python tools/release.py --validate-only` locally; attach the **source snapshot**
-      referenced by current `source/README.md` (`kytyps5-ufc6-rdna1-source-d10343a.tar.gz`,
-      commit `d10343a`, tree `afe6e52c...`) as a release asset if it is not already attached
+      referenced by current `source/README.md` (`kytyps5-ufc6-rdna1-source-920159f.tar.gz`,
+      commit `920159f`, tree `afe6e52c...`) as a release asset if it is not already attached
       and verify its SHA-256; it is not tracked in Git (removed from the tree by `4fc3eb5`).
       The archived workflow never builds the payload ZIP. Update this name if the patched tree
       changes.

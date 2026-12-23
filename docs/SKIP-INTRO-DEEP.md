@@ -136,7 +136,7 @@ decompilation is claimed, only Capstone disassembly.
 | `CinematicManager` per-frame skip/hold logic, function start `0x1356040` (ends ~`0x135672a`) | Finds active entry from map `[rdi+0x623b8]` keyed by `[rdi+0x1868]`; requires entry bytes `[rbx+0x2a0]==1`, `[rbx+0x251]==1`, `[rbx+0xcc]==0`, `[rbx+0xd9]==0`; requires byte `[rdi+0x1822]==1` (`and al,[rdi+0x1822]` at `0x1356109`), `[rdi+0x1864]!=1`, `[rdi+0x185d]==0`, vtable byte `[entry_vtable+0xa4]==1`; accumulates hold timing at `[rdi+0x1840]` vs `[rdi+0x1844]`; when `[rdi+0x185c]==1` it sends event `0x9721fe2e` via `0x134f830` and sets `[rdi+0x185d]=1` (`0x13565d2`); otherwise sends `0xa3f70935` (`0x135660c`) and updates skip-prompt state |
 | `CinematicManager::inEvent` handler, function start `0x1354760` | Direct xref at `0x1354929` to format string `CinematicManager: inEvent: event_RequestSkip: %s` (`0x912362d`); requires `[rdi+0x185c]==1` and `[rdi+0x185d]==1` (`0x1354781/0x135478e`), finds active entry; if entry `[+0x2a0]==1 && [+0x251]==1`, calls `0x1354240`; otherwise `0x135496b` calls `0x13549a0` (`doRequestSkip`) and clears `[rbx+0x185d]=0` (`0x1354970`) |
 | `CinematicManager::doRequestSkip`, function start `0x13549a0` | Direct xref at `0x1354a4f` to `CinematicManager:doRequestSkip run` (`0x9141992`); sets entry byte `[r15+0x294]=1` (`0x1354a9a`), calls `0x1359180`, checks `[r15+0xc0]`, `[r15+0x298]` and vtable byte `+0xaa`, sends event `0x9bb5cb4f` via `0x134f830` (`0x1354b43`) |
-| Event handler function `0x134c720` | Direct xref at `0x134cc5d` to the same `event_RequestSkip` format; also xref at `0x134cef0` to `event_ResetSkipState` (`0x9338a6f`); sets `[r14+0x185c]=1` at `0x134d339` in one event branch (input/request path) and jumps to end |
+| Event handler function `0x134c720` | Direct xref at `0x134cc5d` to the same `event_RequestSkip` format; `0xa3f70935` (`RequestSkip`) branch calls `0x13549a0`; event `0x1f44953e` (`OnlineNIS`) sets `[r14+0x185c]=1` at `0x134d339`; also handles `event_ResetSkipState` (`0x134cef0`) |
 | `ClientCinematicManager::RequestSkip` / `doResetSkipState` / `CinematicEntry::doSkip` / `IsSkippingEnabled` | Present as reflection/metadata strings (`0x949acfb`, `0x9319a83`, `0x9338af8`, `0x9338b34`); direct call-site mapping not established by this scan |
 
 Flags `0x185c`/`0x185d` behavior shows a two-step path: a hold/request flag is set
@@ -255,11 +255,10 @@ Brightness setup / saved brightness:
   profile for baseline screenshots. Acceptance screenshot on the fresh profile must show
   `BRIGHTNESS -0%` / `CONTRAST +0%`. (`docs/media/settings.webp` shows `-10%` from a
   non-default/saved state and is not the baseline.)
-- Input-only intro skipping remains unverified: existing runs tried Cross taps/holds,
+- Input-only intro skipping in the earlier runs was unverified: tried Cross taps/holds,
   Circle, Square, Triangle, Options and Touchpad and the prompt did not react
-  (`docs/PERF-AB-RESULTS.md:74-75`). Re-test input only after enabling the
-  `ui_opening_experience_allow_skip_movie` test patch; do not claim an input button works
-  from the static data alone.
+  (`docs/PERF-AB-RESULTS.md:74-75`). §8 explains the hold-to-skip timer (`>1.25 s`) and
+  provides a 4 s hold replay; runtime confirmation is still pending.
 
 ## 6. Validation plan (future, permitted build/run; not performed)
 
@@ -288,8 +287,9 @@ Brightness setup / saved brightness:
 
 ## 7. Open unknowns
 
-- Exact input-to-`0x185c` mapping and the source of gate byte `[rdi+0x1822]` were not
-  decoded; the safe button/hold sequence for the SKIP prompt is therefore unproven.
+- Earlier draft: exact input-to-`0x185c` mapping was not decoded. Updated in §8: `0x185c` is set
+  by the `OnlineNIS` event, while skip-button polling uses the hold accumulator `[+0x1848]`
+  in `0x1356040`. A hold of >1.25 s is required; runtime confirmation is still pending.
 - The exact opening movie playback function and its file/codec were not mapped from
   metadata names; runtime tracing is needed to confirm which subsystem consumes
   `ui_opening_experience_allow_skip_movie` and `ui_bootflow_short_movie`.
@@ -301,3 +301,125 @@ Brightness setup / saved brightness:
 
 ## Runtime test (2026-12-23)
 - Applied the three guest patches (`0x57305C0`, `0x57305D0`, `0x5730240`) via a temp visual JSON and ran with the Cross-only replay. Bootflow was shortened (title 25s, brightness 45s with BRIGHTNESS -0% untouched, cinematic 65s), but at 145s a story cinematic was still playing; the Cross replay did not trigger the in-game SKIP prompt. The patches alone do not skip the opening movie; guest skip handler/input mapping remains required.
+
+
+## 8. Deep skip mechanics and concrete test solution (update 2026-12-23)
+
+### 8.1 Why the SKIP prompt did not react to the Cross replay
+
+The tutorial/opening documentary prompt (`X SKIP`, shown at 65-145 s in the temp screenshots)
+is **hold-to-skip**, not a tap-to-skip button. The update function `0x1356040` polls the
+cinematic skip button and accumulates a hold timer:
+
+- State init in the `CinematicManager` constructor (`0x1350e70`):
+  - `0x13513bc`: `vmovsd xmm0, [0x94e1ec0]` loads two floats `0.0f, 1.0f`;
+    `0x135144b`: `vmovsd [rbx+0x1840], xmm0` stores `[+0x1840]=0.0f` and
+    `[+0x1844]=1.0f` (**1.0 s cooldown** before polling starts).
+  - `0x1351475`: `mov word [rbx+0x185c], 0` clears `[+0x185c]` and `[+0x185d]`;
+    `0x13561dc` handles the `[+0x1864]` state.
+- `0x1356040` per-frame update (called from `0x13551f8` with delta `xmm0 = [r14+8]`):
+  - Finds the active entry via map `[rdi+0x623b8]` / key `[rdi+0x1868]`.
+  - Requires entry byte `[+0x2a0]==1 && [+0x251]==1` to jump to `0x1354240` (reset state),
+    otherwise requires active index `eax != 0` and byte `[rdi+0x1822]==1`
+    (`0x1356104..0x1356111`); in handler `0x13537c0`, `[rdi+0x1822]` is set to 1 by event
+    `0x1be8276d` (`0x13538cd`) and cleared to 0 by event `0xb6d003fd` (`0x135387b`).
+    (`OnlineNIS` `0x1f44953e` sets `[rdi+0x185c]=1` in `0x134c720` at `0x134d339`.)
+  - Requires `[entry+0xcc]==0`, `[entry+0xd9]==0`, `[rdi+0x1864]!=1`, `[rdi+0x185d]==0`,
+    settings pointer non-null and byte `[[entry]+0xa4]==1`.
+  - **1.0 s cooldown:** `[+0x1840]` accumulates delta until `[+0x1840] >= [+0x1844]`
+    (`0x1356164..0x1356186`; initial 0.0 vs 1.0 from `0x94e1ec0`).
+  - **Required hold value** is written to `[rdi+0x1860]` at `0x13561d4`: source is
+    `[entry+0x2cc]` if `>= 0`, else `[[entry]+0x8c]`, else constant
+    `0x94d0db4 = 1.25f` (`0x13561a1..0x13561d4`). A platform button map is resolved by
+    `0x13523c0` from `[[entry]+0x48]` (platform key -> returned id; default 5).
+  - Input polling (`0x2f97dd0`, `0x2f955f0`, `0x2f95e10`, virtual `+0x110`/`+0x198`/`+0x128`/`+0x158`)
+    sets `[rbp-0x44]`/`r14b`; while held, `[rdi+0x1848] += dt` at `0x13564ee`; when
+    **not** held, it decays `[+0x1848] -= 2*dt` and clamps at 0 (`0x13564ce..0x13564e4`).
+  - `0x1356536..0x1356546`: if `[+0x1848] > [+0x1860]` (or the secondary input flag),
+    it emits event `0xdcf7503e` to `[manager+0x18a0]` via `0x134f5f0` and marks
+    `[+0x1864]=1`.
+  - `0x13565ae` branches:
+    - `[+0x185c]==1` (`OnlineNIS` was received): sends event `0x9721fe2e`
+      (`OnlineNISSkipped`) via `0x134f830` (name map at `0x134f580`/`0x9406dff`) and sets
+      `[+0x185d]=1`.
+    - `[+0x185c]!=1`: optionally calls `0x1354e90` for the fade, then at `0x1356601`
+      sends event `0xa3f70935` (`RequestSkip`) to the event handler `0x134c720`.
+- `0x134c720` branch `0xa3f70935` (log `CinematicManager: inEvent: event_RequestSkip: %s`
+  at `0x134cc5d`) calls `0x13549a0` (`doRequestSkip`).
+- `0x13549a0` (`CinematicManager:doRequestSkip`):
+  - re-finds the entry, sets `[entry+0x294]=1`;
+  - calls `0x1359180`, runs the fade/reset checks (`0x1354aa7..0x1354b10`);
+  - sends event `0x9bb5cb4f` = `DoSkip` via `0x134f830` (`0x1354b43`) and event
+    `0xaa8f50e5` = `OnSkip` via `0x134f5f0` (`0x1354b70`);
+  - `0x1354760` is **not** the primary input handler: it is called by `0x13537c0` on event
+    `0x0d9b4318` = `OnlineNISSynced` (`0x1353c76`), and itself queues `OnlineNISSkipped`,
+    optional fade, `doRequestSkip` and clears `[+0x185d]`.
+
+Event-name mapping was verified by the guest's djb2-xor hash `h = (h*33) ^ c` (32-bit)
+against known strings: `0xa3f70935=RequestSkip`, `0x1f44953e=OnlineNIS`,
+`0x0d9b4318=OnlineNISSynced`, `0x9721fe2e=OnlineNISSkipped`, `0x9bb5cb4f=DoSkip`,
+`0xaa8f50e5=OnSkip`.
+
+Consequences for the failed run:
+
+- Existing `readme_replay.txt` sends **120 ms Cross taps** (`0.12 s` press, then release;
+  note the file uses decimal-looking `16384`/`16` which the `%x` parser reads as
+  `0x16384`/`0x16`, but the press is still only 0.12 s).
+- A release decays the accumulator at **2x real time**, so any tap shorter than the
+  required hold never reaches `[+0x1848] > [+0x1860]`. The default threshold is **1.25 s**
+  (or the cinematic entry/config override). The earlier live-pad probes held only
+  `0.6 s` / `1.2 s`, just under 1.25 s, so they could not trigger it either.
+- After the replay's last event (`94.8 s`), no input is injected; the movie can remain on
+  screen past 145 s. The three bootflow callback patches only shorten the timer/startup;
+  they do not force the movie hold-to-skip.
+- Holding Cross continuously for >= 2 s (recommended 4 s) after the prompt should drive
+  the normal skip path. This needs no new guest patch and is the safest test route.
+
+### 8.2 Prepared temp replay (no repository edit)
+
+Directory `%TEMP%\ufc6_skip_test\` (expanded on this machine:
+`C:\Users\FERNANDO~1\AppData\Local\Temp\ufc6_skip_test\`):
+
+| File | Purpose |
+|---|---|
+| `replay_hold_skip.txt` | Same route prefix as `readme_replay.txt` through 53.52 s (keeps the known menu path), then **4 s continuous Cross holds** at 55-59, 64-68, 74-78, 84-88, 94-98 s (clean hex mask `4000`; Up `10` at 62/72 s; final release 98.5 s). |
+| `visual_skip_hold0.json` | Temp copy of current visual JSON + test mod setting the required hold to `0.0f` at `0x13561D4` (`c5fa118660180000` -> `31c0898660180000`: `vmovss [rsi+0x1860],xmm0` -> `xor eax,eax; mov [rsi+0x1860],eax`). Any Cross press after cooldown should trigger. |
+| `visual_skip_auto.json` | Temp visual JSON + test mod at `0x13564A4` (`740c` -> `9090`, `je` -> NOPs) so the update treats the skip button as held every frame. It should auto-skip after cooldown + default hold. |
+| `visual_skip_auto_force.json` | Temp visual JSON + auto-hold above + bypass gate at `0x1356109` (`228722180000` -> `909090909090`, NOP `and al,[rdi+0x1822]`) + force RequestSkip branch at `0x13565B8` (`7521` -> `eb21`, `jne 0x13565db` -> `jmp 0x13565db`). Test-only fallback; forces `doRequestSkip` even if `OnlineNIS` flag is set, and may auto-skip later skippable cinematics. |
+| `jogar_skiptest.ps1` | Temp copy of `jogar.ps1` with `$root` fixed to the release repository and `UFC6_SKIP_TEST_PATCH` override; syntax-checked only, not launched. |
+| `README.txt` | Exact usage notes. |
+
+All temp mod `off` bytes were checked against `eboot-flat.bin` at the stated offsets
+(match = true); all visual JSON copies retain the shipped 0.7 render-scale mod and the
+three existing intro/bootflow patches. No root/source file was edited.
+
+Usage summary (user runs; this analysis did not launch):
+
+1. **Safest first test (no new guest patch):** current root preset + `replay_hold_skip.txt`
+   through `KYTY_DEBUG_PAD_REPLAY` and `KYTY_DEBUG_PAD_REPLAY_START_FILE` set to
+   `%TEMP%\ufc6_skip_test\start_go.txt`; create the start file 15 s after emulator start
+   (same origin as previously working `readme_replay.txt`). Watch at ~70 s wall: the first
+   4 s hold is intended to skip the movie.
+2. **Only if hold replay still does not skip:** set
+   `UFC6_SKIP_TEST_PATCH=%TEMP%\ufc6_skip_test\visual_skip_auto_force.json` and run
+   `jogar_skiptest.ps1 -Game "<PPSA23566-app0>" -ForceClose` (or copy the temp JSON to a
+   location you pass to your own emulator command). If that works, bisect to
+   `visual_skip_hold0.json` or `visual_skip_auto.json` to use the least invasive patch.
+3. Restore/ignore temp env afterward; press/release input must not leave Cross held into
+   gameplay (the replay ends with a zero-button event at 98.5 s).
+
+Risks/limits:
+
+- `replay_hold_skip.txt` timing assumes the same replay clock origin as the prior
+  `readme_replay.txt` run (start file + 15 s) and the shipped 3 bootflow patches. If
+  timings shift, move the 4 s hold windows to after the prompt appears.
+- `visual_skip_*` files are **test-only**; they alter skip behavior globally for active
+  skippable cinematics and are not release changes. `visual_skip_auto_force.json` also
+  bypasses the `0x1822` gate and the OnlineNIS branch, so validate tutorial progression
+  and brightness screenshots before considering any shipping use.
+- No runtime validation of these new temp files was performed here; the hold-threshold
+  conclusion is static code analysis of `0x1356040` and the prior failed input attempts.
+
+
+## Hold-to-skip verified (2026-12-23)
+- Cause found: skip prompt is hold-to-skip (>1.25 s Cross, cooldown 1 s, at 0x1356040). Using `%TEMP%/ufc6_skip_test/replay_hold_skip.txt` (Cross held 4 s at 55-59/64-68/74-78/84-88/94-98 s) with the 3 bootflow patches, tutorial HUD was reached by ~100 s (was ~225 s), 0 errors, brightness stayed -0%. The earlier taps were 0.12 s and could never trigger it. Fallback test-only JSON patches (hold0/auto) remain documented; not needed.

@@ -334,4 +334,4 @@ Qt UI is not the shipped launcher stack; no port.
 
 
 ## Runtime verification (2026-12-23)
-- Built candidate and 260s smoke: GAME SMOKE PASS, 0 Error/Fatal; log `saved 28245124 bytes (7907209 bytes zstd) to _PipelineCache/PPSA23566.bin`; adopted in root emulator (ddc68f3c…).
+- Built candidate and 260s smoke: GAME SMOKE PASS, 0 Error/Fatal; log `saved 28245124 bytes (7907209 bytes zstd) to _PipelineCache/PPSA23566.bin`; adopted in root emulator (e4e0868a…).

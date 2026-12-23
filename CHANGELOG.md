@@ -1,25 +1,55 @@
 # Changelog
 
+## Experimental 0.9/1.0 render-scale presets and profiles (2026-12-23)
+
+- Added `ufc6-visual-01.004.quality09.json` (render scale 0.9, 1728x972; `on=6666663F`,
+  SHA-256 `ec65b311aad3322da4588c83a1376fdf09da19f1a1fd19f3c14f1b95f32c372a`) and `ufc6-visual-01.004.quality10.json` (render scale 1.0 native
+  1920x1080; `on=0000803F`, SHA-256 `f69542507081ddd47dfe88d31b588e92c0349578c81146419aa42477454d2a2e`). Both are byte copies of the current default
+  preset (full shadows, DOF restored, film grain off, skip-intro mods on, dynamic resolution
+  off, retarget enabled) with only the render-scale constant mod changed; enabled `off` patterns
+  match the 01.004 flat image. Experimental/unmeasured in-game; default remains 0.7.
+- Integrated `-Quality 0.9|1.0` in `jogar.ps1`, `precarregar-cache.ps1`, `Iniciar-UFC6-AMD.cmd`,
+  `Otimizar-Jogar.cmd`, `tools/ufcprofile.py` (`QUALITY_*` maps, `KNOWN_PATCH_SHA256`,
+  `create --quality`, `apply` prints `-Quality 1.0` correctly, `--selftest`), and ancillary
+  tools (`tools/game_smoke.ps1`, `tools/optimize_play.ps1`, `tools/companion_server.py`,
+  `tools/flight_recorder.py`, `tools/release.py`, `Instalar-UFC6-AMD.ps1`,
+  `tools/validate_repo.py`).
+- Added `profiles/quality-09.ufcprofile.json` (SHA-256
+  `b54d1228a40da08de2e33c870a08310a3d98b79a229b8a8e8d96cce2c06ea62c`) and
+  `profiles/quality-10.ufcprofile.json` (SHA-256
+  `ff1991ce5ebf18c293d965832b8bb44acd7f4e838bf8f029f9773b702cf26230`), both validated with
+  `tools/ufcprofile.py validate --check-files`; `tools/smoke_check.py` and
+  `tools/test_launchers.py` cover the new presets/profiles/qualities.
+- `UFC6-Launcher.exe` (and `source/kytyps5-ufc6-rdna1.patch`) was **not** rebuilt: the external
+  launcher source exists (`../ufc6rel/src/KytyPS5-UFC6-v135/ufc6/launcher`) but MSVC Build Tools
+  `vcvars64.bat` is not installed on this host. Its selector remains 0.7/0.5/0.8; 0.9/1.0 are
+  available through the scripts, wrappers and profiles. See `docs/RENDERSCALE-DEEP.md` §8.5.
+- Docs updated: `docs/RENDERSCALE-DEEP.md` (applied state and hashes), `docs/UFCPROFILE.md`,
+  `docs/OPTIMIZER.md`, `docs/UX-GUIDE.md`, `docs/FAQ.md`, `README.md`.
+
 ## Final docs sync + current payload (2026-12-23)
 
 - Current verified root payload: `kyty_emulator.exe` = 35,234,816 B, SHA-256
-  `ddc68f3ccaa80ed196237da4c53bec8c7878d9c08043ed21a800903edfb10250` (includes the BC6H
-  raw-storage alias fallback); `UFC6-Launcher.exe` = 516,608 B, SHA-256
+  `e4e0868a8d20c939da9d7cf46e347b6e81dbba0975e0007212ce66f3431e3e00` (includes the BC6H
+  raw-storage alias fallback); `UFC6-Launcher.exe` = 517,120 B, SHA-256
   `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220` (HDR toggle
   hidden/disabled, `--hdr` stripped, `--selftest` passes). Release ZIP SHA-256
   See the release asset `SHA256SUMS.txt` for the current ZIP hash (verified at upload).
   Earlier hashes in the entries below (`6c27a5a2…`, `488624ce…`, `d05e01c7…`,
   `4e5394ea…`) are historical.
 - Current visual presets (all restore depth of field, `No depth of field` disabled;
-  film grain off; filmic pass/vignette/lens dirt/motion blur restored; High quarter
-  shadows + `KYTY_SHADOW_INTERVAL=1`): `ufc6-visual-01.004.json` SHA-256
+  film grain off; filmic pass/vignette/lens dirt/motion blur restored; full shadows
+  (quarter mods OFF; `performance` keeps High quarter) + `KYTY_SHADOW_INTERVAL=1`; skip-intro
+  mods ON): `ufc6-visual-01.004.json` SHA-256
   `7e32cb9094d5baa79d943cc7128c3af3c3187492b966e16ce77d295933c98685`,
-  `ufc6-visual-01.004.performance.json` `281fb98b4ca133a91d4af73d3e0db244ce2e78c75ecc52417ed50fc9689ff6db`,
-  `ufc6-visual-01.004.quality08.json` `a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a`.
+  `ufc6-visual-01.004.performance.json` `899f493dfc5dc192875dd783fafbc9c85854f4a7a44f56d22587163655a5dbd2`,
+  `ufc6-visual-01.004.quality08.json` `a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a`,
+  `ufc6-visual-01.004.quality09.json` `ec65b311aad3322da4588c83a1376fdf09da19f1a1fd19f3c14f1b95f32c372a`,
+  `ufc6-visual-01.004.quality10.json` `f69542507081ddd47dfe88d31b588e92c0349578c81146419aa42477454d2a2e`.
   Profiles and `tools/ufcprofile.py` hashes match them.
 - `source/kytyps5-ufc6-rdna1.patch` is now 52 files, 2,718 insertions(+), 209
   deletions(-), SHA-256 `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`;
-  `source/README.md` records patched tree `d10343a` (the earlier 50-file / `e6f7b41`
+  `source/README.md` records patched tree `920159f` (the earlier 50-file / `e6f7b41`
   state is historical).
 - Shader set: 45 `.spv`/`.meta` pairs with feature/subgroup guards; five upgraded
   shaders (`0df40019`, `0e9d8b7f`, `a31f7bf9`, `df673177`, `eaa2e431`); subgroup
@@ -130,5 +160,10 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 - Five same-interface lab-verified shader upgrades (0df40019, 0e9d8b7f, a31f7bf9, df673177, eaa2e431) loaded cleanly in 260s smoke (0 errors, ~58-60 fps tutorial).
 
 ## ZM-perf ports + hair dark-preserve + skip patches (2026-12-23)
-- Adopted zstd pipeline-cache compression (28.2MB→7.9MB) and BDA dirty-range fallback filter from KytyPS5-zm-perf analysis; source commit d10343a6638948ed6e0b339c05d95939465475da.
+- Adopted zstd pipeline-cache compression (28.2MB→7.9MB) and BDA dirty-range fallback filter from KytyPS5-zm-perf analysis; source commit 920159fcf3ad4c987c8c5da70b2c2af5c6e0940d.
 - Adopted hair_dark_preserve variants across 3 interfaces; skip-intro bootflow patches added to presets (title/brightness/cinematic shortened; brightness stays -0%).
+
+## 0.9/1.0 presets + BC6H alias correctness + hold-to-skip (2026-12-23)
+- Added render scale 0.9/1.0 presets and profiles (scripts/wrappers/ufcprofile); launcher keeps 0.5/0.7/0.8.
+- Applied BC6H alias P1/P2 correctness fixes + narrow sync; smoke shows raw-storage-alias and 0 errors.
+- Hold-to-skip verified: holding Cross >1.25s at prompt skips opening cinematic; test route reaches tutorial at ~100s; brightness stays -0%.

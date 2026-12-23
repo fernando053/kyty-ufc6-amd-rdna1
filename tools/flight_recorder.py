@@ -111,8 +111,8 @@ SHADER_PATCH_RE = re.compile(
 TITLE_PROFILE_RE = re.compile(r"Title profile\s+([A-Za-z0-9._-]+)")
 PORTABILITY_RE = re.compile(r"KYTY_PORTABILITY_TIER\s*[:=]\s*([A-Za-z0-9._-]+)")
 AMD_PROFILE_RE = re.compile(r"\b(?:AMD|RDNA1)\s+(?:tuned\s+)?profile\b", re.IGNORECASE)
-QUALITY_RE = re.compile(r"(?i)\b(?:quality|render[\s_-]?scale)\s*[:=]\s*(0?\.\d+)")
-RENDER_SCALE_CONST_RE = re.compile(r"Render scale constant\s+(0?\.\d+)")
+QUALITY_RE = re.compile(r"(?i)\b(?:quality|render[\s_-]?scale)\s*[:=]\s*(0?\.\d+|1\.0)")
+RENDER_SCALE_CONST_RE = re.compile(r"Render scale constant\s+(0?\.\d+|1\.0)")
 PATCH_FILE_RE = re.compile(
     r"(?i)([A-Za-z0-9_.-]*(?:ufc6-visual|portheon-patch|_launcher-patch)[A-Za-z0-9_.-]*\.json)"
 )
@@ -120,11 +120,15 @@ GAME_PATCH_ARG_RE = re.compile(r"(?i)--game-patch\s+(?:\"([^\"]+)\"|'([^']+)'|(\
 PATCH_QUALITY = (
     (".performance.", "0.5"),
     (".quality08.", "0.8"),
+    (".quality09.", "0.9"),
+    (".quality10.", "1.0"),
 )
 VISUAL_PATCH_QUALITY = {
     "ufc6-visual-01.004.performance.json": "0.5",
     "ufc6-visual-01.004.json": "0.7",
     "ufc6-visual-01.004.quality08.json": "0.8",
+    "ufc6-visual-01.004.quality09.json": "0.9",
+    "ufc6-visual-01.004.quality10.json": "1.0",
 }
 
 # Never accept these as a log file (prevents accidentally bundling binaries/keys).

@@ -15,10 +15,14 @@ or in `HKCU\Software\UFC6-Kyty-Launcher` value `launch.path_game`; `jogar.ps1 -G
 
 **How do I choose quality vs FPS?**
 `jogar.ps1 -Quality 0.7` (default, sharper: 1344×756 + FSR), `jogar.ps1 -Quality 0.5`
-(960×540 + FSR, softer, faster) or experimental `jogar.ps1 -Quality 0.8` (1536×864; ~49–53 fps in one
-tutorial run, not default). They target the 1920×1080 output via FSR 3.1.6 (RCAS sharpness 0.0,
-sharpening disabled). All three presets restore depth of field (`No depth of field` disabled) and
-keep film grain off.
+(960×540 + FSR, softer, faster), or experimental `-Quality 0.8` (`quality08.json`, 1536×864;
+~49–53 fps in one tutorial run, not default), `-Quality 0.9` (`quality09.json`, 1728×972) and
+`-Quality 1.0` (`quality10.json`, native 1920×1080). The 0.9/1.0 presets are experimental and
+not yet runtime-measured; expect lower fps than 0.8. They target the 1920×1080 output via
+FSR 3.1.6 (RCAS sharpness 0.0, sharpening disabled). All five presets restore depth of field
+(`No depth of field` disabled), keep film grain off, full shadows (performance keeps High
+quarter) and skip-intro mods. The launcher selector remains 0.7/0.5/0.8; use `jogar.ps1` or
+the `quality-09`/`quality-10` profiles for 0.9/1.0.
 
 **Why did my game freeze on the intro/title?**
 Usually a stale emulator instance, or experimental shader-skip lists beyond
@@ -55,7 +59,7 @@ release is specifically for AMD RDNA1 drivers exposing `VK_AMD_shader_explicit_v
 
 **Where is the source?**
 Emulator changes are in `source/kytyps5-ufc6-rdna1.patch` (current 52 files, 2,718 insertions(+),
-209 deletions(-), patched tree `d10343a`; with rebuild notes in `source/README.md`); the Vulkan
+209 deletions(-), patched tree `920159f`; with rebuild notes in `source/README.md`); the Vulkan
 layer source is in `rdna1/`. The GPL-2.0 license applies to project code; third-party notices are
 in the root files and `fsr/`.
 

@@ -81,6 +81,8 @@ REQUIRED_REL_FILES = (
     "ufc6-visual-01.004.json",
     "ufc6-visual-01.004.performance.json",
     "ufc6-visual-01.004.quality08.json",
+    "ufc6-visual-01.004.quality09.json",
+    "ufc6-visual-01.004.quality10.json",
     "jogar.ps1",
     "jogar.cmd",
     "precarregar-cache.ps1",

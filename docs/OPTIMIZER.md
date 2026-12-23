@@ -52,6 +52,8 @@ Liga / Links: [Guia de utilizacao / User guide](UX-GUIDE.md) · [FAQ](FAQ.md) ·
 | `0.5` | `ufc6-visual-01.004.performance.json` | `0.5` | Mais rapida, imagem mais suave / faster, softer image |
 | `0.7` (padrao / default) | `ufc6-visual-01.004.json` | `0.7` | Nitida, recomendada / sharper, recommended |
 | `0.8` | `ufc6-visual-01.004.quality08.json` | `0.8` | Experimental, escala original / experimental, original scale |
+| `0.9` | `ufc6-visual-01.004.quality09.json` | `0.9` | Experimental, 1728x972, sem medicao / untested |
+| `1.0` | `ufc6-visual-01.004.quality10.json` | `1.0` | Experimental nativo 1080p, sem medicao / untested |
 
 ### Utilizacao
 
@@ -84,7 +86,7 @@ Parametros do `tools/optimize_play.ps1`:
 | Parametro | Valores | Efeito |
 | --- | --- | --- |
 | `-Game <pasta>` | pasta com `eboot.bin` | Forca a pasta do jogo (tem prioridade sobre `game-dir.txt`, registo e pastas proximas). |
-| `-Quality <q>` | `0.5`, `0.7` (padrao), `0.8` | Escolhe o patch visual / render scale. |
+| `-Quality <q>` | `0.5`, `0.7` (padrao), `0.8`, `0.9`, `1.0` | Escolhe o patch visual / render scale (0.8/0.9/1.0 experimentais). |
 | `-NoPrewarm` | interruptor | Salta o pre-carregamento do cache e arranca diretamente. |
 | `-DryRun` | interruptor | Mostra o plano e os comandos sem criar logs, sem pre-carregar e sem arrancar o jogo. |
 
@@ -186,6 +188,8 @@ escolhida; nesse caminho o pre-carregamento e saltado.
 | `0.5` | `ufc6-visual-01.004.performance.json` | `0.5` | Faster, softer image |
 | `0.7` (default) | `ufc6-visual-01.004.json` | `0.7` | Sharper, recommended |
 | `0.8` | `ufc6-visual-01.004.quality08.json` | `0.8` | Experimental, original scale |
+| `0.9` | `ufc6-visual-01.004.quality09.json` | `0.9` | Experimental, 1728x972, untested |
+| `1.0` | `ufc6-visual-01.004.quality10.json` | `1.0` | Experimental native 1080p, untested |
 
 ### Usage
 
@@ -218,11 +222,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\optimize_play.ps1 -Gam
 | Parameter | Values | Effect |
 | --- | --- | --- |
 | `-Game <folder>` | folder containing `eboot.bin` | Forces the game folder (wins over `game-dir.txt`, registry and nearby folders). |
-| `-Quality <q>` | `0.5`, `0.7` (default), `0.8` | Selects the visual patch / render scale. |
+| `-Quality <q>` | `0.5`, `0.7` (default), `0.8`, `0.9`, `1.0` | Selects the visual patch / render scale (0.8/0.9/1.0 experimental). |
 | `-NoPrewarm` | switch | Skips cache prewarm and launches directly. |
 | `-DryRun` | switch | Prints the plan and commands without creating logs, prewarming or launching. |
 
-The `.cmd` wrapper also accepts short forms `5`, `7`, `8`, `-Quality <q>`, `-Game <folder>`,
+The `.cmd` wrapper also accepts short forms `5`, `7`, `8`, `9`, `10`, `-Quality <q>`, `-Game <folder>`,
 `-NoPrewarm`, `-DryRun`, `-Help`/`/?`, and forwards extra switches to the script.
 
 ### Cache prewarm

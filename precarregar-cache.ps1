@@ -2,16 +2,16 @@ param(
     [string]$Game = "",
     [int]$ReplayThreads = 8,
     [int]$TimeoutSeconds = 300,
-    [ValidateSet('0.5','0.7','0.8')][string]$Quality = '0.7',
+    [ValidateSet('0.5','0.7','0.8','0.9','1.0')][string]$Quality = '0.7',
     [string]$Profile = "",
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Continue'
 $root = $PSScriptRoot
 # -Profile sets the quality itself (render.quality): reject an explicit non-default -Quality
-# (0.5/0.8) to avoid ambiguity. The default 0.7 may still be passed by wrappers; profile wins.
+# (0.5/0.8/0.9/1.0) to avoid ambiguity. The default 0.7 may still be passed by wrappers; profile wins.
 if ($Profile -and $Quality -ne '0.7') {
-    Write-Host "-Profile e -Quality $Quality nao podem ser combinados: o perfil define a qualidade (0.5/0.7/0.8). Usa apenas -Profile."
+    Write-Host "-Profile e -Quality $Quality nao podem ser combinados: o perfil define a qualidade (0.5/0.7/0.8/0.9/1.0). Usa apenas -Profile."
     exit 1
 }
 
@@ -115,13 +115,13 @@ if ($Profile) {
     try {
         $profileQuality = ([double]$profileData.render.quality).ToString('0.0', [System.Globalization.CultureInfo]::InvariantCulture)
     } catch { }
-    if (@('0.5','0.7','0.8') -notcontains $profileQuality) {
+    if (@('0.5','0.7','0.8','0.9','1.0') -notcontains $profileQuality) {
         Write-Host "Perfil .ufcprofile com qualidade invalida: '$profileQuality'"
         exit 1
     }
     $Quality = $profileQuality
 }
-$qualityPatchName = if ($Quality -eq '0.5') { 'ufc6-visual-01.004.performance.json' } elseif ($Quality -eq '0.8') { 'ufc6-visual-01.004.quality08.json' } else { 'ufc6-visual-01.004.json' }
+$qualityPatchName = if ($Quality -eq '0.5') { 'ufc6-visual-01.004.performance.json' } elseif ($Quality -eq '0.8') { 'ufc6-visual-01.004.quality08.json' } elseif ($Quality -eq '0.9') { 'ufc6-visual-01.004.quality09.json' } elseif ($Quality -eq '1.0') { 'ufc6-visual-01.004.quality10.json' } else { 'ufc6-visual-01.004.json' }
 $visualPatch = Join-Path $root $qualityPatchName
 if ($profileData) {
     $profilePatch = [string]$profileData.render.visual_patch
@@ -130,7 +130,7 @@ if ($profileData) {
             Write-Host "Perfil .ufcprofile com render.visual_patch invalido: '$profilePatch'"
             exit 1
         }
-        $shippedPatches = @('ufc6-visual-01.004.json','ufc6-visual-01.004.performance.json','ufc6-visual-01.004.quality08.json')
+        $shippedPatches = @('ufc6-visual-01.004.json','ufc6-visual-01.004.performance.json','ufc6-visual-01.004.quality08.json','ufc6-visual-01.004.quality09.json','ufc6-visual-01.004.quality10.json')
         if (($shippedPatches -contains $profilePatch) -and ($profilePatch -ne $qualityPatchName)) {
             Write-Host "Perfil .ufcprofile inconsistente: visual_patch '$profilePatch' nao corresponde a qualidade $Quality (esperado $qualityPatchName)."
             exit 1
@@ -149,10 +149,17 @@ if ($profileData) {
 if (-not (Test-Path -LiteralPath $visualPatch)) { Write-Host "Patch visual em falta: $visualPatch"; exit 1 }
 try {
     $preset = Get-Content -LiteralPath $visualPatch -Raw -Encoding UTF8 | ConvertFrom-Json
-    $expectedName = if ($Quality -eq '0.5') { 'Render scale constant 0.5 (performance)' } elseif ($Quality -eq '0.8') { 'Render scale constant 0.8 (original value)' } else { 'Render scale constant 0.7' }
+    $expectedName = if ($Quality -eq '0.5') { 'Render scale constant 0.5 (performance)' } elseif ($Quality -eq '0.8') { 'Render scale constant 0.8 (original value)' } elseif ($Quality -eq '0.9') { 'Render scale constant 0.9 (experimental)' } elseif ($Quality -eq '1.0') { 'Render scale constant 1.0 (native 1080p)' } else { 'Render scale constant 0.7' }
+    $expectedOn = if ($Quality -eq '0.5') { '0000003F' } elseif ($Quality -eq '0.8') { 'CDCC4C3F' } elseif ($Quality -eq '0.9') { '6666663F' } elseif ($Quality -eq '1.0') { '0000803F' } else { '3333333F' }
     $scale = @(@($preset.mods) | Where-Object { $_.name -eq $expectedName })
     if ($scale.Count -eq 0) { Write-Host "AVISO: mod '$expectedName' nao encontrado em $visualPatch." }
     elseif ($Quality -ne '0.8' -and -not $scale[0].enabled) { Write-Host "AVISO: mod '$expectedName' desligado em $visualPatch." }
+    else {
+        $mem = @($scale[0].memory)
+        $on = ''
+        if ($mem.Count -gt 0) { $on = [string]$mem[0].on }
+        if ($on -and $on.ToUpperInvariant() -ne $expectedOn) { Write-Host "AVISO: mod '$expectedName' tem valor '$on' (esperado $expectedOn) em $visualPatch." }
+    }
 } catch {
     Write-Host "Patch visual invalido (JSON): $visualPatch - $($_.Exception.Message)"
     exit 1

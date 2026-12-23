@@ -45,6 +45,10 @@ if /I "%~1"=="0.5" goto q05
 if /I "%~1"=="5" goto q05
 if /I "%~1"=="0.8" goto q08
 if /I "%~1"=="8" goto q08
+if /I "%~1"=="0.9" goto q09
+if /I "%~1"=="9" goto q09
+if /I "%~1"=="1.0" goto q10
+if /I "%~1"=="10" goto q10
 set "ARG1=%~1"
 set "QVAL=%ARG1%"
 if "%ARG1:~0,2%"=="0." goto bad_quality
@@ -72,6 +76,16 @@ set "QUALITY=0.8"
 shift
 goto parse
 
+:q09
+set "QUALITY=0.9"
+shift
+goto parse
+
+:q10
+set "QUALITY=1.0"
+shift
+goto parse
+
 :opt_quality
 if "%~2"=="" goto missing_quality
 set "QVAL=%~2"
@@ -81,6 +95,10 @@ if /I "%QVAL%"=="0.5" goto opt_quality_05
 if /I "%QVAL%"=="5" goto opt_quality_05
 if /I "%QVAL%"=="0.8" goto opt_quality_08
 if /I "%QVAL%"=="8" goto opt_quality_08
+if /I "%QVAL%"=="0.9" goto opt_quality_09
+if /I "%QVAL%"=="9" goto opt_quality_09
+if /I "%QVAL%"=="1.0" goto opt_quality_10
+if /I "%QVAL%"=="10" goto opt_quality_10
 goto bad_quality
 :opt_quality_07
 set "QUALITY=0.7"
@@ -90,6 +108,12 @@ set "QUALITY=0.5"
 goto opt_quality_done
 :opt_quality_08
 set "QUALITY=0.8"
+goto opt_quality_done
+:opt_quality_09
+set "QUALITY=0.9"
+goto opt_quality_done
+:opt_quality_10
+set "QUALITY=1.0"
 :opt_quality_done
 shift
 shift
@@ -164,6 +188,8 @@ echo  Opcoes / Options:
 echo    0.5, 5, -Quality 0.5   mais rapida, imagem mais suave / faster, softer image
 echo    0.7, 7, -Quality 0.7   nitida, padrao / sharper, default
 echo    0.8, 8, -Quality 0.8   experimental, escala original / experimental, original scale
+echo    0.9, 9, -Quality 0.9   experimental (1728x972) / experimental
+echo    1.0, -Quality 1.0      experimental, nativo 1080p / native 1080p
 echo    -Game ^<pasta^>          pasta do jogo com eboot.bin / game folder with eboot.bin
 echo                           ou arrasta a pasta para cima deste .cmd / or drag the folder onto this .cmd
 echo    -NoPrewarm             nao pre-carregar o cache / skip cache prewarm
@@ -180,12 +206,12 @@ goto :eof
 
 :missing_quality
 echo.
-echo  [ERRO] Falta o valor de -Quality (0.5, 0.7 ou 0.8). / Missing value for -Quality (0.5, 0.7 or 0.8).
+echo  [ERRO] Falta o valor de -Quality (0.5, 0.7, 0.8, 0.9 ou 1.0). / Missing value for -Quality (0.5, 0.7, 0.8, 0.9 or 1.0).
 goto usage_error
 
 :bad_quality
 echo.
-echo  [ERRO] Qualidade invalida: "%QVAL%". Usa 0.5, 0.7 ou 0.8. / Invalid quality: "%QVAL%". Use 0.5, 0.7 or 0.8.
+echo  [ERRO] Qualidade invalida: "%QVAL%". Usa 0.5, 0.7, 0.8, 0.9 ou 1.0. / Invalid quality: "%QVAL%". Use 0.5, 0.7, 0.8, 0.9 or 1.0.
 goto usage_error
 
 :missing_game

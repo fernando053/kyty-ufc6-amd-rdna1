@@ -9,7 +9,7 @@ process killing other than kyty_emulator.exe through jogar.ps1 -ForceClose after
 #>
 param(
     [string]$Game = '',
-    [ValidateSet('0.5','0.7','0.8')][string]$Quality = '0.7',
+    [ValidateSet('0.5','0.7','0.8','0.9','1.0')][string]$Quality = '0.7',
     [switch]$NoPrewarm,
     [switch]$DryRun
 )
@@ -164,6 +164,12 @@ function Test-VisualPreset {
     } elseif ($Q -eq '0.8') {
         $expectedName = 'Render scale constant 0.8 (original value)'
         $expectedOn = 'CDCC4C3F'
+    } elseif ($Q -eq '0.9') {
+        $expectedName = 'Render scale constant 0.9 (experimental)'
+        $expectedOn = '6666663F'
+    } elseif ($Q -eq '1.0') {
+        $expectedName = 'Render scale constant 1.0 (native 1080p)'
+        $expectedOn = '0000803F'
     }
     $mods = @($json.mods)
     $scale = @($mods | Where-Object { $_.name -eq $expectedName })
@@ -430,6 +436,12 @@ if ($Quality -eq '0.5') {
 } elseif ($Quality -eq '0.8') {
     $presetFile = 'ufc6-visual-01.004.quality08.json'
     $presetLabel = '0.8 (escala original / original scale, experimental)'
+} elseif ($Quality -eq '0.9') {
+    $presetFile = 'ufc6-visual-01.004.quality09.json'
+    $presetLabel = '0.9 (1728x972, experimental)'
+} elseif ($Quality -eq '1.0') {
+    $presetFile = 'ufc6-visual-01.004.quality10.json'
+    $presetLabel = '1.0 (nativo 1080p / native 1080p, experimental)'
 }
 $visualPatch = Join-Path $root $presetFile
 Write-Opt ("  Qualidade / Quality: " + $Quality + " -> " + $presetLabel)

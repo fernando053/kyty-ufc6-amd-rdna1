@@ -272,10 +272,52 @@ def check_source_patch():
     return f"{SOURCE_PATCH}: {file_count} file diffs, {len(data)} chars"
 
 
+def check_extra_quality_presets():
+    """quality09/quality10 must be copies of default with only the last constant mod changed."""
+    base_path = ROOT / VISUAL_BASE
+    base = json.loads(base_path.read_text(encoding="utf-8-sig"))
+    details = []
+    for filename, expected_name, expected_on in (
+        ("ufc6-visual-01.004.quality09.json",
+         "Render scale constant 0.9 (experimental)", "6666663F"),
+        ("ufc6-visual-01.004.quality10.json",
+         "Render scale constant 1.0 (native 1080p)", "0000803F"),
+    ):
+        path = ROOT / filename
+        if not path.is_file():
+            raise AssertionError(f"missing {filename}")
+        extra = json.loads(path.read_text(encoding="utf-8-sig"))
+        diffs = _leaf_diffs(base, extra)
+        if len(diffs) != 2:
+            rendered = ", ".join("/".join(map(str, d[0])) for d in diffs)
+            raise AssertionError(f"{filename}: expected only name/on diffs, found {rendered}")
+        by_path = {d[0]: d for d in diffs}
+        idx = next(i for i, m in enumerate(base["mods"])
+                   if m.get("name") == "Render scale constant 0.7")
+        name_path = ("mods", idx, "name")
+        on_path = ("mods", idx, "memory", 0, "on")
+        if name_path not in by_path or on_path not in by_path:
+            raise AssertionError(f"{filename}: diffs are not in the render-scale constant mod: {diffs}")
+        if by_path[name_path][1] != "Render scale constant 0.7" or by_path[name_path][2] != expected_name:
+            raise AssertionError(f"{filename}: unexpected mod name change {by_path[name_path][1:]!r}")
+        if by_path[on_path][1] != "3333333F" or by_path[on_path][2] != expected_on:
+            raise AssertionError(f"{filename}: unexpected constant change {by_path[on_path][1:]!r}")
+        mod = extra["mods"][idx]
+        if mod.get("enabled") is not True or mod.get("memory", [{}])[0].get("offset") != "0x94E3138":
+            raise AssertionError(f"{filename}: constant mod must stay enabled at 0x94E3138")
+        retarget = next((m for m in extra["mods"]
+                         if m.get("name") == "Render scale fixed 0.5 (retarget 08 -> 0x94E3138)"), None)
+        if retarget is None or not retarget.get("enabled"):
+            raise AssertionError(f"{filename}: render-scale retarget must stay enabled")
+        details.append(f"{filename} ({expected_on})")
+    return "extra presets match default except constant: " + ", ".join(details)
+
+
 CHECKS = (
     ("no payload binaries tracked in Git", check_no_payload_in_git),
     ("safe skip list has only the two approved hashes", check_safe_skip_list),
     ("performance JSON differs only in render-scale constant", check_performance_json_diff),
+    ("quality09/quality10 differ only in render-scale constant", check_extra_quality_presets),
     ("README has download/release link", check_readme_release_link),
     ("source patch exists", check_source_patch),
 )

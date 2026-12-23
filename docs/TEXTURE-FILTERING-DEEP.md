@@ -9,7 +9,7 @@ existing logs under `<user>/Desktop/ufc6rel/run` and
 
 **Applied implementation (2026-12-23):** the P1/P2 fixes from §6 (I1, I2, I3, I4) and the
 safe narrow `PublishImage`/block-upload path (I5) are now applied in the source clone working
-tree (base HEAD `d10343a`, uncommitted, no build/launch). Files changed in the clone:
+tree (base HEAD `920159f`, uncommitted, no build/launch). Files changed in the clone:
 `src/graphics/host_gpu/renderer/cache/textureCache.cpp`,
 `src/graphics/host_gpu/renderer/cache/textureCache.h`,
 `src/graphics/host_gpu/renderer/image/image.h`; see "Applied implementation result" at the end.
@@ -642,7 +642,7 @@ guest-memory round trip. Caveats:
 ## 9. Applied implementation result (2026-12-23, source clone working tree)
 
 Scope: source clone `C:/Users/Fernando Vasconcelos/Desktop/ufc6rel/src/KytyPS5-UFC6-v135`
-base HEAD `d10343a6638948ed6e0b339c05d95939465475da`, tree clean before edits except
+base HEAD `920159fcf3ad4c987c8c5da70b2c2af5c6e0940d`, tree clean before edits except
 pre-existing untracked launcher object/res files. No build, game launch, commit or push was
 run; compile-ability was checked by source/diff inspection only. Release repo touched only
 this document.

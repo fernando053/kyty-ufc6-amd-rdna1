@@ -1,0 +1,339 @@
+{
+  "credits": [
+    "REA/Ghidra + portheon 01.006 analog ports (01.004 byte-verified)"
+  ],
+  "id": "PPSA23566",
+  "mods": [
+    {
+      "name": "Dynamic resolution off",
+      "type": "checkbox",
+      "enabled": true,
+      "memory": [
+        {
+          "off": "108544FDFFFFC5F82E8548FDFFFF410F97C74488BD40FDFFFF488BB3C80C0000",
+          "offset": "0x3bd5891",
+          "on": "108544FDFFFFC5F82E8548FDFFFF41B700904488BD40FDFFFF488BB3C80C0000"
+        }
+      ]
+    },
+    {
+      "name": "No motion blur",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "80BAE6C40B0001752C4180BD580200000175204180BD8502000000B001751648",
+          "offset": "0x79fd74f",
+          "on": "80BAE6C40B0001752C4180BD580200000275204180BD8502000000B001751648"
+        }
+      ]
+    },
+    {
+      "name": "No film grain",
+      "type": "checkbox",
+      "enabled": true,
+      "memory": [
+        {
+          "off": "807838010F8555030000498B86482B000080B86C030000010F85410300000FB6",
+          "offset": "0x3caa4d1",
+          "on": "807838010F8555030000498B86482B000080B86C030000020F85410300000FB6"
+        }
+      ]
+    },
+    {
+      "name": "No film effects: filmic pass",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "4180BDB9070000010F859A0000000FB68389000000E9900000004D8DB4242002",
+          "offset": "0x79fdca0",
+          "on": "4180BDB9070000010F859A00000031C00F1F440000E9900000004D8DB4242002"
+        }
+      ]
+    },
+    {
+      "name": "No film effects: vignette",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "807954010F854B010000498B86482B000080B869030000010F8537010000C685",
+          "offset": "0x3caa36c",
+          "on": "807954010F854B010000498B86482B000080B869030000020F8537010000C685"
+        }
+      ]
+    },
+    {
+      "name": "No film effects: lens dirt",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "4C89EF4C89F6410FB685B30700004889DA888541FFFFFFE877A1CCFF83F80389",
+          "offset": "0x79fec8d",
+          "on": "4C89EF4C89F631C0660F1F4400004889DA888541FFFFFFE877A1CCFF83F80389"
+        }
+      ]
+    },
+    {
+      "name": "Shadows quarter (01.004): Low (mode 12)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "498D96A0060000833A000F89B4000000E9DF000000",
+          "offset": "0x1b46ad4",
+          "on": "418B96A0060000C1FA020F88E4000000E9E8000000"
+        }
+      ]
+    },
+    {
+      "name": "Shadows quarter (01.004): Low (fallback)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "8B11B90001000085D20F49CA8988B0040000",
+          "offset": "0x1b46bc8",
+          "on": "8B1131C9B140C1FA020F49CA8988B0040000"
+        }
+      ]
+    },
+    {
+      "name": "Shadows quarter (01.004): Medium (mode 12)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "498D9630030000833A000F89B4000000E9DF000000",
+          "offset": "0x1b46c6d",
+          "on": "418B9630030000C1FA020F88E4000000E9E8000000"
+        }
+      ]
+    },
+    {
+      "name": "Shadows quarter (01.004): Medium (fallback)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "8B11B90002000085D20F49CA8988D4060000",
+          "offset": "0x1b46d61",
+          "on": "8B1131C9B180C1FA020F49CA8988D4060000"
+        }
+      ]
+    },
+    {
+      "name": "Shadows quarter (01.004): High (mode 12)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "498D9610050000833A000F89B4000000E9DF000000",
+          "offset": "0x1b46e06",
+          "on": "418B9610050000C1FA020F88E4000000E9E8000000"
+        }
+      ]
+    },
+    {
+      "name": "Shadows quarter (01.004): High (fallback)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "8B11B90004000085D20F49CA8988D0050000",
+          "offset": "0x1b46efa",
+          "on": "8B1131C9B501C1FA020F49CA8988D0050000"
+        }
+      ]
+    },
+    {
+      "name": "Shadows quarter (01.004): Ultra (mode 12)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "498D96D0030000833A000F89B4000000E9DF000000",
+          "offset": "0x1b46f9f",
+          "on": "418B96D0030000C1FA020F88E4000000E9E8000000"
+        }
+      ]
+    },
+    {
+      "name": "Shadows quarter (01.004): Ultra (fallback)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "8B11B90008000085D20F49CA4C8DBDF0FDFFFF498D7628BAE001000089884C070000",
+          "offset": "0x1b47093",
+          "on": "8B1131C9B502C1FA020F49CA4C8DBDF0FDFFFF498D7628BAE001000089884C070000"
+        }
+      ]
+    },
+    {
+      "name": "No depth of field (01.004)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "418B8E08070000",
+          "offset": "0x1b4518f",
+          "on": "B9000000006690"
+        }
+      ]
+    },
+    {
+      "name": "Render scale fixed 0.5 (retarget 08 -> 0x94E3138)",
+      "type": "checkbox",
+      "enabled": true,
+      "memory": [
+        {
+          "off": "7829D2E906010000C57828E0498D9680030000C57829F2E9F2000000C57828E0",
+          "offset": "0x1b453d6",
+          "on": "7829D2E906010000C57828E0488D154FDD9907C57829F2E9F2000000C57828E0"
+        }
+      ]
+    },
+    {
+      "name": "Fight at the PS5 pace (01.004)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "4488B840020000",
+          "offset": "0x475f928",
+          "on": "C6804002000000"
+        }
+      ]
+    },
+    {
+      "enabled": true,
+      "memory": [
+        {
+          "off": "0F84",
+          "offset": "0x04A14A45",
+          "on": "90E9"
+        },
+        {
+          "off": "0F84",
+          "offset": "0x04A1540B",
+          "on": "90E9"
+        },
+        {
+          "off": "0F84",
+          "offset": "0x04A1581C",
+          "on": "90E9"
+        },
+        {
+          "off": "0F84",
+          "offset": "0x04A1731C",
+          "on": "90E9"
+        },
+        {
+          "off": "48",
+          "offset": "0x04A1E9A0",
+          "on": "C3"
+        }
+      ],
+      "name": "No crowd + no crowd animation (most FPS)",
+      "type": "checkbox"
+    },
+    {
+      "enabled": true,
+      "memory": [
+        {
+          "off": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "offset": "0x07ED8640",
+          "on": "4D89EC4C2B63384C89E0488B4B20488D14094839D0480F4FC24885C0480F4EC1488945C0488D7DC8488945C8E9F8CA15F8"
+        },
+        {
+          "off": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "offset": "0x07ED86C0",
+          "on": "488B7B28BE01000000488B07FF10482B4338488B4B20488D14094839D0480F4FC24885C0480F4EC1488945C0C4C17A104704E99ECC15F8"
+        },
+        {
+          "off": "488B43204D89EC4C2B6338488D7DC8488945C8",
+          "offset": "0x00035156",
+          "on": "E9E534EA079090909090909090909090909090"
+        },
+        {
+          "off": "488B4320",
+          "offset": "0x0003517B",
+          "on": "488B45C0"
+        },
+        {
+          "off": "C4C17A104704",
+          "offset": "0x0003538F",
+          "on": "E92C33EA0790"
+        }
+      ],
+      "name": "Real-time game speed v3 (UFC sim timer: real frame time, max 2x per step)",
+      "type": "checkbox"
+    },
+    {
+      "name": "Render scale fixed 0.8 (NAO TESTADO)",
+      "type": "checkbox",
+      "enabled": false,
+      "memory": [
+        {
+          "off": "8B11B90008000085D20F49CA4C8DBDF0FDFFFF498D7628BAE001000089884C070000",
+          "offset": "0x1b453d6",
+          "on": "8B11B90008000085D20F49CA488D154FDD9907498D7628BAE001000089884C070000"
+        }
+      ]
+    },
+    {
+      "name": "Render scale constant 0.9 (experimental)",
+      "type": "checkbox",
+      "enabled": true,
+      "memory": [
+        {
+          "offset": "0x94E3138",
+          "off": "CDCC4C3F",
+          "on": "6666663F"
+        }
+      ]
+    },
+    {
+      "name": "Skip intro: shorten legal timer (01.004)",
+      "type": "checkbox",
+      "enabled": true,
+      "memory": [
+        {
+          "offset": "0x57305C0",
+          "off": "31c0c3cccccccccccccccccccccccccc",
+          "on": "b801000000c3cccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "Skip intro: short movie (01.004)",
+      "type": "checkbox",
+      "enabled": true,
+      "memory": [
+        {
+          "offset": "0x57305D0",
+          "off": "31c0c3cccccccccccccccccccccccccc",
+          "on": "b801000000c3cccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "Skip intro: allow skip movie (01.004)",
+      "type": "checkbox",
+      "enabled": true,
+      "memory": [
+        {
+          "offset": "0x5730240",
+          "off": "31c0c3cccccccccccccccccccccccccc",
+          "on": "b801000000c3cccccccccccccccccccc"
+        }
+      ]
+    }
+  ],
+  "name": "EA SPORTS UFC 6",
+  "process": "eboot.bin",
+  "version": "01.004.000"
+}

@@ -59,7 +59,7 @@ O helper confirma que a pasta contém os ficheiros de runtime da release:
 
 - `kyty_emulator.exe`, `UFC6-Launcher.exe`, `jogar.ps1`, `Iniciar-UFC6-AMD.cmd`
 - `shader_map.json`, `ufc6-visual-01.004.json`, `ufc6-visual-01.004.performance.json`,
-  `ufc6-visual-01.004.quality08.json`
+  `ufc6-visual-01.004.quality08.json`, `ufc6-visual-01.004.quality09.json`, `ufc6-visual-01.004.quality10.json`
 - `rdna1\ufc6_barycentric_layer.json`, `rdna1\ufc6_barycentric_layer.dll`
 - pastas `shaders\` (com pelo menos um `*.spv`) e `fsr\`
 
@@ -239,7 +239,7 @@ The helper verifies that the folder contains the release runtime files:
 
 - `kyty_emulator.exe`, `UFC6-Launcher.exe`, `jogar.ps1`, `Iniciar-UFC6-AMD.cmd`
 - `shader_map.json`, `ufc6-visual-01.004.json`, `ufc6-visual-01.004.performance.json`,
-  `ufc6-visual-01.004.quality08.json`
+  `ufc6-visual-01.004.quality08.json`, `ufc6-visual-01.004.quality09.json`, `ufc6-visual-01.004.quality10.json`
 - `rdna1\ufc6_barycentric_layer.json`, `rdna1\ufc6_barycentric_layer.dll`
 - `shaders\` (with at least one `*.spv`) and `fsr\` folders
 

@@ -625,10 +625,10 @@ index 583a4f0..4f82587 100644
  	uint64_t              m_gpu_writes_from    = UINT64_MAX;
  	// HasGpuDirtyBytes: tracker pages found clean, valid while m_gpu_dirty_generation is
 diff --git a/src/graphics/host_gpu/renderer/cache/textureCache.cpp b/src/graphics/host_gpu/renderer/cache/textureCache.cpp
-index f0a8b53..9a80013 100644
+index f0a8b53..2cdcdbf 100644
 --- a/src/graphics/host_gpu/renderer/cache/textureCache.cpp
 +++ b/src/graphics/host_gpu/renderer/cache/textureCache.cpp
-@@ -84,6 +84,97 @@ void NoteExtentMismatch(const ImageInfo& requested, const ImageInfo& cached, Tex
+@@ -84,6 +84,149 @@ void NoteExtentMismatch(const ImageInfo& requested, const ImageInfo& cached, Tex
  	std::fflush(stdout);
  }
  
@@ -647,11 +647,13 @@ index f0a8b53..9a80013 100644
 +}
 +
 +// The information-only part of TextureCache::CanPublish: the image's contents lie whole in its
-+// guest range and can be tiled back into the buffer (no stencil, no HTile, single-sampled,
-+// uncompressed). A pair is only formed when both images are publishable.
++// guest range and can be tiled back into the buffer (no stencil, no metadata, single-sampled,
++// uncompressed). A pair is only formed when both images are publishable. HasMetadata() rejects
++// HTile and DCC/CMASK state: alias publication only moves raw texel/block bytes and cannot
++// preserve clear metadata.
 +bool BlockStorageAliasPublishable(const ImageInfo& info) {
-+	return !info.IsDepth() && !info.HasStencil() && info.metadata.kind != ImageMetadataKind::Htile &&
-+	       info.samples == 1 && info.metadata.compression == VideoOutCompression::Uncompressed;
++	return !info.IsDepth() && !info.HasStencil() && !info.HasMetadata() && info.samples == 1 &&
++	       info.metadata.compression == VideoOutCompression::Uncompressed;
 +}
 +
 +// A block-compressed image whose format could not be created with storage usage and an
@@ -679,7 +681,8 @@ index f0a8b53..9a80013 100644
 +		return false;
 +	}
 +	if (block.data.address != raw.data.address || block.data.size == 0 ||
-+	    raw.data.size == 0 || raw.data.size > block.data.size) {
++	    raw.data.size == 0 || raw.data.size > block.data.size ||
++	    block.GetColorTransform() != raw.GetColorTransform()) {
 +		return false;
 +	}
 +	for (uint32_t level = 0; level < block.resources.levels; level++) {
@@ -723,10 +726,59 @@ index f0a8b53..9a80013 100644
 +	return info;
 +}
 +
++// Dirty subresources recorded for a block/raw storage alias pair since the last publication. A
++// storage binding view is one level/layer range (or a few with dynamic mip mode); recording it
++// lets PublishImage/RefreshImage move only those levels/layers instead of the whole array.
++bool AliasDirtyEmpty(const Image& image) noexcept {
++	if (image.alias_dirty_level_mask != 0) {
++		return false;
++	}
++	for (const auto bits: image.alias_dirty_layers) {
++		if (bits != 0) {
++			return false;
++		}
++	}
++	return true;
++}
++
++void ClearAliasDirty(Image& image) noexcept {
++	image.alias_dirty_level_mask = 0;
++	image.alias_dirty_layers.fill(0);
++	image.alias_dirty_all = false;
++}
++
++void RecordAliasDirtySubresources(Image& image, const ImageViewInfo& view) noexcept {
++	if (!image.block_alias_sync || image.alias_dirty_all) {
++		return;
++	}
++	if (view.level_count == 0 || view.layer_count == 0 || view.base_level >= 16 ||
++	    view.level_count > 16u - view.base_level || view.base_layer >= 256 ||
++	    view.layer_count > 256u - view.base_layer) {
++		image.alias_dirty_all = true;
++		return;
++	}
++	for (uint32_t level = 0; level < view.level_count; level++) {
++		image.alias_dirty_level_mask |=
++		    static_cast<uint16_t>(1u << (view.base_level + level));
++	}
++	for (uint32_t layer = 0; layer < view.layer_count; layer++) {
++		const uint32_t value = view.base_layer + layer;
++		image.alias_dirty_layers[value >> 6u] |= uint64_t {1} << (value & 63u);
++	}
++}
++
++bool AliasDirtyLevel(const Image& image, uint32_t level) noexcept {
++	return level < 16 && (image.alias_dirty_level_mask & (uint32_t {1} << level)) != 0;
++}
++
++bool AliasDirtyLayer(const Image& image, uint32_t layer) noexcept {
++	return layer < 256 && (image.alias_dirty_layers[layer >> 6u] & (uint64_t {1} << (layer & 63u))) != 0;
++}
++
  // KYTY_GPU_ZONES: describe an image the first time it is refreshed for each cause, so the guest
  // addresses that key its zone rows can be matched to a size, format, and writer.
  // KYTY_GPU_ZONES: the binding whose lookup is refreshing an image, for the refresh log.
-@@ -522,6 +613,8 @@ TextureCache::TextureCache(GraphicContext& graphics, CommandScheduler& scheduler
+@@ -522,6 +665,8 @@ TextureCache::TextureCache(GraphicContext& graphics, CommandScheduler& scheduler
  		    std::max<int64_t>(std::min(budget - 2 * threshold / 10, budget - GiB / 2), 3 * GiB));
  		m_trigger_gc_memory = static_cast<uint64_t>(std::max<int64_t>((budget - threshold) / 2, 0));
  	}
@@ -735,7 +787,7 @@ index f0a8b53..9a80013 100644
  }
  
  TextureCache::~TextureCache() {
-@@ -707,7 +800,18 @@ void TextureCache::DescribeRecentImages() const {
+@@ -707,7 +852,18 @@ void TextureCache::DescribeRecentImages() const {
  }
  
  ImageId TextureCache::InsertImage(const ImageInfo& info) {
@@ -755,7 +807,7 @@ index f0a8b53..9a80013 100644
  	LogImageChurn("new", m_slot_images[id]);
  	NoteRecentImage(m_graphics, m_slot_images[id], false, m_scheduler.CurrentTick());
  	// KYTY_DEBUG_DEVICE_FAULT: a new image's VkImage must not belong to another live image (the title
-@@ -797,6 +901,66 @@ uint64_t TextureCache::RangeGeneration(GuestRange range) const noexcept {
+@@ -797,6 +953,76 @@ uint64_t TextureCache::RangeGeneration(GuestRange range) const noexcept {
  	return generation;
  }
  
@@ -783,8 +835,18 @@ index f0a8b53..9a80013 100644
 +			continue;
 +		}
 +		if (image->IsGpuModified()) {
-+			if (!image->SafeToDownload() || image->info.HasStencil() ||
-+			    !DownloadImageMemory(id)) {
++			if (IsBlockStorageAliasSide(id)) {
++				// Publish through the guest buffer (not DownloadImageMemory's backing-only path) so
++				// the surviving pair side is marked buffer-modified and uploads the newer bytes.
++				if (!PublishPairBeforeRetirement(id)) {
++					continue;
++				}
++				image = m_slot_images.try_get(id);
++				if (image == nullptr || image->IsGpuModified()) {
++					continue;
++				}
++			} else if (!image->SafeToDownload() || image->info.HasStencil() ||
++			           !DownloadImageMemory(id)) {
 +				continue;
 +			}
 +		}
@@ -822,7 +884,27 @@ index f0a8b53..9a80013 100644
  void TextureCache::RegisterImage(ImageId id) {
  	auto& image = m_slot_images[id];
  	if (image.registered || image.info.data.Empty()) {
-@@ -1604,7 +1768,7 @@ TextureCache::OverlapResult TextureCache::ResolveOverlap(const ImageInfo& reques
+@@ -1396,6 +1622,9 @@ void TextureCache::CopyImage(ImageId destination_id, ImageId source_id) {
+ 		MarkGpuModified(destination);
+ 	}
+ 	destination.ClearBufferModified();
++	if (destination.block_alias_sync || destination.storage_unavailable_block) {
++		destination.alias_dirty_all = true;
++	}
+ 	destination.write_stamp       = ++m_write_clock;
+ 	destination.unpublished_write = destination.IsGpuModified();
+ }
+@@ -1440,6 +1669,9 @@ void TextureCache::CopyImageMip(ImageId destination_id, ImageId source_id, uint3
+ 	destination.CopyMip(source, mip, layer);
+ 	if (source.IsGpuModified()) {
+ 		MarkGpuModified(destination);
++		if (destination.block_alias_sync || destination.storage_unavailable_block) {
++			destination.alias_dirty_all = true;
++		}
+ 		destination.write_stamp       = ++m_write_clock;
+ 		destination.unpublished_write = true;
+ 	}
+@@ -1604,7 +1836,7 @@ TextureCache::OverlapResult TextureCache::ResolveOverlap(const ImageInfo& reques
  	// an image the game still uses (the title places several transient targets at one address every
  	// frame) stays: it is retired only when unused for OverlapRetireFrames presented frames, and its
  	// latest GPU write is published first instead of dropped.
@@ -831,7 +913,25 @@ index f0a8b53..9a80013 100644
  	const bool safe_to_delete =
  	    current_tick - std::min(current_tick, cached.tick_accessed_last) > NumFramesBeforeRemoval &&
  	    (!alias_sync || m_gc_tick - std::min(m_gc_tick, cached.lru_tick) >= OverlapRetireFrames);
-@@ -1688,9 +1852,24 @@ TextureCache::OverlapResult TextureCache::ResolveOverlap(const ImageInfo& reques
+@@ -1636,6 +1868,17 @@ TextureCache::OverlapResult TextureCache::ResolveOverlap(const ImageInfo& reques
+ 		if (requested.GetColorTransform() != cached.info.GetColorTransform()) {
+ 			return {ExpandImage(requested, cached_id)};
+ 		}
++		if (requested.IsBlock() && !cached.info.IsBlock() &&
++		    BlockStorageAliasPair(requested, cached.info)) {
++			// A block image requested over a raw storage alias of the same guest bytes (raw seen
++			// first, or the block image was reclaimed): do not ExpandImage/CopyImage across the
++			// raw/block formats. Return no match so FindImage inserts the block image at its own
++			// size; AssociateBlockStorageAliases then pairs both sides and SyncAliases publishes
++			// any newer raw write before the block image's first upload.
++			m_block_alias_seen.store(true, std::memory_order_relaxed);
++			cached.block_alias_sync = true;
++			return {};
++		}
+ 		if (requested.IsBlock() && !cached.info.IsBlock()) {
+ 			return {ExpandImage(requested, cached_id)};
+ 		}
+@@ -1688,9 +1931,25 @@ TextureCache::OverlapResult TextureCache::ResolveOverlap(const ImageInfo& reques
  		                     requested.extent.width <= cached.info.extent.width &&
  		                     requested.extent.height <= cached.info.extent.height &&
  		                     requested.extent != cached.info.extent;
@@ -852,12 +952,118 @@ index f0a8b53..9a80013 100644
 +			// FindImage inserts the uncompressed raw storage image over the same guest bytes, and
 +			// AssociateBlockStorageAliases enables pair-only alias publication so its writes reach
 +			// the block image's sampled binds (see BlockStorageAliasPair).
++			m_block_alias_seen.store(true, std::memory_order_relaxed);
 +			cached.block_alias_sync = true;
 +			return {};
  		}
  		if (shrinks && !merged_id && ShrinkEnabled()) {
  			return {ExpandImage(requested, cached_id)};
-@@ -3495,7 +3674,21 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_format, uint64_t* un
+@@ -2034,9 +2293,8 @@ void TextureCache::UploadImage(Image& image, Buffer& source, uint64_t source_off
+ bool TextureCache::UploadImageRanges(Image& image, RangeUploadInfo* out_info) {
+ 	const auto& info    = image.info;
+ 	const auto& backing = image.backing;
+-	if (image.depth_id || info.IsVolume() || !info.IsTiled() || info.resources.levels != 1 ||
+-	    info.resources.layers != 1 || info.samples != 1 || backing.image == nullptr ||
+-	    backing.samples != 1) {
++	if (image.depth_id || info.IsVolume() || !info.IsTiled() || info.samples != 1 ||
++	    backing.image == nullptr || backing.samples != 1) {
+ 		return false;
+ 	}
+ 	// A new or recycled VkImage has no contents of its own to keep.
+@@ -2047,9 +2305,76 @@ bool TextureCache::UploadImageRanges(Image& image, RangeUploadInfo* out_info) {
+ 		return false;
+ 	}
+ 	auto transfer = BuildTextureTransfer(image, binding, TransferDirection::Upload);
+-	if (!transfer.valid || transfer.tiles.size() != 1 || transfer.regions.size() != 1 ||
++	if (!transfer.valid) {
++		return false;
++	}
++	// Block-compressed multi-level/array images (the raw mirror's BC6H pair): upload only the
++	// regions whose guest tiles intersect BufferModifiedRanges. The full-image path keeps every
++	// other region/level in the native image; here file data is untouched outside the written
++	// ranges. Tiles and regions are one-to-one for non-volume tiled textures.
++	if (info.IsBlock()) {
++		if (!image.block_alias_sync || transfer.tiles.empty() ||
++		    transfer.tiles.size() != transfer.regions.size() ||
++		    image.BufferModifiedRanges().empty()) {
++			return false;
++		}
++		std::vector<vk::BufferImageCopy> regions;
++		std::vector<GpuTileInfo>         tiles;
++		regions.reserve(transfer.regions.size());
++		tiles.reserve(transfer.tiles.size());
++		uint64_t uploaded = 0;
++		for (size_t index = 0; index < transfer.regions.size(); index++) {
++			const auto& tile = transfer.tiles[index];
++			if (tile.tiled_size == 0 || tile.tiled_offset > info.data.size ||
++			    tile.tiled_size > info.data.size - tile.tiled_offset) {
++				return false;
++			}
++			const uint64_t begin = info.data.address + tile.tiled_offset;
++			const uint64_t end   = begin + tile.tiled_size;
++			bool           hit   = false;
++			for (const auto& range: image.BufferModifiedRanges()) {
++				if (range.address < end && begin < range.End()) {
++					hit = true;
++					break;
++				}
++			}
++			if (!hit) {
++				continue;
++			}
++			regions.push_back(transfer.regions[index]);
++			tiles.push_back(tile);
++			uploaded += tile.tiled_size;
++		}
++		if (regions.empty() || regions.size() == transfer.regions.size()) {
++			return false;
++		}
++		const auto [source, source_offset] =
++		    m_buffer_cache.ObtainBufferForImage(info.data.address, info.data.size);
++		if (source == nullptr) {
++			EXIT("TextureCache: failed to obtain image upload source\n");
++		}
++		TileManager::ScratchScope scratch_scope(m_tiler);
++		GpuZones::KeyScope        zone_key(info.data.address);
++		const auto linear = m_tiler.Detile(source->Handle(), source_offset, info.data.size,
++		                                   transfer.LinearSize(), tiles,
++		                                   transfer.color_transform);
++		for (auto& copy: regions) {
++			copy.bufferOffset += linear.offset;
++		}
++		image.Upload(regions, linear.buffer, linear.offset, linear.size, linear.capacity, true);
++		if (out_info != nullptr) {
++			out_info->uploaded_bytes    = uploaded;
++			out_info->bytes_per_element = static_cast<uint32_t>(vk::blockSize(image.backing.format));
++			out_info->aspect            = regions.front().imageSubresource.aspectMask;
++			out_info->narrowed_by_new   = false;
++		}
++		DebugRefresh(image, "upload-ranges", info.data.address, uploaded);
++		return true;
++	}
++	if (transfer.tiles.size() != 1 || transfer.regions.size() != 1 ||
+ 	    transfer.layout.surface.texture.texel_width != 1 ||
+-	    transfer.layout.surface.texture.texel_height != 1) {
++	    transfer.layout.surface.texture.texel_height != 1 || info.resources.levels != 1 ||
++	    info.resources.layers != 1) {
+ 		return false;
+ 	}
+ 	const auto&     whole = transfer.tiles[0];
+@@ -3011,7 +3336,12 @@ void TextureCache::MarkDccSlicesChecked(uint64_t address, uint64_t slice_size, u
+ }
+ 
+ void TextureCache::OnBufferGpuWrite(uint64_t address, uint64_t size) {
+-	if (AliasSyncEnabled() && size != 0) {
++	// Pair-only alias mode needs the same page stamps for NewerWriteOver: a newer GPU buffer write
++	// over the shared bytes must stop PublishImage from putting older mirrored data over it.
++	const bool track_pages = AliasSyncEnabled() ||
++	                         (BlockStorageAliasEnabled() &&
++	                          m_block_alias_seen.load(std::memory_order_relaxed));
++	if (track_pages && size != 0) {
+ 		const auto stamp = ++m_write_clock;
+ 		const auto first = address >> 16u;
+ 		const auto last  = (address + size - 1u) >> 16u;
+@@ -3495,7 +3825,21 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_format, uint64_t* un
  			}
  			if (!result) {
  				ChurnReason reason("find-miss");
@@ -880,7 +1086,7 @@ index f0a8b53..9a80013 100644
  				// A plain 2D R8Uint view (a stencil aspect view is uint), and no newer GPU buffer write
  				// over the plane than the depth image holds.
  				const ImageId stencil_depth =
-@@ -3840,7 +4033,8 @@ bool TextureCache::IsTextureClean(ImageId id) const noexcept {
+@@ -3840,7 +4184,8 @@ bool TextureCache::IsTextureClean(ImageId id) const noexcept {
  	    image.info.data.Empty() || image.IsCpuDirty() || image.IsBufferModified() ||
  	    image.track_addr != image.info.data.address ||
  	    image.track_addr_end != image.info.data.End() ||
@@ -890,7 +1096,46 @@ index f0a8b53..9a80013 100644
  		return false;
  	}
  	if (image.info.HasStencil()) {
-@@ -5045,6 +5239,58 @@ void NotePublish(const Image& image) {
+@@ -4285,6 +4630,7 @@ vk::ImageView TextureCache::FindTexture(ImageId id, const ImageDesc& desc) {
+ 		}
+ 	}
+ 	if (desc.type == BindingType::Storage) {
++		RecordAliasDirtySubresources(image, desc.view_info);
+ 		MarkGpuModified(image);
+ 	}
+ 	if (!image.info.data.Empty()) {
+@@ -4307,7 +4653,7 @@ vk::ImageView TextureCache::FindTexture(ImageId id, const ImageDesc& desc) {
+ 		case BindingType::Texture: break;
+ 		case BindingType::Storage:
+ 			if (!image.info.data.Empty()) {
+-				CommitGpuWrite(image);
++				CommitGpuWrite(image, true);
+ 			}
+ 			TrackImageDownload(id, image);
+ 			break;
+@@ -4438,7 +4784,7 @@ void TextureCache::MarkGpuWritten(ImageId id) {
+ 	}
+ }
+ 
+-void TextureCache::CommitGpuWrite(Image& image) {
++void TextureCache::CommitGpuWrite(Image& image, bool keep_alias_dirty) {
+ 	if (!image.depth_id && image.backing.image == nullptr) {
+ 		EXIT("TextureCache: GPU writes require a native image or stencil association\n");
+ 	}
+@@ -4446,6 +4792,12 @@ void TextureCache::CommitGpuWrite(Image& image) {
+ 	if (image.IsCpuDirty()) {
+ 		image.RefreshComplete();
+ 	}
++	if (!keep_alias_dirty &&
++	    (image.block_alias_sync || image.storage_unavailable_block)) {
++		// A write path that did not record a storage view (render/copy/direct GPU mark) may touch
++		// any part of the paired surface: publish the whole image next time.
++		image.alias_dirty_all = true;
++	}
+ 	MarkGpuModified(image);
+ 	image.write_stamp       = ++m_write_clock;
+ 	image.unpublished_write = true;
+@@ -5045,6 +5397,125 @@ void NotePublish(const Image& image) {
  }
  } // namespace
  
@@ -920,6 +1165,7 @@ index f0a8b53..9a80013 100644
 +	if (aliases.empty()) {
 +		return;
 +	}
++	m_block_alias_seen.store(true, std::memory_order_relaxed);
 +	owner->block_alias_sync = true;
 +	for (const auto candidate: aliases) {
 +		auto* other = m_slot_images.try_get(candidate);
@@ -946,10 +1192,76 @@ index f0a8b53..9a80013 100644
 +	BumpImageCleanEpoch();
 +}
 +
++// Whether id participates in a block/raw storage alias pair: either side already flagged, or an
++// overlapping image has the matching layout and format kind (pair not formed yet or just split).
++// Caller holds m_lock (same contract as FindImagesInRegion).
++bool TextureCache::IsBlockStorageAliasSide(ImageId id) const {
++	const auto* owner = m_slot_images.try_get(id);
++	if (owner == nullptr) {
++		return false;
++	}
++	if (owner->block_alias_sync) {
++		return true;
++	}
++	if (owner->info.data.Empty()) {
++		return false;
++	}
++	for (const auto candidate:
++	     FindImagesInRegion(owner->info.data.address, owner->info.data.size, false)) {
++		if (candidate == id) {
++			continue;
++		}
++		const auto* other = m_slot_images.try_get(candidate);
++		if (other != nullptr && owner->info.IsBlock() != other->info.IsBlock() &&
++		    BlockStorageAliasPair(owner->info, other->info)) {
++			return true;
++		}
++	}
++	return false;
++}
++
++// Publishes a GPU-modified pair side through the guest buffer before CollectGarbage or
++// ReleaseIdleImages retires it. PublishImage tiles the image on the GPU and marks the surviving
++// counterpart buffer-modified; the counterpart then uploads the published bytes on its next use
++// instead of keeping stale contents. Returns true only when the image is no longer GPU-modified
++// (published and cleared, or not GPU-modified). False: leave the candidate for a later pass; a
++// DownloadImageMemory fallback would write backing memory without updating the guest buffer or
++// the surviving counterpart. Caller holds m_lock; GPU thread and a recording command are
++// required by the tiler/copy publication.
++bool TextureCache::PublishPairBeforeRetirement(ImageId id) {
++	auto* owner = m_slot_images.try_get(id);
++	if (owner == nullptr || !owner->registered || !IsBlockStorageAliasSide(id)) {
++		return false;
++	}
++	if (!owner->IsGpuModified()) {
++		return true;
++	}
++	if (owner->binding.is_bound || owner->binding.is_target ||
++	    owner->write_stamp > m_bindings_begin_stamp) {
++		return false;
++	}
++	if (!owner->SafeToDownload() || owner->info.HasStencil() || owner->info.HasMetadata()) {
++		return false;
++	}
++	if (!m_scheduler.Active() || m_scheduler.Current().IsInvalid()) {
++		return false;
++	}
++	// A newer GPU buffer write over the shared bytes (now tracked in pair mode) must not be
++	// overwritten by this older image; skip the candidate instead of publishing stale bytes.
++	if (NewerWriteOver(id)) {
++		return false;
++	}
++	if (!PublishImage(id)) {
++		return false;
++	}
++	owner = m_slot_images.try_get(id);
++	return owner != nullptr && !owner->IsGpuModified();
++}
++
  // Tiles the image's latest GPU write into the guest-memory buffer (on the GPU), after older
  // unpublished writes over the same bytes, so the buffer holds what the console's memory would.
  // Overlapping images whose contents are older then upload from the buffer when next used.
-@@ -5081,15 +5327,17 @@ bool TextureCache::PublishImage(ImageId id) {
+@@ -5081,15 +5552,17 @@ bool TextureCache::PublishImage(ImageId id) {
  			return false;
  		}
  	}
@@ -971,7 +1283,81 @@ index f0a8b53..9a80013 100644
  			older.push_back(candidate);
  		}
  	}
-@@ -5118,6 +5366,7 @@ bool TextureCache::PublishImage(ImageId id) {
+@@ -5102,6 +5575,65 @@ bool TextureCache::PublishImage(ImageId id) {
+ 	if (!transfer.valid) {
+ 		return false;
+ 	}
++	// Narrow a paired image's readback to the storage-bind subresources recorded since its last
++	// publication. Empty/unknown dirty state, alias_dirty_all, or a transfer without one tile per
++	// region keeps the whole-image publication (the conservative path).
++	bool                     narrow = false;
++	std::vector<GuestRange>  published_ranges;
++	if (!image.alias_dirty_all && !AliasDirtyEmpty(image) &&
++	    !transfer.texture.tiles.empty() &&
++	    transfer.texture.tiles.size() == transfer.texture.regions.size()) {
++		std::vector<vk::BufferImageCopy> regions;
++		std::vector<GpuTileInfo>         tiles;
++		regions.reserve(transfer.texture.regions.size());
++		tiles.reserve(transfer.texture.tiles.size());
++		std::array<uint64_t, 16> level_begin {};
++		std::array<uint64_t, 16> level_end {};
++		std::array<bool, 16>     level_has {};
++		bool                     valid_ranges = true;
++		for (size_t index = 0; index < transfer.texture.regions.size(); index++) {
++			const auto& region = transfer.texture.regions[index];
++			const auto  level  = region.imageSubresource.mipLevel;
++			if (level >= level_has.size() || !AliasDirtyLevel(image, level) ||
++			    !AliasDirtyLayer(image, region.imageSubresource.baseArrayLayer)) {
++				continue;
++			}
++			const auto& tile = transfer.texture.tiles[index];
++			if (tile.tiled_size == 0 || tile.tiled_offset > image.info.data.size ||
++			    tile.tiled_size > image.info.data.size - tile.tiled_offset) {
++				valid_ranges = false;
++				break;
++			}
++			regions.push_back(region);
++			tiles.push_back(tile);
++			const uint64_t end = tile.tiled_offset + tile.tiled_size;
++			if (!level_has[level]) {
++				level_has[level]   = true;
++				level_begin[level] = tile.tiled_offset;
++				level_end[level]   = end;
++			} else {
++				level_begin[level] = std::min(level_begin[level], tile.tiled_offset);
++				level_end[level]   = std::max(level_end[level], end);
++			}
++		}
++		if (valid_ranges && !regions.empty() &&
++		    regions.size() < transfer.texture.regions.size()) {
++			transfer.texture.regions = std::move(regions);
++			transfer.texture.tiles   = std::move(tiles);
++			narrow                   = true;
++			// Coarse per-level intervals keep MarkBufferModifiedRange under its 16-range cap even
++			// for a layer range split by the other mips in each layer slice.
++			for (size_t level = 0; level < level_has.size(); level++) {
++				if (level_has[level] && level_end[level] > level_begin[level]) {
++					published_ranges.push_back(
++					    {image.info.data.address + level_begin[level],
++					     level_end[level] - level_begin[level]});
++				}
++			}
++		} else {
++			published_ranges.clear();
++		}
++	}
+ 	NotePublish(image);
+ 	auto [buffer, offset] = m_buffer_cache.ObtainBuffer(range.address, range.size, true);
+ 	DownloadImage(image, *buffer, offset, range.size, std::move(transfer));
+@@ -5111,6 +5643,7 @@ bool TextureCache::PublishImage(ImageId id) {
+ 	if (stamp <= m_bindings_begin_stamp) {
+ 		image.unpublished_write = false;
+ 		image.ClearGpuModified();
++		ClearAliasDirty(image);
+ 	}
+ 	for (const auto candidate: overlaps) {
+ 		if (candidate == id) {
+@@ -5118,6 +5651,7 @@ bool TextureCache::PublishImage(ImageId id) {
  		}
  		auto& alias = m_slot_images[candidate];
  		if (!CanPublish(alias) || !EqualLayout(alias.info, image.info) ||
@@ -979,7 +1365,26 @@ index f0a8b53..9a80013 100644
  		    (alias.unpublished_write && alias.write_stamp > stamp)) {
  			continue;
  		}
-@@ -5135,10 +5384,14 @@ bool TextureCache::PublishImage(ImageId id) {
+@@ -5127,7 +5661,17 @@ bool TextureCache::PublishImage(ImageId id) {
+ 		if (alias.IsGpuModified()) {
+ 			alias.ClearGpuModified();
+ 		}
+-		alias.MarkBufferModified();
++		if (narrow && !published_ranges.empty()) {
++			for (const auto& part: published_ranges) {
++				const auto begin = std::max(part.address, alias.info.data.address);
++				const auto end   = std::min(part.End(), alias.info.data.End());
++				if (begin < end) {
++					alias.MarkBufferModifiedRange(begin, end);
++				}
++			}
++		} else {
++			alias.MarkBufferModified();
++		}
+ 	}
+ 	return true;
+ }
+@@ -5135,10 +5679,14 @@ bool TextureCache::PublishImage(ImageId id) {
  // Before an image is used: writes of overlapping images that are newer than its contents are
  // published, which marks it for an upload from the buffer (RefreshImage does it next).
  void TextureCache::SyncAliases(ImageId id) {
@@ -996,7 +1401,7 @@ index f0a8b53..9a80013 100644
  	const auto generation = RangeGeneration(image.info.data);
  	if (image.alone_generation == generation || image.info.data.Empty()) {
  		return;
-@@ -5156,7 +5409,14 @@ void TextureCache::SyncAliases(ImageId id) {
+@@ -5156,7 +5704,15 @@ void TextureCache::SyncAliases(ImageId id) {
  		if (candidate == id || !CanPublish(alias) || !EqualLayout(alias.info, image.info)) {
  			continue;
  		}
@@ -1005,13 +1410,14 @@ index f0a8b53..9a80013 100644
 +		}
  		aliased = true;
 +		if (!global_alias_sync) {
++			m_block_alias_seen.store(true, std::memory_order_relaxed);
 +			image.block_alias_sync = true;
 +			m_slot_images[candidate].block_alias_sync = true;
 +		}
  		if (alias.unpublished_write && alias.SafeToDownload() &&
  		    !(image.unpublished_write && image.write_stamp > alias.write_stamp)) {
  			writers.push_back(candidate);
-@@ -5834,7 +6094,28 @@ void TextureCache::DescribeImagesIn(uint64_t address, uint64_t size) {
+@@ -5834,7 +6390,28 @@ void TextureCache::DescribeImagesIn(uint64_t address, uint64_t size) {
  	std::fflush(stdout);
  }
  
@@ -1041,7 +1447,7 @@ index f0a8b53..9a80013 100644
  	ChurnReason reason("unmap");
  	if (!GuestRange {address, size}.Valid()) {
  		EXIT("TextureCache: invalid unmap range\n");
-@@ -5859,13 +6140,58 @@ void TextureCache::UnmapMemory(uint64_t address, uint64_t size) {
+@@ -5859,13 +6436,58 @@ void TextureCache::UnmapMemory(uint64_t address, uint64_t size) {
  	});
  	m_pending_htile_any.store(!m_pending_htile_fills.empty(), std::memory_order_relaxed);
  	auto images = FindImagesInRegion(address, size, false);
@@ -1100,7 +1506,7 @@ index f0a8b53..9a80013 100644
  }
  
  // KYTY_DEBUG_DUMP_IMAGES=<guest address, hex>[,...] with KYTY_DEBUG_DUMP_IMAGES_FILE=<path>: when
-@@ -6097,6 +6423,15 @@ bool TextureCache::CollectGarbage(bool pressure_only) {
+@@ -6097,6 +6719,15 @@ bool TextureCache::CollectGarbage(bool pressure_only) {
  	const uint64_t   tick = m_gc_tick;
  	if (m_graphics.CanReportMemoryUsage()) {
  		m_total_used_memory = m_graphics.GetDeviceMemoryUsage();
@@ -1116,8 +1522,28 @@ index f0a8b53..9a80013 100644
  	}
  	if (m_total_used_memory < (pressure_only ? m_pressure_gc_memory : m_trigger_gc_memory)) {
  		return false;
+@@ -6161,7 +6792,18 @@ bool TextureCache::CollectGarbage(bool pressure_only) {
+ 				    (owner->info.IsTiled() && !aggressive)) {
+ 					continue;
+ 				}
+-				if (!DownloadImageMemory(id)) {
++				if (IsBlockStorageAliasSide(id)) {
++					// Publish a pair side on the GPU into the guest buffer, marking the surviving
++					// counterpart buffer-modified, instead of a backing-only DownloadImageMemory
++					// that leaves the block image stale (and with a stale buffer-cache copy).
++					if (!PublishPairBeforeRetirement(id)) {
++						continue;
++					}
++					owner = m_slot_images.try_get(id);
++					if (owner == nullptr || owner->IsGpuModified()) {
++						continue;
++					}
++				} else if (!DownloadImageMemory(id)) {
+ 					continue;
+ 				}
+ 			}
 diff --git a/src/graphics/host_gpu/renderer/cache/textureCache.h b/src/graphics/host_gpu/renderer/cache/textureCache.h
-index dbaca49..09dd61d 100644
+index dbaca49..539f1da 100644
 --- a/src/graphics/host_gpu/renderer/cache/textureCache.h
 +++ b/src/graphics/host_gpu/renderer/cache/textureCache.h
 @@ -306,7 +306,9 @@ public:
@@ -1139,17 +1565,43 @@ index dbaca49..09dd61d 100644
  	[[nodiscard]] ImageId     GetNullImage(const ImageDesc& desc);
  	void                      RegisterImage(ImageId id);
  	void                      UnregisterImage(ImageId id);
-@@ -392,6 +395,9 @@ private:
+@@ -392,6 +395,14 @@ private:
  	                                               bool page_overlap) const;
  	[[nodiscard]] OverlapResult ResolveOverlap(const ImageInfo& requested, BindingType binding,
  	                                           ImageId cached, ImageId merged);
 +	// Marks a freshly inserted image and any equal-layout block/raw storage counterpart as an
 +	// alias-sync pair (only when the block format could not be created with storage usage).
 +	void                        AssociateBlockStorageAliases(ImageId id);
++	// Whether id is a side of a block/raw storage alias pair (flag or layout match).
++	[[nodiscard]] bool          IsBlockStorageAliasSide(ImageId id) const;
++	// Publishes a GPU-modified pair side into the guest buffer before it is retired, so the
++	// surviving counterpart is marked buffer-modified instead of keeping stale contents.
++	[[nodiscard]] bool          PublishPairBeforeRetirement(ImageId id);
  	[[nodiscard]] ImageId       ResolveDepthOverlap(const ImageInfo& requested, BindingType binding,
  	                                                ImageId cached);
  	[[nodiscard]] ImageId       ExpandImage(const ImageInfo& info, ImageId source);
-@@ -620,6 +626,8 @@ private:
+@@ -446,7 +457,9 @@ private:
+ 	void DownloadImage(Image& image, Buffer& destination, uint64_t destination_offset,
+ 	                       uint64_t destination_size, ImageDownload transfer);
+ 	void DownloadDepth(Image& image, Buffer& destination, uint64_t destination_offset);
+-	void CommitGpuWrite(Image& image);
++	// keep_alias_dirty: the caller recorded the exact storage view subresources before this write
++	// (FindTexture); other write paths widen to alias_dirty_all for a full publish.
++	void CommitGpuWrite(Image& image, bool keep_alias_dirty = false);
+ 	// Caller holds m_lock. Volume layer ranges select depth slices.
+ 	void ClearImage(CommandBuffer& command, ImageId id, vk::Format format,
+ 	                const vk::ImageSubresourceRange& range, const vk::ClearValue& clear);
+@@ -482,6 +495,9 @@ private:
+ 	// Alias sync: 64 KiB page -> write stamp of the latest GPU buffer write there.
+ 	std::mutex                                   m_buffer_write_mutex;
+ 	std::unordered_map<uint64_t, uint64_t>       m_buffer_write_pages;
++	// Set once a block/raw storage alias pair exists: OnBufferGpuWrite then tracks buffer writes
++	// for NewerWriteOver even while global KYTY_ALIAS_SYNC stays off.
++	std::atomic<bool>                            m_block_alias_seen {false};
+ 	// The stencil plane of a depth image that a color image is about to replace (ResolveDepthOverlap:
+ 	// Ghost of Yotei binds its depth buffer as a storage image every frame), kept in a buffer until
+ 	// the stencil's next image, so the stencil survives the replacement instead of reading stale
+@@ -620,6 +636,8 @@ private:
  	uint64_t                                          m_trigger_gc_memory  = 0;
  	uint64_t                                          m_pressure_gc_memory = 1536ull * 1024 * 1024;
  	uint64_t         m_critical_gc_memory     = 3ull * 1024 * 1024 * 1024;
@@ -1656,10 +2108,10 @@ index 29fd689..3cc104d 100644
  	SetVulkanObjectNameF(
  	    graphics.device, backing.image,
 diff --git a/src/graphics/host_gpu/renderer/image/image.h b/src/graphics/host_gpu/renderer/image/image.h
-index e9c13a9..c6c63f9 100644
+index e9c13a9..2d69d49 100644
 --- a/src/graphics/host_gpu/renderer/image/image.h
 +++ b/src/graphics/host_gpu/renderer/image/image.h
-@@ -462,6 +462,13 @@ public:
+@@ -462,6 +462,19 @@ public:
  	// the guest-memory buffer, where other images over the same bytes take it from).
  	uint64_t         write_stamp        = 0;
  	bool             unpublished_write  = false;
@@ -1670,6 +2122,12 @@ index e9c13a9..c6c63f9 100644
 +	// TextureCache::AssociateBlockStorageAliases): its contents must be coordinated through the
 +	// guest-memory buffer even while global KYTY_ALIAS_SYNC stays off.
 +	bool             block_alias_sync          = false;
++	// Storage-bind subresources recorded since the image was last published for its pair: only
++	// these levels/layers need to be tiled back and marked on the alias (alias_dirty_all: unknown
++	// or whole-image write; empty masks with alias_dirty_all false: no tracked bind, publish full).
++	uint16_t         alias_dirty_level_mask    = 0;
++	std::array<uint64_t, 4> alias_dirty_layers {};
++	bool             alias_dirty_all           = false;
  	// The image's range generation when it was last found to overlap no other image.
  	uint64_t         alone_generation   = 0;
  	size_t           lru_id             = 0;
