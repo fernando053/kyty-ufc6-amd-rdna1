@@ -67,16 +67,16 @@ QUALITY_SCALE_MOD = {
 # Expected SHA-256 of the shipped visual patches (used only when the patch file
 # is not present under the selected root, e.g. creating a profile elsewhere).
 KNOWN_PATCH_SHA256 = {
-    "ufc6-visual-01.004.json": "7e32cb9094d5baa79d943cc7128c3af3c3187492b966e16ce77d295933c98685",
-    "ufc6-visual-01.004.performance.json": "899f493dfc5dc192875dd783fafbc9c85854f4a7a44f56d22587163655a5dbd2",
-    "ufc6-visual-01.004.quality08.json": "a4cf714ca54616c9370d2f5900a41ad076c84cc06e06271fedc915ebb0c2484a",
-    "ufc6-visual-01.004.quality09.json": "ec65b311aad3322da4588c83a1376fdf09da19f1a1fd19f3c14f1b95f32c372a",
-    "ufc6-visual-01.004.quality10.json": "f69542507081ddd47dfe88d31b588e92c0349578c81146419aa42477454d2a2e",
+    "ufc6-visual-01.004.json": "1fb8272979c73b952ba68c91fae36bdaeea0029414d373d867ad58d3bf3adc52",
+    "ufc6-visual-01.004.performance.json": "7debbbb0b6d3de7c8a854cb8741a2865bd75bb5dd933df1e4b78224dc2e8276b",
+    "ufc6-visual-01.004.quality08.json": "f7716b6c8f3c9c861c0f2a304bd5659df170147293e96944273729347db4605f",
+    "ufc6-visual-01.004.quality09.json": "f086aac6370cb59aef64fc0196e183dbb6a43d642446199b59f28e83f7043a7f",
+    "ufc6-visual-01.004.quality10.json": "1badfd800cb6110f04b56d64ccd376f48765829e399e766b13198a1576ca4d4f",
 }
 
 # Safe env allowlist, derived from the tuning block in jogar.ps1.
 ENV_DIRECT = {
-    "KYTY_TRINITY_MODE": "0",
+    "KYTY_TRINITY_MODE": "1",
     "KYTY_PORTABILITY_TIER": "default",
     "KYTY_PORTABILITY_FORCE": "1",
     "KYTY_DCE_PLAN_ROOTS": "1",

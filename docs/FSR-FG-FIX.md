@@ -6,10 +6,10 @@ opt-in through `KYTY_FRAMEGEN_DIR` (FSR FG already opt-in) or an explicit env ov
 
 ## Reference / baseline
 
-- Our source clone: `C:/Users/Fernando Vasconcelos/Desktop/ufc6rel/src/KytyPS5-UFC6-v135`
+- Our source clone: `<source-clone>`
   HEAD `920159fcf3ad4c987c8c5da70b2c2af5c6e0940d` (clean before this change; `git status` now has
   only the 4 modified files below).
-- zm-perf reference clone: `C:/Users/Fernando Vasconcelos/AppData/Local/Temp/zm-perf-ref`
+- zm-perf reference clone: `<user>/AppData/Local/Temp/zm-perf-ref`
   HEAD `00209d7c037222fe2e9afa809a4d4d8d651aa446`.
   Native AMD FSR FG commits used as reference:
   - `c8fd5d0fbc50e232cb5de54c32377489f6694c82` - native FSR FG integration and swapchain.
@@ -20,7 +20,7 @@ opt-in through `KYTY_FRAMEGEN_DIR` (FSR FG already opt-in) or an explicit env ov
   - `2119957a3fdcaadba7a4ab22c1d9c240a586db89` - async compute workloads + real frame timing.
   - `4879d7592d20305418728e442da6a0b8b0902add` - Reflex/NV low latency (not ported; NVIDIA-only,
     irrelevant to the RDNA1 slow-motion cause).
-- Runtime evidence: `C:/Users/Fernando Vasconcelos/Desktop/UFC6-Kyty-v1.3.4-AMD/_Logs/jogar_20261223_231750.log`
+- Runtime evidence: `<repo>/_Logs/jogar_20261223_231750.log`
   (user's 2026-12-23 run at `-Quality 1.0`, Pro mode, FSR FG active).
 
 ## Why the game is in slow motion with FG active (exact cause)

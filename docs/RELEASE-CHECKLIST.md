@@ -60,10 +60,10 @@ Error/Fatal/materialize-failed lines, and reports median/max fps.
       `git diff` against the base must update `source/kytyps5-ufc6-rdna1.patch`; update the
       patched-tree commit in `source/README.md` and verification notes. Current state
       (2026-12-23): 52 files, 2,718 insertions(+), 209 deletions(-), SHA-256
-      `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; patched tree `920159f`.
+      `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; patched tree `d2db8a0c`.
 - [ ] Confirm the payload binaries were rebuilt from that source and match: root
       `kyty_emulator.exe` = 35,234,816 B, SHA-256
-      `e4e0868a8d20c939da9d7cf46e347b6e81dbba0975e0007212ce66f3431e3e00`; `UFC6-Launcher.exe` =
+      `91e0fca4255ed53a8c1bb7ed1705af0cc3011aae39a45a2e7ba55ef667dfa157`; `UFC6-Launcher.exe` =
       516,608 B, SHA-256
       `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220` (HDR guard, `--selftest` ok).
 - [ ] **Sanitize build paths:** build from a neutral path or strip debug/source path strings so
@@ -106,7 +106,7 @@ python tools/release.py --require-clean
       df673177, eaa2e431) and tightened guards on 46328ab4/7defe0f5/7646d6f0 (min 4) and
       ba78160c (min 32) — `fsr/`, `dlss/`, RDNA1 layer, launchers, configs, notices, source patch).
 - [ ] Payload/config expectations: root `kyty_emulator.exe` 35,234,816 B SHA-256
-      `e4e0868a8d20c939da9d7cf46e347b6e81dbba0975e0007212ce66f3431e3e00`; `UFC6-Launcher.exe`
+      `91e0fca4255ed53a8c1bb7ed1705af0cc3011aae39a45a2e7ba55ef667dfa157`; `UFC6-Launcher.exe`
       517,120 B SHA-256
       `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220` (HDR toggle
       hidden/disabled, no `--hdr`; launcher selector remains 0.7/0.5/0.8, scripts/profiles
@@ -133,8 +133,8 @@ python tools/release.py --require-clean
       GitHub Actions is disabled (account billing lock; workflows are archived in
       `docs/ci-disabled/`). Run `Validar-Repositorio.cmd` (or `tools/validate_all.ps1`) /
       `python tools/release.py --validate-only` locally; attach the **source snapshot**
-      referenced by current `source/README.md` (`kytyps5-ufc6-rdna1-source-920159f.tar.gz`,
-      commit `920159f`, tree `afe6e52c...`) as a release asset if it is not already attached
+      referenced by current `source/README.md` (`kytyps5-ufc6-rdna1-source-d2db8a0c.tar.gz`,
+      commit `d2db8a0c`, tree `afe6e52c...`) as a release asset if it is not already attached
       and verify its SHA-256; it is not tracked in Git (removed from the tree by `4fc3eb5`).
       The archived workflow never builds the payload ZIP. Update this name if the patched tree
       changes.

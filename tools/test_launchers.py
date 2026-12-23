@@ -327,12 +327,12 @@ def test_jogar_invalid_game_path(tmp):
     assert_not_in(out, "DRY RUN")
 
 
-def test_jogar_dryrun_default_quality_07(tmp):
+def test_jogar_dryrun_default_quality_10(tmp):
     root = Path(tmp)
     game = build_stub_tree(root)
     rc, out = run_ps_script(root / "jogar.ps1", ["-Game", str(game), "-DryRun"])
     assert_true(rc == 0, f"expected dry-run exit 0, got {rc}\n{out}")
-    assert_dryrun_preset(out, "0.7", DEFAULT_PRESET, PERF_PRESET)
+    assert_dryrun_preset(out, "1.0", Q10_PRESET, DEFAULT_PRESET)
     assert_regex(out, r"--game\s+\"?[^\r\n]*stub-game")
     assert_no_logs(root)
 
@@ -425,7 +425,7 @@ def test_jogar_dryrun_profile_default_07(tmp):
         ["-Profile", str(profile), "-Game", str(game), "-DryRun"],
     )
     assert_true(rc == 0, f"expected profile dry-run exit 0, got {rc}\n{out}")
-    assert_dryrun_preset(out, "0.7", DEFAULT_PRESET, PERF_PRESET)
+    assert_dryrun_preset(out, "0.7", DEFAULT_PRESET, Q10_PRESET)
     assert_profile_dryrun(out, DEFAULT_PROFILE, "0.7", DEFAULT_PRESET, PROFILE_ENV_COUNT)
     assert_no_logs(root)
 
@@ -582,13 +582,13 @@ def test_precarregar_dryrun_default_preset(tmp):
     assert_in(out, "DRY RUN: game=")
     assert_regex(out, r"--game\s+\"?[^\r\n]*stub-game")
     assert_in(out, "--pipeline-compile-threads-replay 4")
-    assert_in(out, "qualidade=0.7")
+    assert_in(out, "qualidade=1.0")
     assert_in(out, "patch=")
-    assert_in(out, DEFAULT_PRESET)
-    assert_not_in(out, PERF_PRESET)
+    assert_in(out, Q10_PRESET)
+    assert_not_in(out, DEFAULT_PRESET)
     assert_regex(
         out,
-        r"--game-patch\s+\"?[^\r\n]*" + re.escape(DEFAULT_PRESET.lower()),
+        r"--game-patch\s+\"?[^\r\n]*" + re.escape(Q10_PRESET.lower()),
     )
     assert_no_logs(root)
 
@@ -732,7 +732,7 @@ def test_cmd_passthrough_quality_alias_7(tmp):
     )
     assert_true(rc == 0, f"expected cmd wrapper exit 0, got {rc}\n{out}")
     assert_in(out, "Starting with quality 0.7")
-    assert_dryrun_preset(out, "0.7", DEFAULT_PRESET, PERF_PRESET)
+    assert_dryrun_preset(out, "0.7", DEFAULT_PRESET, Q10_PRESET)
     assert_no_logs(root)
 
 
@@ -770,7 +770,7 @@ def test_cmd_dryrun_without_quality_defaults_07_no_prompt(tmp):
     )
     assert_true(rc == 0, f"expected cmd wrapper exit 0, got {rc}\n{out}")
     assert_in(out, "Starting with quality 0.7")
-    assert_dryrun_preset(out, "0.7", DEFAULT_PRESET, PERF_PRESET)
+    assert_dryrun_preset(out, "0.7", DEFAULT_PRESET, Q10_PRESET)
     assert_not_in(out, "Choose quality")
     assert_no_logs(root)
 
@@ -893,7 +893,7 @@ STATIC_TESTS = (
 RUNTIME_TESTS = (
     ("jogar_missing_payload_error", test_jogar_missing_payload_error),
     ("jogar_invalid_game_path", test_jogar_invalid_game_path),
-    ("jogar_dryrun_default_quality_07", test_jogar_dryrun_default_quality_07),
+    ("jogar_dryrun_default_quality_10", test_jogar_dryrun_default_quality_10),
     (
         "jogar_dryrun_quality_05_selects_performance",
         test_jogar_dryrun_quality_05_selects_performance,

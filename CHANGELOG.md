@@ -30,7 +30,7 @@
 ## Final docs sync + current payload (2026-12-23)
 
 - Current verified root payload: `kyty_emulator.exe` = 35,234,816 B, SHA-256
-  `e4e0868a8d20c939da9d7cf46e347b6e81dbba0975e0007212ce66f3431e3e00` (includes the BC6H
+  `91e0fca4255ed53a8c1bb7ed1705af0cc3011aae39a45a2e7ba55ef667dfa157` (includes the BC6H
   raw-storage alias fallback); `UFC6-Launcher.exe` = 517,120 B, SHA-256
   `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220` (HDR toggle
   hidden/disabled, `--hdr` stripped, `--selftest` passes). Release ZIP SHA-256
@@ -49,7 +49,7 @@
   Profiles and `tools/ufcprofile.py` hashes match them.
 - `source/kytyps5-ufc6-rdna1.patch` is now 52 files, 2,718 insertions(+), 209
   deletions(-), SHA-256 `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`;
-  `source/README.md` records patched tree `920159f` (the earlier 50-file / `e6f7b41`
+  `source/README.md` records patched tree `d2db8a0c` (the earlier 50-file / `e6f7b41`
   state is historical).
 - Shader set: 45 `.spv`/`.meta` pairs with feature/subgroup guards; five upgraded
   shaders (`0df40019`, `0e9d8b7f`, `a31f7bf9`, `df673177`, `eaa2e431`); subgroup
@@ -160,10 +160,15 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 - Five same-interface lab-verified shader upgrades (0df40019, 0e9d8b7f, a31f7bf9, df673177, eaa2e431) loaded cleanly in 260s smoke (0 errors, ~58-60 fps tutorial).
 
 ## ZM-perf ports + hair dark-preserve + skip patches (2026-12-23)
-- Adopted zstd pipeline-cache compression (28.2MB→7.9MB) and BDA dirty-range fallback filter from KytyPS5-zm-perf analysis; source commit 920159fcf3ad4c987c8c5da70b2c2af5c6e0940d.
+- Adopted zstd pipeline-cache compression (28.2MB→7.9MB) and BDA dirty-range fallback filter from KytyPS5-zm-perf analysis; source commit d2db8a0c67ea18146db1f7669e8b91ab70727450.
 - Adopted hair_dark_preserve variants across 3 interfaces; skip-intro bootflow patches added to presets (title/brightness/cinematic shortened; brightness stays -0%).
 
 ## 0.9/1.0 presets + BC6H alias correctness + hold-to-skip (2026-12-23)
 - Added render scale 0.9/1.0 presets and profiles (scripts/wrappers/ufcprofile); launcher keeps 0.5/0.7/0.8.
 - Applied BC6H alias P1/P2 correctness fixes + narrow sync; smoke shows raw-storage-alias and 0 errors.
 - Hold-to-skip verified: holding Cross >1.25s at prompt skips opening cinematic; test route reaches tutorial at ~100s; brightness stays -0%.
+
+## Native 1080p + crowd + FSR Frame Generation 2x (2026-12-23)
+- Default scripts now use render scale 1.0 (native 1920x1080), crowd restored and Pro/PSSR2 + FSR FG 2x enabled (`KYTY_TRINITY_MODE=1`, `KYTY_FRAMEGEN_DIR=fsr`).
+- Fixed FG slow motion: when FG is requested, Pace v3 cap is raised from 2 to 5 1/60 steps (33.3→83.3 ms/frame) so real-time speed holds down to 12 fps; FSR optical flow uses optional async compute queue. Logs verify async queue, pace cap 2→5, FG real 27 / generated 27 / presented 54, 0 errors.
+- All presets now keep crowd enabled (No crowd patches disabled); visual hashes and profiles updated.

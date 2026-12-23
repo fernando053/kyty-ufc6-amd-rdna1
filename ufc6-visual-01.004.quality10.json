@@ -209,7 +209,7 @@
       ]
     },
     {
-      "enabled": true,
+      "enabled": false,
       "memory": [
         {
           "off": "0F84",

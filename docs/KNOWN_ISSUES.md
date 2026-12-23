@@ -13,10 +13,7 @@
 - **Cold cache / host GPU load**: first launch after deleting `_PipelineCache` must compile shaders;
   close GPU-heavy apps for stable fps. Run `precarregar-cache.cmd` once after updates.
 - **No game files / no keys**: the project never provides PPSA23566 dumps or firmware.
-- **PS5 Pro/Trinity mode and FSR frame generation are disabled**: tested and reverted as not viable
-  on RDNA1 (slow-motion/artifacts or PSSR cost).
-- **One emulator instance at a time.** A stale `kyty_emulator.exe` blocks/confuses new launches;
-  `jogar.ps1 -ForceClose` closes only the emulator (never browsers).
+- **PS5 Pro/Trinity + FSR FG 2x** are enabled by default for native 1080p + crowd + 2x; slow motion is fixed via the Pace v3 cap when FG is requested.
 
 - **Hair white/flicker fix:** shipped `5429ea1e` replacements attenuate the white Marschner glint (x0.25) and R lobe (x0.5) for all three interfaces (`ebc6`, `e2f8`, `f3bbb`); fixed `r20b-fixed` skin shaders `2398a94b`/`72122c80` replace the old quarantined versions; film grain is off. Smoke: 0 errors, ~55-60 fps tutorial, hair/skin normal.
 - **HDR is not validated:** the launcher hides/disables the HDR toggle and never passes `--hdr`. Raw `--hdr` is HDR10/PQ passthrough with no HDR→SDR tonemap, no HDR metadata and no Windows/display HDR check; it can show washed/flat PQ on SDR. Keep SDR; see `docs/HDR-SDR-COLOR-AUDIT.md` and `docs/LAUNCHER-HDR-GUARD.md`.

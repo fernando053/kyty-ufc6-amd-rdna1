@@ -77,7 +77,7 @@
     "KYTY_THREADCOUNT_MERGE": "1",
     "KYTY_TILER_BARRIER_NARROW": "0",
     "KYTY_TRANSIT_INLINE": "1",
-    "KYTY_TRINITY_MODE": "0",
+    "KYTY_TRINITY_MODE": "1",
     "KYTY_UNIFORM_BUFFERS": "1",
     "KYTY_UNMAP_DRAIN_NEEDED": "3",
     "KYTY_UNMAP_SKIP_DRAIN": "1",
@@ -91,6 +91,6 @@
     "KYTY_WRITE_DATA_SPLIT": "1"
   },
   "patch_files": {
-    "ufc6-visual-01.004.quality10.json": "f69542507081ddd47dfe88d31b588e92c0349578c81146419aa42477454d2a2e"
+    "ufc6-visual-01.004.quality10.json": "1badfd800cb6110f04b56d64ccd376f48765829e399e766b13198a1576ca4d4f"
   }
 }

@@ -2,7 +2,7 @@ param(
     [string]$Game = "",
     [int]$ReplayThreads = 8,
     [int]$TimeoutSeconds = 300,
-    [ValidateSet('0.5','0.7','0.8','0.9','1.0')][string]$Quality = '0.7',
+    [ValidateSet('0.5','0.7','0.8','0.9','1.0')][string]$Quality = '1.0',
     [string]$Profile = "",
     [switch]$DryRun
 )
@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Continue'
 $root = $PSScriptRoot
 # -Profile sets the quality itself (render.quality): reject an explicit non-default -Quality
 # (0.5/0.8/0.9/1.0) to avoid ambiguity. The default 0.7 may still be passed by wrappers; profile wins.
-if ($Profile -and $Quality -ne '0.7') {
+if ($Profile -and $PSBoundParameters.ContainsKey('Quality') -and $Quality -ne '0.7') {
     Write-Host "-Profile e -Quality $Quality nao podem ser combinados: o perfil define a qualidade (0.5/0.7/0.8/0.9/1.0). Usa apenas -Profile."
     exit 1
 }
@@ -175,13 +175,15 @@ if (Test-Path $fsrDir) {
     $env:KYTY_FSR_DIR = $fsrDir
     $env:KYTY_FSR_VERSION = '3'
     $env:KYTY_FSR_SHARPNESS = '0.0'
+    $env:KYTY_FRAMEGEN_DIR = $fsrDir
+    $env:KYTY_FRAMEGEN_LOG = '1'
 }
 $shaderMap = Join-Path $root 'shader_map.json'
 if (Test-Path $shaderMap) {
     $env:KYTY_SHADER_MAP = $shaderMap
     $env:KYTY_SHADER_MAP_ROOT = $Game
 }
-$env:KYTY_TRINITY_MODE = '0'
+$env:KYTY_TRINITY_MODE = '1'
 $env:KYTY_PORTABILITY_TIER = 'default'
 $env:KYTY_PORTABILITY_FORCE = '1'
 $env:KYTY_DCE_PLAN_ROOTS = '1'
