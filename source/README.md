@@ -5,7 +5,7 @@ public Womack1127/KytyPS5-UFC6 `test-1.3.5` snapshot used as the base.
 
 - Upstream base: `https://github.com/Womack1127/KytyPS5-UFC6` commit
   `5a09ff29d6ecac072c028e9270c2e247c8cf3e7e` (v1.3.5-testing3 base).
-- Patched tree commit: `afe6e52` (52 files; includes launcher AMD profile/quality selector, AMD PR #2873/#2893 and Womack v1.3.6 gamePatch/GameSpeedLine).
+- Patched tree commit: `edfe9314` (52 files; includes launcher AMD profile/quality selector, AMD PR #2873/#2893 and Womack v1.3.6 gamePatch/GameSpeedLine).
 
 The patch includes:
 - image release/idle texture cache changes ported from upstream PRs #2551/#1395;
@@ -47,3 +47,8 @@ fork are maintainer defaults, not used by `jogar.ps1`.
 
 License: GPL-2.0, same as the upstream project (`../LICENSE.txt`). If you redistribute the binary,
 these sources/patch + the public upstream base satisfy the corresponding-source requirement.
+
+## Source snapshot asset
+
+A reproducible archive of the patched source tree is attached to the release as
+`kytyps5-ufc6-rdna1-source-edfe9314.tar.gz` (commit `edfe931434ceec9b2757a61f0c69f0879d3beae2`, tree `afe6e52c989f2d54aff61f1e3c39eeca1d743d85`).

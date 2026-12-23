@@ -60,7 +60,7 @@ Error/Fatal/materialize-failed lines, and reports median/max fps.
       `git diff` against the base must update `source/kytyps5-ufc6-rdna1.patch`; update the
       patched-tree commit in `source/README.md` and verification notes. Current state
       (2026-12-23): 52 files, 2,718 insertions(+), 209 deletions(-), SHA-256
-      `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; patched tree `afe6e52`.
+      `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; patched tree `edfe9314`.
 - [ ] Confirm the payload binaries were rebuilt from that source and match: root
       `kyty_emulator.exe` = 35,234,816 B, SHA-256
       `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe` =

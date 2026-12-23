@@ -59,7 +59,7 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
     optional prewarm, launch; default 0.7), and `precarregar-cache.cmd` cache prewarm.
   - Portable maintenance helper `Instalar-UFC6-AMD.cmd` and source deltas:
     `source/kytyps5-ufc6-rdna1.patch` (GPL-2.0 emulator delta; 52 files, 2,718 insertions(+),
-    209 deletions(-), patched tree `afe6e52`) and `rdna1/` layer source.
+    209 deletions(-), patched tree `edfe9314`) and `rdna1/` layer source.
   - Bonus tools: log summarizer/bench cards (`tools/bench.py`, `tools/bench_card.py`),
     visual guard/regression (`tools/visual_guard.py`, `tools/visual_regression.py`),
     community profiles (`tools/ufcprofile.py`, `profiles/`), local companion dashboard +

@@ -19,7 +19,7 @@
   Profiles and `tools/ufcprofile.py` hashes match them.
 - `source/kytyps5-ufc6-rdna1.patch` is now 52 files, 2,718 insertions(+), 209
   deletions(-), SHA-256 `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`;
-  `source/README.md` records patched tree `afe6e52` (the earlier 50-file / `e6f7b41`
+  `source/README.md` records patched tree `edfe9314` (the earlier 50-file / `e6f7b41`
   state is historical).
 - Shader set: 45 `.spv`/`.meta` pairs with feature/subgroup guards; five upgraded
   shaders (`0df40019`, `0e9d8b7f`, `a31f7bf9`, `df673177`, `eaa2e431`); subgroup
