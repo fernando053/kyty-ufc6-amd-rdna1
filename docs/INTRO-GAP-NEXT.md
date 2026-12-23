@@ -317,3 +317,7 @@ add the variable/argument after `jogar.ps1`'s env block; no `REPO` file changes.
   this route, and guest PC `0x4a1e1fe` is unmapped.
 - Whether the `present-frame` 0.49 ms/frame submit (present scheduler) and the async submit thread
   ever delay the label/slice submissions (needs `thread-cpu` and `KYTY_DEBUG_STREAM_STATS=1`).
+
+
+## T1 result (2026-12-23)
+- Tested `KYTY_GPU_IDLE_KICK=1` on verified build in 260s smoke: GAME SMOKE PASS, 0 errors, log confirms `gpu-idle-kick: ON`; steady intro rows avg were ~55.6 fps / 3.98 ms gap vs baseline ~55.2-55.9 fps / 3.79-3.83 ms gap (no >=0.8 ms reduction, no >=2 fps gain). T1 did not meet pass criteria; leave `KYTY_GPU_IDLE_KICK` off by default. T2 (`--label-flush-interval-us`) remains the next discriminator.
