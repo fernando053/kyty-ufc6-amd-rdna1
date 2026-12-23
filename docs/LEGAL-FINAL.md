@@ -14,14 +14,14 @@ Consolidated evidence and detail: `docs/LEGAL-AUDIT.md` §10,
 - Source patch: `source/kytyps5-ufc6-rdna1.patch`, 52 files changed, 2,718 insertions(+),
   209 deletions(-), SHA-256
   `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; `source/README.md`
-  records patched tree `edfe931434ceec9b2757a61f0c69f0879d3beae2` / tree
+  records patched tree `8a793528fb7466e5c11eeed9e2de35a7441ceeb6` / tree
   `afe6e52c989f2d54aff61f1e3c39eeca1d743d85`; the referenced source snapshot
-  `kytyps5-ufc6-rdna1-source-edfe9314.tar.gz` is not tracked in the repo (release-asset only;
+  `kytyps5-ufc6-rdna1-source-8a79352.tar.gz` is not tracked in the repo (release-asset only;
   availability not checked over network).
 - Root payload: `kyty_emulator.exe` 35,234,816 B SHA-256
   `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`;
   `UFC6-Launcher.exe` 516,608 B SHA-256
-  `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853`.
+  `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220`.
 - Layer: `rdna1/ufc6_barycentric_layer.dll` SHA-256
   `8d9b50d06c0190e2d15a8de2f4eca63d705e152c719e9252edfeef0122cf1d9e`;
   source `rdna1/ufc6_barycentric_layer.cpp` SHA-256

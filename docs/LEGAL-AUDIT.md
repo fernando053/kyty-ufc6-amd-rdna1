@@ -375,7 +375,7 @@ points to the new root notice file `THIRD_PARTY_NOTICES-Additional.md`.
   35,234,816 B, SHA-256 `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`
   (intermediate rebuilt payload: 35,228,160 B, `d05e01c7…`; intermediate sanitized AMD-PR build:
   35,219,968 B, `488624ce…`); current `UFC6-Launcher.exe`: 516,608 B, SHA-256
-  `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853`.
+  `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220`.
 - **Winpthreads payload contradiction:** `ufc6_pthread_original.dll` is no longer in
   `tools/build-release.py` `PAYLOAD` (so it is not in the rebuilt Release ZIP), matching the
   "not distributed" notice wording. `libwinpthread-1.dll` remains as the shipped MinGW-w64
@@ -586,13 +586,13 @@ inventory, not legal advice or clearance.
 
 - `source/kytyps5-ufc6-rdna1.patch`: 52 files changed, 2,718 insertions(+), 209 deletions(-),
   SHA-256 `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; `source/README.md`
-  records patched tree commit `edfe931434ceec9b2757a61f0c69f0879d3beae2` / tree
+  records patched tree commit `8a793528fb7466e5c11eeed9e2de35a7441ceeb6` / tree
   `afe6e52c989f2d54aff61f1e3c39eeca1d743d85` and release snapshot asset
-  `kytyps5-ufc6-rdna1-source-edfe9314.tar.gz`. The tar.gz is **not tracked in this repository**
+  `kytyps5-ufc6-rdna1-source-8a79352.tar.gz`. The tar.gz is **not tracked in this repository**
   (removed from Git by `4fc3eb5`; release-asset availability was not re-verified here).
 - Root payload hashes re-verified: `kyty_emulator.exe` 35,234,816 B SHA-256
   `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe`
-  516,608 B SHA-256 `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853`;
+  516,608 B SHA-256 `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220`;
   `rdna1/ufc6_barycentric_layer.dll` SHA-256
   `8d9b50d06c0190e2d15a8de2f4eca63d705e152c719e9252edfeef0122cf1d9e`;
   `rdna1/ufc6_barycentric_layer.cpp` SHA-256

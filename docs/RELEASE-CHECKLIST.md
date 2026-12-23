@@ -60,12 +60,12 @@ Error/Fatal/materialize-failed lines, and reports median/max fps.
       `git diff` against the base must update `source/kytyps5-ufc6-rdna1.patch`; update the
       patched-tree commit in `source/README.md` and verification notes. Current state
       (2026-12-23): 52 files, 2,718 insertions(+), 209 deletions(-), SHA-256
-      `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; patched tree `edfe9314`.
+      `f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29`; patched tree `8a79352`.
 - [ ] Confirm the payload binaries were rebuilt from that source and match: root
       `kyty_emulator.exe` = 35,234,816 B, SHA-256
       `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe` =
       516,608 B, SHA-256
-      `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853` (HDR guard, `--selftest` ok).
+      `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220` (HDR guard, `--selftest` ok).
 - [ ] **Sanitize build paths:** build from a neutral path or strip debug/source path strings so
       `kyty_emulator.exe` contains no local user profile path (`C:\Users\<name>`) or private
       build folder. Re-check with a quick string grep before packaging; see
@@ -108,7 +108,7 @@ python tools/release.py --require-clean
 - [ ] Payload/config expectations: root `kyty_emulator.exe` 35,234,816 B SHA-256
       `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe`
       516,608 B SHA-256
-      `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853` (HDR toggle
+      `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220` (HDR toggle
       hidden/disabled, no `--hdr`); visual JSONs all restore depth of field (`No depth of field`
       disabled), film grain off, filmic/vignette/lens dirt/motion blur restored, High quarter
       shadows + interval 2 — hashes
@@ -129,8 +129,8 @@ python tools/release.py --require-clean
       GitHub Actions is disabled (account billing lock; workflows are archived in
       `docs/ci-disabled/`). Run `Validar-Repositorio.cmd` (or `tools/validate_all.ps1`) /
       `python tools/release.py --validate-only` locally; attach the **source snapshot**
-      referenced by current `source/README.md` (`kytyps5-ufc6-rdna1-source-edfe9314.tar.gz`,
-      commit `edfe9314`, tree `afe6e52c...`) as a release asset if it is not already attached
+      referenced by current `source/README.md` (`kytyps5-ufc6-rdna1-source-8a79352.tar.gz`,
+      commit `8a79352`, tree `afe6e52c...`) as a release asset if it is not already attached
       and verify its SHA-256; it is not tracked in Git (removed from the tree by `4fc3eb5`).
       The archived workflow never builds the payload ZIP. Update this name if the patched tree
       changes.

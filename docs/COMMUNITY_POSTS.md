@@ -59,7 +59,7 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
     optional prewarm, launch; default 0.7), and `precarregar-cache.cmd` cache prewarm.
   - Portable maintenance helper `Instalar-UFC6-AMD.cmd` and source deltas:
     `source/kytyps5-ufc6-rdna1.patch` (GPL-2.0 emulator delta; 52 files, 2,718 insertions(+),
-    209 deletions(-), patched tree `edfe9314`) and `rdna1/` layer source.
+    209 deletions(-), patched tree `8a79352`) and `rdna1/` layer source.
   - Bonus tools: log summarizer/bench cards (`tools/bench.py`, `tools/bench_card.py`),
     visual guard/regression (`tools/visual_guard.py`, `tools/visual_regression.py`),
     community profiles (`tools/ufcprofile.py`, `profiles/`), local companion dashboard +
@@ -70,7 +70,7 @@ Windows 10/11 x64, 1920×1080 fullscreen). Other RDNA1 cards are wanted, not con
   are ever distributed or linked.
 - **Current release artifacts (2026-12-23):** `kyty_emulator.exe` 35,234,816 B SHA-256
   `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe`
-  516,608 B SHA-256 `7a217b99f1dcb93e0ebb5872bf4651f65c9344841b5f9d4932407242191ad853`;
+  516,608 B SHA-256 `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220`;
   Release ZIP SHA-256: see the release asset `SHA256SUMS.txt` (updated on upload).
 
 ## Reddit — r/emulation (technical post)
