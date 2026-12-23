@@ -7,9 +7,16 @@ including local commits `80253d7` "sync BC6H block views through raw storage ali
 existing logs under `<user>/Desktop/ufc6rel/run` and
 `<user>/AppData/Local/Temp/ufc6_smoke_*`.
 
-No build, game launch, source edit, commit or push was performed; no `.crush`/payload file was
-touched. The only file written is this document. All source line numbers below are from the
-clone at HEAD `8a79352`; paths without a prefix are relative to that clone.
+**Applied implementation (2026-12-23):** the P1/P2 fixes from §6 (I1, I2, I3, I4) and the
+safe narrow `PublishImage`/block-upload path (I5) are now applied in the source clone working
+tree (base HEAD `d10343a`, uncommitted, no build/launch). Files changed in the clone:
+`src/graphics/host_gpu/renderer/cache/textureCache.cpp`,
+`src/graphics/host_gpu/renderer/cache/textureCache.h`,
+`src/graphics/host_gpu/renderer/image/image.h`; see "Applied implementation result" at the end.
+This document and its original line refs below were written from the earlier `8a79352`
+snapshot; the fixed code's line numbers shifted (use the diff summary at the end). No build,
+game launch, commit or push was performed, and no `.crush`/payload file was touched. The only
+file written in the release repository is this document.
 
 Existing logs used:
 
@@ -628,3 +635,147 @@ guest-memory round trip. Caveats:
   analysis; only its log behavior and absence of warnings were checked.
 - Cross-format `vkCmdCopyImage`/block-texel copy behavior and the exact `BlockTexelView`
   flag state on the BC6H image require an offline driver test.
+
+
+---
+
+## 9. Applied implementation result (2026-12-23, source clone working tree)
+
+Scope: source clone `C:/Users/Fernando Vasconcelos/Desktop/ufc6rel/src/KytyPS5-UFC6-v135`
+base HEAD `d10343a6638948ed6e0b339c05d95939465475da`, tree clean before edits except
+pre-existing untracked launcher object/res files. No build, game launch, commit or push was
+run; compile-ability was checked by source/diff inspection only. Release repo touched only
+this document.
+
+### 9.1 Files, hashes and diff size
+
+| File (source clone) | Change | Working-tree SHA-256 |
+|---|---|---:|
+| `src/graphics/host_gpu/renderer/cache/textureCache.cpp` | +324/-17 | `f5bb1bfab2a6d27502b1cf75c17d3fbb36bbab4e5160b68461d26496ffd90c5b` |
+| `src/graphics/host_gpu/renderer/cache/textureCache.h` | +11/-1 | `a5e0f7c1a1b56c12ffbfc54c4c475faebb9de73afd7c24698bd155338b0ae5ce` |
+| `src/graphics/host_gpu/renderer/image/image.h` | +6/-0 | `b3094565f83ca6511149d68585ade9ce23171bdbf05c099408e912ec1ab9d33e` |
+
+`git diff` SHA-256: `06d5f1f2c79287979e2455ae1c1cd6b42db5340d4bbee7ce35d8d52ae9b4a1a0`
+(`git diff --numstat`: 341 insertions, 18 deletions across the three files).
+
+### 9.2 Implemented fixes
+
+1. **I1 — P1 pair publication before retirement** (`textureCache.cpp`):
+   - Added `TextureCache::IsBlockStorageAliasSide(ImageId)` (flag or layout match) and
+     `TextureCache::PublishPairBeforeRetirement(ImageId)` (requires registered pair side,
+     not bound/target, `write_stamp <= m_bindings_begin_stamp`, `SafeToDownload`, no
+     stencil/metadata, active valid command, `!NewerWriteOver`; calls `PublishImage` and
+     returns true only when the image is no longer GPU-modified).
+   - `ReleaseIdleImages` and `CollectGarbage` now route GPU-modified pair sides through
+     `PublishPairBeforeRetirement` instead of `DownloadImageMemory`; if publication is not
+     possible the candidate is left for a later pass rather than freed with stale peer data.
+     Non-pair images keep the existing `DownloadImageMemory` path.
+   - `PublishImage` already marks the surviving alias buffer-modified (now narrowed when
+     possible, see item 5), so the surviving block/raw image uploads the published bytes.
+   - `UnmapMemory` was intentionally left unchanged: unmapping a range frees every image
+     overlapping it (both pair sides), and its sorted write-back path remains as before.
+
+2. **I2 — P1 no cross-format ExpandImage/CopyImage when a block request finds a raw image**
+   (`textureCache.cpp` `ResolveOverlap`):
+   - Before the generic `requested.IsBlock() && !cached.info.IsBlock()` ExpandImage branch,
+     if `BlockStorageAliasPair(requested, cached.info)` holds (raw-first ordering, or block
+     image reclaimed while raw remains), set `m_block_alias_seen`, mark
+     `cached.block_alias_sync`, and return no match (`{}`).
+   - `FindImage` then inserts a fresh block image at its own size and
+     `AssociateBlockStorageAliases` pairs it with the raw image; `RefreshImage`'s
+     `SyncAliases` publishes any newer raw writes before the new block image uploads.
+   - `BlockStorageAliasPair` additionally requires equal color transforms, so a pair cannot
+     mix a BGRA-swapped/10-11-11 raw format with an untransformed block image.
+
+3. **I3 — P2 metadata rejection** (`textureCache.cpp` `BlockStorageAliasPublishable`):
+   - Replaced `metadata.kind != ImageMetadataKind::Htile` with `!info.HasMetadata()`
+     (excludes HTile, DCC and CMASK metadata). Depth, stencil, multisampled and compressed
+     filters remain. If the observed BC6H block image unexpectedly carries DCC/CMASK
+     metadata, pairing is now refused (conservative old path; smoke should confirm the
+     `bc-storage-alias` line still appears).
+
+4. **I4 — P2 pair-only buffer-write page tracking** (`textureCache.h`,
+   `textureCache.cpp`):
+   - Added `std::atomic<bool> m_block_alias_seen {false}` set when a pair is associated,
+     rejected through the storage-alias redirect, or paired in `SyncAliases`.
+   - `OnBufferGpuWrite` now records `m_buffer_write_pages` when `AliasSyncEnabled()` **or**
+     `BlockStorageAliasEnabled() && m_block_alias_seen`; `NewerWriteOver` therefore sees
+     newer GPU buffer writes to the shared range in pair-only mode. The map is not touched
+     before any pair has been seen.
+
+5. **I5 — narrow dirty level/layer mirror sync** (`image.h`, `textureCache.cpp`):
+   - New per-image fields `alias_dirty_level_mask` (16 mips), `alias_dirty_layers`
+     (4 x uint64 = 256 layers), `alias_dirty_all`.
+   - `FindTexture` Storage branch records `desc.view_info` subresources before
+     `MarkGpuModified`/`CommitGpuWrite`; `CommitGpuWrite(image, keep_alias_dirty)` keeps
+     the recorded mask for the storage path and widens to `alias_dirty_all` for other write
+     paths (`CopyImage`, `CopyImageMip` also set `alias_dirty_all` on pair destinations).
+   - `PublishImage`: when dirty masks are present, not `alias_dirty_all`, and the download
+     transfer has one tile per region, it filters `texture.regions`/`texture.tiles` to
+     matching mip/layer tiles, tiles only that subset, and marks the alias with coarse
+     per-level byte intervals (at most 16, staying under `MaxBufferRanges = 16`), instead of
+     marking the whole image. Dirty state is cleared only when the publisher's stamp is
+     `<= m_bindings_begin_stamp` (fully published); in-flight writes keep their mask for
+     the next publication. Unknown/empty/all-dirty state keeps the full publication path.
+   - `UploadImageRanges`: block images that are pair sides (`block_alias_sync`) with
+     multi-level/layer tiled transfers now select `regions`/`tiles` intersecting
+     `BufferModifiedRanges()` and detile/upload only those tiles; non-pair/legacy block
+     images still return false and take the full `UploadImage` path. This runs only when
+     the existing `allow_ranges` condition (`KYTY_GPU_WRITE_RANGES` or
+     `KYTY_IMAGE_REFRESH_NARROW`) is enabled; if disabled, full block upload is used.
+   - Expected effect: a storage view covering one level and `k` layers publishes/uploads
+     those layers' tile slices (plus per-layer gaps from the coarse intervals) instead of
+     all 132 layers x 7 levels; worst-case/all-dirty still behaves as before.
+
+### 9.3 Risks and validation still required
+
+- **No build was run.** Compile-ability was reviewed manually (types/includes: `<array>`,
+  `<atomic>`, `vk::blockSize` via existing `<vulkan/vulkan_format_traits.hpp>`, existing
+  `TileManager::Detile`/`Image::Upload` signatures, `CommitGpuWrite` default argument).
+  Build and run the offline tests first.
+- **I3 risk:** if the real BC6H block image has DCC/CMASK metadata, `!HasMetadata()` will
+  disable pairing. Check smoke logs for `bc-storage-alias` / absence of
+  `block-compressed storage image` warnings; if it stops pairing, inspect the block T#
+  metadata state before deciding whether an exception is safe.
+- **I1 risk:** `PublishPairBeforeRetirement` requires a valid current command buffer and
+  `write_stamp <= m_bindings_begin_stamp`; in `TickFrame`/no-command GC contexts pair
+  candidates are skipped (not lost), so memory pressure reclaim may delay one or more
+  passes. `NewerWriteOver` can also skip a candidate when a newer buffer/image write
+  exists; that is intentional to avoid overwriting newer guest bytes. No live ordering
+  test has been run.
+- **I5 risk:** narrow selection assumes one tile per region for non-volume tiled transfers
+  and that `tile.tiled_offset/tiled_size` map to the same guest bytes for both pair sides
+  (guaranteed by `BlockStorageAliasPair` for the observed BC6H/raw layout). Any mismatch
+  (tail levels, views with multiple levels/layers, pair formed late) falls back to full
+  publish/upload; in-flight (`stamp > begin`) publishes keep their mask and re-publish.
+  Watch for `image-refresh-narrow verify` differences if enabling
+  `KYTY_VERIFY_IMAGE_REFRESH_NARROW=1` (block path sets `narrowed_by_new=false` so the
+  existing mip-0 verifier is not invoked for block images).
+- **I4 risk:** once any block/raw pair is seen, `OnBufferGpuWrite` tracks 64 KiB pages for
+  the rest of the process (same map behavior as global alias sync; possible map growth).
+  A buffer write that happened before the pair was first seen is not stamped; this is a
+  narrow startup/ordering edge. `PublishImage` itself calls
+  `ObtainBuffer(range.address, range.size, true)`, so after a pair is seen the publish also
+  stamps the whole image range as a GPU buffer write (bookkeeping/readback protection for
+  the whole range remains; only the tiler copies/upload regions are narrowed).
+- **Raw-first / prefix-layer pair:** I2 prevents the cross-format copy and creates/pairs a
+  block image, but if the first raw image was a smaller prefix array, later larger storage
+  requests may create an additional full mirror alongside it; both pair with the block
+  image (existing pair semantics). Verify no stale-writer ordering regression in smoke or
+  follow up with a single-mirror replacement if observed.
+
+### 9.4 Recommended validation sequence
+
+1. Build; run `git diff --check`; run existing offline image tests
+   (`shader_recompiler_compute_tests --image-overlap-only`, `--image-view-only`,
+   `--storage-sampled-only`) and add tests for: pair GC/Release reclaim, raw-first block
+   request (no cross-format copy), metadata pair rejection, narrow one-layer/one-level
+   publish + block refresh.
+2. Smoke A/B with `KYTY_DEBUG_ALIAS_LOG=32`, `KYTY_DEBUG_IMAGE_CHURN=1`,
+   `KYTY_DEBUG_REFRESH_STATS=1`, `KYTY_DEBUG_IMAGE_DOWNLOADS=1`, plus
+   `KYTY_BC_STORAGE_ALIAS=0` control: require 0 `Error`/`Fatal`, no
+   `block-compressed storage image` warning, `bc-storage-alias` still logged, no stale
+   BC6H/lighting/hair regression, and lower publish/upload bytes for narrow views.
+3. If I5 shows any visual or verification difference, disable narrow paths first
+   (`KYTY_IMAGE_REFRESH_NARROW` unset / `KYTY_BC_STORAGE_ALIAS` fallback) before touching
+   the correctness fixes.
