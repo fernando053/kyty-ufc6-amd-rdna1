@@ -474,7 +474,7 @@ index 583a4f0..4f82587 100644
  	uint64_t              m_gpu_writes_from    = UINT64_MAX;
  	// HasGpuDirtyBytes: tracker pages found clean, valid while m_gpu_dirty_generation is
 diff --git a/src/graphics/host_gpu/renderer/cache/textureCache.cpp b/src/graphics/host_gpu/renderer/cache/textureCache.cpp
-index f0a8b53..fb71217 100644
+index f0a8b53..b689971 100644
 --- a/src/graphics/host_gpu/renderer/cache/textureCache.cpp
 +++ b/src/graphics/host_gpu/renderer/cache/textureCache.cpp
 @@ -522,6 +522,8 @@ TextureCache::TextureCache(GraphicContext& graphics, CommandScheduler& scheduler
@@ -573,7 +573,96 @@ index f0a8b53..fb71217 100644
  void TextureCache::RegisterImage(ImageId id) {
  	auto& image = m_slot_images[id];
  	if (image.registered || image.info.data.Empty()) {
-@@ -6097,6 +6170,15 @@ bool TextureCache::CollectGarbage(bool pressure_only) {
+@@ -5834,7 +5907,28 @@ void TextureCache::DescribeImagesIn(uint64_t address, uint64_t size) {
+ 	std::fflush(stdout);
+ }
+ 
+-void TextureCache::UnmapMemory(uint64_t address, uint64_t size) {
++// KYTY_UNMAP_SKIP_DRAIN=1 with KYTY_UNMAP_DRAIN_NEEDED=3 (the shipped rule) leaves an unmapped
++// range's GPU-written images dropped without a download. Save them into guest memory before they
++// are freed, as upstream PR #2886 does, so a GPU-written surface the game unmaps keeps its
++// contents. Active only for that rule so the default/full-drain paths and offline tests keep their
++// previous behavior; KYTY_UNMAP_IMAGE_DOWNLOAD=0 disables it for A/B comparison. The upload helper
++// must have a current command buffer, so this is GPU-thread only (the runtime unmap runs on
++// Thread_Gpu through RenderContext::UnmapMemory; direct TextureCache unmap tests do not).
++static bool UnmapImageWriteBackEnabled() {
++	static const bool enabled = [] {
++		const char* image = KYTY_GETENV("KYTY_UNMAP_IMAGE_DOWNLOAD");
++		if (image != nullptr && std::strcmp(image, "0") == 0) {
++			return false;
++		}
++		const char* skip = KYTY_GETENV("KYTY_UNMAP_SKIP_DRAIN");
++		const char* rule = KYTY_GETENV("KYTY_UNMAP_DRAIN_NEEDED");
++		return skip != nullptr && std::strcmp(skip, "1") == 0 && rule != nullptr &&
++		       std::strcmp(rule, "3") == 0;
++	}();
++	return enabled;
++}
++
++bool TextureCache::UnmapMemory(uint64_t address, uint64_t size) {
+ 	ChurnReason reason("unmap");
+ 	if (!GuestRange {address, size}.Valid()) {
+ 		EXIT("TextureCache: invalid unmap range\n");
+@@ -5859,13 +5953,58 @@ void TextureCache::UnmapMemory(uint64_t address, uint64_t size) {
+ 	});
+ 	m_pending_htile_any.store(!m_pending_htile_fills.empty(), std::memory_order_relaxed);
+ 	auto images = FindImagesInRegion(address, size, false);
++	const bool write_back_enabled = UnmapImageWriteBackEnabled();
++	// Oldest GPU write first: overlapping images are downloaded in write order so the newest one
++	// lands in guest memory last. A failed download keeps the previous behavior (image freed).
++	std::vector<ImageId> ordered;
++	ordered.reserve(images.size());
+ 	for (const auto id: images) {
++		ordered.push_back(id);
++	}
++	if (write_back_enabled && ordered.size() > 1) {
++		std::ranges::stable_sort(ordered, {}, [this](ImageId id) {
++			return m_slot_images[id].write_stamp;
++		});
++	}
++	bool write_back = false;
++	for (const auto id: ordered) {
+ 		auto owner = m_slot_images.try_get(id);
+ 		if (owner == nullptr) {
+ 			continue;
+ 		}
++		if (write_back_enabled && m_scheduler.Active() && GuestGpu::IsGpuThread() &&
++		    owner->registered && owner->IsGpuModified() && !owner->depth_id) {
++			// Metadata/stencil images keep their old drop path: the readback formats and the
++			// compressed metadata's ownership are not proven for an unmap write-back.
++			bool download = !owner->info.HasStencil() && !owner->info.HasMetadata();
++			// Resolve a tracked-but-maybe-CPU-written edge page before deciding: a guest write
++			// whose edge hash changed marks the image CPU-dirty (SafeToDownload false) and keeps
++			// the guest bytes. Without a baseline hash the guest's bytes are kept as well.
++			if (download && owner->IsMaybeCpuDirty()) {
++				if (owner->IsDefinitelyCpuDirty() || owner->NeedsMaybeCpuHash()) {
++					download = false;
++				} else {
++					(void)owner->ResolveMaybeCpuHash(owner->HashGuestEdges());
++				}
++			}
++			if (download) {
++				// An image no longer watched over its whole guest range may have an untracked
++				// CPU write: do not overwrite guest bytes with the native image (PR #2886's
++				// edge guard, using the tracker state this cache keeps).
++				download = owner->IsTracked() &&
++				           owner->track_addr == owner->info.data.address &&
++				           owner->track_addr_end == owner->info.data.End() &&
++				           owner->SafeToDownload();
++			}
++			if (download && DownloadImageMemory(id)) {
++				write_back = true;
++			}
++		}
++		// FreeImage waits for a pending download over the image before clearing GPU-modified and
++		// deleting it, so the write-back is published while guest memory is still mapped.
+ 		FreeImage(id);
+ 	}
++	return write_back;
+ }
+ 
+ // KYTY_DEBUG_DUMP_IMAGES=<guest address, hex>[,...] with KYTY_DEBUG_DUMP_IMAGES_FILE=<path>: when
+@@ -6097,6 +6236,15 @@ bool TextureCache::CollectGarbage(bool pressure_only) {
  	const uint64_t   tick = m_gc_tick;
  	if (m_graphics.CanReportMemoryUsage()) {
  		m_total_used_memory = m_graphics.GetDeviceMemoryUsage();
@@ -590,10 +679,21 @@ index f0a8b53..fb71217 100644
  	if (m_total_used_memory < (pressure_only ? m_pressure_gc_memory : m_trigger_gc_memory)) {
  		return false;
 diff --git a/src/graphics/host_gpu/renderer/cache/textureCache.h b/src/graphics/host_gpu/renderer/cache/textureCache.h
-index dbaca49..b12d0e0 100644
+index dbaca49..293ce7c 100644
 --- a/src/graphics/host_gpu/renderer/cache/textureCache.h
 +++ b/src/graphics/host_gpu/renderer/cache/textureCache.h
-@@ -369,6 +369,7 @@ private:
+@@ -306,7 +306,9 @@ public:
+ 	// (2026-10-23). GPU thread only.
+ 	void               DropStaleHtile(uint64_t address, uint64_t size, const char* writer);
+ 
+-	void UnmapMemory(uint64_t address, uint64_t size);
++	// Returns whether a GPU-written image's contents were scheduled to be downloaded into guest
++	// memory before it was freed (KYTY_UNMAP_SKIP_DRAIN=1 with KYTY_UNMAP_DRAIN_NEEDED=3; PR #2886).
++	bool UnmapMemory(uint64_t address, uint64_t size);
+ 	void ProcessDownloadImages();
+ 	// KYTY_DEBUG_DUMP_IMAGES (see textureCache.cpp): writes the listed images to files at a frame's
+ 	// end while the trigger file exists.
+@@ -369,6 +371,7 @@ private:
  	}
  
  	[[nodiscard]] ImageId     InsertImage(const ImageInfo& info);
@@ -601,7 +701,7 @@ index dbaca49..b12d0e0 100644
  	[[nodiscard]] ImageId     GetNullImage(const ImageDesc& desc);
  	void                      RegisterImage(ImageId id);
  	void                      UnregisterImage(ImageId id);
-@@ -620,6 +621,8 @@ private:
+@@ -620,6 +623,8 @@ private:
  	uint64_t                                          m_trigger_gc_memory  = 0;
  	uint64_t                                          m_pressure_gc_memory = 1536ull * 1024 * 1024;
  	uint64_t         m_critical_gc_memory     = 3ull * 1024 * 1024 * 1024;
@@ -930,10 +1030,134 @@ index e72b734..2887d3c 100644
  	// disable FG, clear UI resource, destroy FG context, then destroy FG swapchain context.
  	DestroyFgContextLocked();
 diff --git a/src/graphics/host_gpu/renderer/image/image.cpp b/src/graphics/host_gpu/renderer/image/image.cpp
-index 29fd689..0fc3437 100644
+index 29fd689..793453b 100644
 --- a/src/graphics/host_gpu/renderer/image/image.cpp
 +++ b/src/graphics/host_gpu/renderer/image/image.cpp
-@@ -1288,9 +1288,9 @@ Image::Image(GraphicContext& graphics, CommandScheduler& scheduler, const ImageI
+@@ -2,7 +2,6 @@
+ #include "graphics/host_gpu/renderer/image/image.h"
+ 
+ #include "common/assert.h"
+-#include "common/logging/log.h"
+ #include "common/profiler.h"
+ #include "graphics/host_gpu/handleRegistry.h"
+ #include "graphics/host_gpu/portability.h"
+@@ -22,7 +21,6 @@
+ #include <cstdint>
+ #include <cstdio>
+ #include <cinttypes>
+-#include <fmt/format.h>
+ #include <mutex>
+ #include <span>
+ #include <unordered_set>
+@@ -184,19 +182,61 @@ std::span<const vk::BufferImageCopy> ClampCopyRegions(const ImageInfo& info, vk:
+ 	}
+ }
+ 
++// Block-compressed formats have per-format capabilities: VK_IMAGE_CREATE_BLOCK_TEXEL_VIEW_COMPATIBLE
++// and VK_IMAGE_USAGE_STORAGE_BIT support are probed for the exact format/type/usage/flags used to
++// create the image (GraphicContext caches the driver queries). The startup BC1 probe in
++// vulkanWindow.cpp is only a diagnostic hint and does not decide these flags or usages.
++constexpr vk::ImageUsageFlags BlockBaseUsage() noexcept {
++	return vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst |
++	       vk::ImageUsageFlagBits::eSampled;
++}
++
++// Process-wide record of block formats that the device could not create with storage usage. It is
++// read by ValidateStorageColorView (imageView.h) before a guest storage binding creates a view:
++// the binding then fails loudly instead of creating an eStorage view on a non-storage image.
++std::mutex                   g_block_storage_mutex;
++std::unordered_set<uint32_t> g_block_storage_unavailable;
++
++void RecordBlockStorageUnavailable(vk::Format format) {
++	std::scoped_lock lock(g_block_storage_mutex);
++	const auto       inserted =
++	    g_block_storage_unavailable.insert(static_cast<uint32_t>(format)).second;
++	if (!inserted) {
++		return;
++	}
++	static const bool debug = [] {
++		const char* text = KYTY_GETENV("KYTY_DEBUG_BC_STORAGE");
++		return text != nullptr && text[0] == '1';
++	}();
++	if (debug) {
++		std::printf("block format %d: storage usage unavailable on this device; "
++		            "block-compressed image created without VK_IMAGE_USAGE_STORAGE_BIT\n",
++		            static_cast<int>(format));
++		std::fflush(stdout);
++	}
++}
++
++[[nodiscard]] bool BlockTexelViewCompatible(const GraphicContext& graphics, const ImageInfo& info,
++                                            vk::ImageCreateFlags flags) {
++	const auto probe_flags = flags | vk::ImageCreateFlagBits::eBlockTexelViewCompatible;
++	return graphics.GetImageFormatProperties(info.pixel_format, HostImageType(info.type),
++	                                         vk::ImageTiling::eOptimal, BlockBaseUsage(),
++	                                         probe_flags, nullptr) == vk::Result::eSuccess;
++}
++
+ [[nodiscard]] vk::ImageCreateFlags ImageCreateFlags(const GraphicContext& graphics,
+                                                    const ImageInfo& info) {
+ 	vk::ImageCreateFlags flags {};
+ 	if (DepthAspectTransferFormat(info.pixel_format) == vk::Format::eUndefined) {
+ 		flags |= vk::ImageCreateFlagBits::eMutableFormat;
+ 		flags |= vk::ImageCreateFlagBits::eExtendedUsage;
+-		if (info.IsBlock() && graphics.supports_block_texel_view) {
+-			flags |= vk::ImageCreateFlagBits::eBlockTexelViewCompatible;
+-		}
+ 	}
+ 	if (info.IsVolume()) {
+ 		flags |= vk::ImageCreateFlagBits::e2DArrayCompatible;
+ 	}
++	if (info.IsBlock() && BlockTexelViewCompatible(graphics, info, flags)) {
++		flags |= vk::ImageCreateFlagBits::eBlockTexelViewCompatible;
++	}
+ 	return flags;
+ }
+ 
+@@ -209,22 +249,14 @@ std::span<const vk::BufferImageCopy> ClampCopyRegions(const ImageInfo& info, vk:
+ 	auto usage = vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst;
+ 	if (info.IsBlock()) {
+ 		usage |= vk::ImageUsageFlagBits::eSampled;
+-		if (graphics.supports_block_texel_view) {
+-			const auto storage = usage | vk::ImageUsageFlagBits::eStorage;
+-			if (graphics.GetImageFormatProperties(info.pixel_format, HostImageType(info.type),
+-			                                      vk::ImageTiling::eOptimal, storage,
+-			                                      ImageCreateFlags(graphics, info),
+-			                                      nullptr) == vk::Result::eSuccess) {
+-				usage = storage;
+-			} else {
+-				static std::atomic_flag warned = ATOMIC_FLAG_INIT;
+-				if (!warned.test_and_set(std::memory_order_relaxed)) {
+-					Log::WriteToConsoleAndLog(fmt::format(
+-					    "Warning: format {} does not support storage access; block-compressed "
+-					    "textures written by the guest will not render.\n",
+-					    vk::to_string(info.pixel_format)));
+-				}
+-			}
++		const auto storage = usage | vk::ImageUsageFlagBits::eStorage;
++		if (graphics.GetImageFormatProperties(info.pixel_format, HostImageType(info.type),
++		                                      vk::ImageTiling::eOptimal, storage,
++		                                      ImageCreateFlags(graphics, info),
++		                                      nullptr) == vk::Result::eSuccess) {
++			usage = storage;
++		} else {
++			RecordBlockStorageUnavailable(info.pixel_format);
+ 		}
+ 		return usage;
+ 	}
+@@ -258,6 +290,11 @@ void ValidateOptionalRange(GuestRange range, const char* name) {
+ 
+ } // namespace
+ 
++bool IsBlockFormatStorageUnavailable(vk::Format format) noexcept {
++	std::scoped_lock lock(g_block_storage_mutex);
++	return g_block_storage_unavailable.contains(static_cast<uint32_t>(format));
++}
++
+ vk::ImageAspectFlags Image::FullAspectMask(vk::Format format) noexcept {
+ 	switch (format) {
+ 		case vk::Format::eD16Unorm:
+@@ -1288,9 +1325,9 @@ Image::Image(GraphicContext& graphics, CommandScheduler& scheduler, const ImageI
  	}
  
  	if (!graphics.CreateImage(create, backing)) {
@@ -946,6 +1170,46 @@ index 29fd689..0fc3437 100644
  	}
  	SetVulkanObjectNameF(
  	    graphics.device, backing.image,
+diff --git a/src/graphics/host_gpu/renderer/image/imageView.h b/src/graphics/host_gpu/renderer/image/imageView.h
+index e618696..76e3e9f 100644
+--- a/src/graphics/host_gpu/renderer/image/imageView.h
++++ b/src/graphics/host_gpu/renderer/image/imageView.h
+@@ -2,6 +2,9 @@
+ #define EMULATOR_SRC_GRAPHICS_HOST_GPU_RENDERER_IMAGEVIEW_H_
+ 
+ #include "common/assert.h"
++
++#include <atomic>
++#include <cstdio>
+ #include "graphics/host_gpu/renderer/image/imageInfo.h"
+ #include "graphics/shader/recompiler/ir/ShaderIR.h"
+ #include "graphics/shader/shader.h"
+@@ -115,12 +118,25 @@ IsSupportedSampledDepthResource(const ShaderRecompiler::IR::ImageResource& resou
+ 	       resource.read && !resource.written && !resource.atomic;
+ }
+ 
++// Set in image.cpp when a block-compressed host format could not be created with
++// VK_IMAGE_USAGE_STORAGE_BIT on this device (probed per format at image creation).
++[[nodiscard]] bool IsBlockFormatStorageUnavailable(vk::Format format) noexcept;
++
+ inline void ValidateStorageColorView(vk::Format image_format, vk::Format view_format,
+                                      uint32_t swizzle) noexcept {
+ 	if (!ImageViewOps::FormatsCompatible(image_format, view_format) ||
+ 	    !IsValidImageSwizzle(swizzle)) {
+ 		UnsupportedColorView("storage", image_format, view_format, swizzle);
+ 	}
++	if (IsBlockFormatStorageUnavailable(image_format)) {
++		static std::atomic<bool> warned {false};
++		if (!warned.exchange(true, std::memory_order_relaxed)) {
++			std::printf("Warning: block-compressed storage image format=%d view=%d swizzle=0x%03x "
++			            "is not storage-capable; guest writes to this view may not render.\n",
++			            static_cast<int>(image_format), static_cast<int>(view_format), swizzle);
++			std::fflush(stdout);
++		}
++	}
+ }
+ 
+ [[nodiscard]] inline bool
 diff --git a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp b/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 index 4750658..30d2b3f 100644
 --- a/src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
@@ -1813,10 +2077,42 @@ index fc7632a..74a29e6 100644
  	// thread-count dispatches (FlushDeferredThreadCountDispatches; Handle() flushes first).
  	if (can_defer && chain) {
 diff --git a/src/graphics/host_gpu/renderer/renderContext.cpp b/src/graphics/host_gpu/renderer/renderContext.cpp
-index e641bc7..702c4f4 100644
+index e641bc7..dc8433a 100644
 --- a/src/graphics/host_gpu/renderer/renderContext.cpp
 +++ b/src/graphics/host_gpu/renderer/renderContext.cpp
-@@ -588,6 +588,7 @@ void RenderContext::ReportMipStats(void* dst, uint32_t size, bool reset) {
+@@ -231,8 +231,10 @@ void RenderContext::UnmapMemory(uint64_t vaddr, uint64_t size) {
+ 		// interrupts. The upload helper may still be reading the range, so a skipped drain joins it.
+ 		// =3: waits only for work that still writes guest bytes of this range. A buffer download in
+ 		// flight: its own tick. GPU-written buffer bytes: InvalidateMemory downloads them and waits
+-		// for that. GPU-written images are dropped without a download, and stay alive for queued work
+-		// as any replaced image does (DeleteImage). A label or an image download here: full drain.
++		// for that. GPU-written images are downloaded into guest memory before they are freed when
++		// this rule is active (TextureCache::UnmapMemory, PR #2886-style; metadata/stencil images and
++		// untracked CPU-written edges keep the old drop path), and stay alive for queued work as any
++		// replaced image does (DeleteImage). A label or an image download here: full drain.
+ 		static const int needed_rule = [] {
+ 			const char* text = KYTY_GETENV("KYTY_UNMAP_DRAIN_NEEDED");
+ 			return text == nullptr ? 0 : std::strcmp(text, "1") == 0 ? 1 : std::strcmp(text, "2") == 0 ? 2
+@@ -268,7 +270,7 @@ void RenderContext::UnmapMemory(uint64_t vaddr, uint64_t size) {
+ 			if (counts[0] % 2000 == 0) {
+ 				std::printf("unmap-wait: %" PRIu64 " cached unmaps: drained image-download=%" PRIu64 " label=%" PRIu64
+ 				            ", waited download=%" PRIu64 ", gpu-written bytes=%" PRIu64
+-				            ", gpu-written images dropped=%" PRIu64 "\n",
++				            ", gpu-written image ranges=%" PRIu64 "\n",
+ 				            counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
+ 				std::fflush(stdout);
+ 			}
+@@ -300,7 +302,8 @@ void RenderContext::UnmapMemory(uint64_t vaddr, uint64_t size) {
+ 			JoinAsyncUploads();
+ 		}
+ 		m_buffer_cache.InvalidateMemory(vaddr, size);
+-		m_texture_cache.UnmapMemory(vaddr, size);
++		// UnmapMemory waits for its own image write-backs before freeing them (see its comment).
++		(void)m_texture_cache.UnmapMemory(vaddr, size);
+ 		std::lock_guard lock(m_mapped_ranges_mutex);
+ 		m_mapped_ranges.Subtract(vaddr, size);
+ 		AdvanceBdaEpoch();
+@@ -588,6 +591,7 @@ void RenderContext::ReportMipStats(void* dst, uint32_t size, bool reset) {
  }
  
  void RenderContext::TickFrame() {
@@ -1824,7 +2120,7 @@ index e641bc7..702c4f4 100644
  	PassCensus::NoteFlip();
  	HitStats::Flip();
  	DebugUnmapTest();
-@@ -603,10 +604,21 @@ void RenderContext::RunGarbageCollector(bool on_flip) {
+@@ -603,10 +607,21 @@ void RenderContext::RunGarbageCollector(bool on_flip) {
  		const char* text = KYTY_GETENV("KYTY_FAULT_SCAN_ON_FLIP");
  		return text == nullptr || text[0] != '0';
  	}();
@@ -1946,7 +2242,7 @@ index 3c549af..a0ae9fc 100644
  }
  
 diff --git a/src/graphics/presentation/videoOut.cpp b/src/graphics/presentation/videoOut.cpp
-index 830a641..3dffacb 100644
+index 830a641..e3c5100 100644
 --- a/src/graphics/presentation/videoOut.cpp
 +++ b/src/graphics/presentation/videoOut.cpp
 @@ -1007,6 +1007,7 @@ void VideoOutDriver::Impl::PresentThread(std::stop_token token) {
@@ -1957,6 +2253,79 @@ index 830a641..3dffacb 100644
  
  		const auto frame_end = Common::Timer::QueryPerformanceCounter();
  		total_wait += static_cast<int64_t>(period) - static_cast<int64_t>(frame_end - frame_begin);
+@@ -1243,6 +1244,7 @@ void FlipQueue::Prepare(uint64_t request_id, Graphics::CommandBuffer& buffer) {
+ 	bool                current = false;
+ 	bool                premultiplied_alpha = false;
+ 	bool                hdr                 = false;
++	uint64_t            source_pixel_format = 0;
+ 	{
+ 		Common::LockGuard lock(cfg->mutex);
+ 		current = cfg->opened && !cfg->closing && cfg->generation == generation;
+@@ -1264,6 +1266,7 @@ void FlipQueue::Prepare(uint64_t request_id, Graphics::CommandBuffer& buffer) {
+ 			}
+ 			const auto& group   = cfg->groups[surface.group_index];
+ 			source_info         = group.ImageInfo(surface);
++			source_pixel_format = group.attribute.pixel_format;
+ 			hdr                 = Graphics::IsHdrVideoOutPixelFormat(group.attribute.pixel_format);
+ 			premultiplied_alpha = (group.attribute.option &
+ 			                       VIDEO_OUT_BUFFER_ATTRIBUTE_OPTION_ALPHA_PREMULTIPLIED) != 0;
+@@ -1281,9 +1284,12 @@ void FlipQueue::Prepare(uint64_t request_id, Graphics::CommandBuffer& buffer) {
+ 	}
+ 	static std::atomic_flag warned = ATOMIC_FLAG_INIT;
+ 	if (hdr && !m_presenter.IsHdrSupported() && !warned.test_and_set(std::memory_order_relaxed)) {
+-		Log::WriteToConsoleAndLog(
+-		    "Warning: HDR output is unavailable; HDR-to-SDR conversion is not implemented, "
+-		    "displaying PQ video-out pixels unchanged.\n");
++		Log::WriteToConsoleAndLog(fmt::format(
++		    "Warning: HDR video-out source pixel_format=0x{:016x} is presented on SDR output "
++		    "(HDR10 swapchain unavailable: pass --hdr on an HDR10-capable display for native "
++		    "PQ output); HDR-to-SDR conversion is not implemented, displaying PQ pixels "
++		    "unchanged.\n",
++		    source_pixel_format));
+ 	}
+ 	Graphics::Presenter::Frame* frame = nullptr;
+ 	if (special) {
+@@ -2460,7 +2466,7 @@ KYTY_SYSV_ABI int VideoOutColorSettingsSetGamma(VideoOutColorSettings* settings,
+ 		return VIDEO_OUT_ERROR_INVALID_ADDRESS;
+ 	}
+ 
+-	if (gamma < 0.1f || gamma > 2.0f) {
++	if (!std::isfinite(gamma) || gamma < 0.1f || gamma > 2.0f) {
+ 		return VIDEO_OUT_ERROR_INVALID_VALUE;
+ 	}
+ 
+@@ -2483,10 +2489,30 @@ KYTY_SYSV_ABI int VideoOutAdjustColor(int handle, const VideoOutColorSettings* s
+ 	if (ctx == nullptr) {
+ 		return VIDEO_OUT_ERROR_INVALID_HANDLE;
+ 	}
++
++	const float gamma = settings->gamma;
++	if (!std::isfinite(gamma) || gamma < 0.1f || gamma > 2.0f) {
++		return VIDEO_OUT_ERROR_INVALID_VALUE;
++	}
++
+ 	ctx->mutex.Lock();
+-	ctx->gamma = settings->gamma;
++	const bool gamma_changed = ctx->gamma != gamma;
++	ctx->gamma                = gamma;
+ 	ctx->mutex.Unlock();
+ 
++	// The game's boot Brightness/Contrast calibration may call this with gamma != 1.0. The host
++	// presentation path has no video-out gamma/color-adjust stage, so log it (bounded) instead of
++	// silently ignoring the request; default gamma 1.0 keeps output byte-identical.
++	if (gamma_changed && gamma != 1.0f) {
++		static std::atomic<uint32_t> logged {0};
++		if (logged.fetch_add(1, std::memory_order_relaxed) < 8) {
++			std::printf("VideoOut: color gamma %.4f requested on handle %d; video-out gamma "
++			            "adjustment is not applied by this renderer (output pixels unchanged)\n",
++			            gamma, handle);
++			std::fflush(stdout);
++		}
++	}
++
+ 	return OK;
+ }
+ 
 diff --git a/src/graphics/presentation/window/swapchain.cpp b/src/graphics/presentation/window/swapchain.cpp
 index c802742..1bbc670 100644
 --- a/src/graphics/presentation/window/swapchain.cpp
@@ -1980,7 +2349,7 @@ index c802742..1bbc670 100644
  	m_fg_active          = false;
  	m_dlssg_active       = false;
 diff --git a/src/graphics/presentation/window/vulkanWindow.cpp b/src/graphics/presentation/window/vulkanWindow.cpp
-index 69cac1b..9fcb22a 100644
+index 69cac1b..3697dac 100644
 --- a/src/graphics/presentation/window/vulkanWindow.cpp
 +++ b/src/graphics/presentation/window/vulkanWindow.cpp
 @@ -961,17 +961,28 @@ static vk::Device VulkanCreateDevice(GraphicContext& graphics, vk::SurfaceKHR su
@@ -2014,6 +2383,33 @@ index 69cac1b..9fcb22a 100644
  	graphics.provoking_vertex_last_enabled = provoking_extension && provoking_vertex.provokingVertexLast;
  	graphics.conditional_rendering_enabled =
  	    conditional_rendering_extension && conditional_rendering.conditionalRendering;
+@@ -1855,17 +1866,23 @@ void WindowContext::CreateVulkan() {
+ 		(void)Dlssg::CheckAdapter(graphic_ctx.physical_device);
+ 	}
+ 
++	// Diagnostic capability hint only: per-format block-texel-view and storage support is probed
++	// in image.cpp with vkGetPhysicalDeviceImageFormatProperties for the exact image parameters.
+ 	const vk::PhysicalDeviceImageFormatInfo2 block_texel_view_info {
+ 	    .format = vk::Format::eBc1RgbaUnormBlock,
+ 	    .type = vk::ImageType::e2D,
+ 	    .tiling = vk::ImageTiling::eOptimal,
+-	    .usage = vk::ImageUsageFlagBits::eSampled,
+-	    .flags = vk::ImageCreateFlagBits::eBlockTexelViewCompatible,
++	    .usage = vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst |
++	             vk::ImageUsageFlagBits::eSampled,
++	    .flags = vk::ImageCreateFlagBits::eMutableFormat |
++	             vk::ImageCreateFlagBits::eExtendedUsage |
++	             vk::ImageCreateFlagBits::eBlockTexelViewCompatible,
+ 	};
+ 	const auto block_texel_view_props =
+ 	    graphic_ctx.physical_device.getImageFormatProperties2(block_texel_view_info);
+ 	graphic_ctx.supports_block_texel_view = block_texel_view_props.result == vk::Result::eSuccess;
+-	LOGF("Block Texel View support: %s\n", graphic_ctx.supports_block_texel_view ? "Yes" : "No");
++	LOGF("Block Texel View support (BC1RGBA transfer/sampled probe; storage is per-format): %s\n",
++	     graphic_ctx.supports_block_texel_view ? "Yes" : "No");
+ 
+ 	{
+ 		auto available_extensions = EnumerateVulkan<vk::ExtensionProperties>(
 diff --git a/src/graphics/shader/recompiler/ShaderRecompiler.cpp b/src/graphics/shader/recompiler/ShaderRecompiler.cpp
 index bf2b24e..98c988c 100644
 --- a/src/graphics/shader/recompiler/ShaderRecompiler.cpp
@@ -2416,10 +2812,16 @@ index 8545b46..ef23c2a 100644
  	bool emitted_non_phi = false;
  	// Pinned Phis (SelectUniformPins) are re-read after the block's last Phi.
 diff --git a/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp b/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp
-index 916d2f1..15b5c85 100644
+index 916d2f1..4ab8a6e 100644
 --- a/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp
 +++ b/src/graphics/shader/recompiler/ir/passes/ResourceMaterialization.cpp
-@@ -8,6 +8,7 @@
+@@ -3,11 +3,13 @@
+ #include "common/assert.h"
+ #include "common/switches.h"
+ #include "graphics/guest_gpu/gpu_format.h"
++#include "graphics/guest_gpu/graphicsRun.h"
+ #include "graphics/shader/recompiler/ShaderRecompiler.h"
+ #include "graphics/shader/recompiler/BufferFormat.h"
  #include "graphics/shader/recompiler/ir/ShaderIR.h"
  #include "graphics/shader/recompiler/ir/passes/BindingLayout.h"
  #include "graphics/shader/shaderBindings.h"
@@ -2427,7 +2829,57 @@ index 916d2f1..15b5c85 100644
  
  #include <algorithm>
  #include <cstdio>
-@@ -249,9 +250,15 @@ bool ReadScalarTable(uint64_t base, uint64_t size, uint64_t dynamic_offset,
+@@ -31,6 +33,40 @@ namespace {
+ constexpr uint64_t AddressMask            = 0x0000ffffffffffffull;
+ constexpr uint64_t MaxIndirectDescriptorProbes = 65536u;
+ 
++// Exact-read fallback (dbe90d0): a clean/ordinary reader that rejects a table page the GPU wrote
++// must not fail the draw's resource materialization on Thread_Gpu, where ReadGuestOnGpuThread
++// serves the page's clean bytes from the backing and GPU-written bytes through the GPU's readback.
++// The fallback is valid only there. On the draw speculation thread (and other non-GPU callers) the
++// readers deliberately fail a GPU-dirty range (ReadShaderGuestMemoryAhead marks the speculated read
++// set incomplete; the block reader leaves the range unrecorded so the caller retries exact reads).
++// Reading guest memory here instead would return bytes that are not in SpeculatedReadSet and may
++// be stale, and could let a snapshot materialized without the reader's result be adopted. So a
++// non-GPU thread gets the reader's failure, the speculation is not adopted, and Thread_Gpu
++// materializes the draw itself. Offline tools and tests, which run outside Thread_Gpu, keep the
++// strict reader semantics as well. KYTY_SRT_EXACT_FALLBACK=0 disables it for A/B comparison.
++bool ExactReadFallbackAllowed() noexcept {
++	static const bool enabled = [] {
++		const char* text = KYTY_GETENV("KYTY_SRT_EXACT_FALLBACK");
++		return text == nullptr || std::strcmp(text, "0") != 0;
++	}();
++	return enabled && Libs::Graphics::GuestGpu::IsGpuThread();
++}
++
++bool ReadExactGuestFallback(uint64_t address, std::span<uint32_t> values) {
++	if (values.empty() || !ExactReadFallbackAllowed()) {
++		return false;
++	}
++	const auto bytes = values.size_bytes();
++	// The strict readers already rejected this range; never dereference an unmapped address or
++	// let a 48-bit address wrap through the copy.
++	if (address > AddressMask || bytes - 1u > AddressMask - address ||
++	    Libs::LibKernel::Memory::MappedRangeSize(address, bytes) != bytes) {
++		return false;
++	}
++	Libs::LibKernel::Memory::ReadGuestOnGpuThread(address, values.data(), bytes);
++	return true;
++}
++
+ bool SpecializationFail(std::string_view message) {
+ 	std::fprintf(stderr, "shader resource specialization failed: %.*s\n",
+ 	             static_cast<int>(message.size()), message.data());
+@@ -236,7 +272,7 @@ void MarkCleanFlatSlots(const ResourcePlan& program, const DescriptorSource* sou
+ }
+ 
+ bool ReadScalarTable(uint64_t base, uint64_t size, uint64_t dynamic_offset,
+-                     const SrtRuntime& runtime, std::span<uint32_t> words) {
++                     const SrtRuntime& runtime, std::span<uint32_t> words, bool allow_fallback) {
+ 	const auto offset = dynamic_offset & ~uint64_t {3};
+ 	const auto count = std::min<uint64_t>(words.size(), offset < size ? (size - offset) / 4u : 0u);
+ 	std::ranges::fill(words.subspan(count), 0u);
+@@ -249,9 +285,16 @@ bool ReadScalarTable(uint64_t base, uint64_t size, uint64_t dynamic_offset,
  	}
  	const auto address = base + offset;
  	const auto prefix = words.first(count);
@@ -2441,38 +2893,146 @@ index 916d2f1..15b5c85 100644
 +	    runtime.read_specialization_memory(SpecializationUserdata(runtime), address, prefix)) {
 +		return true;
 +	}
-+	Libs::LibKernel::Memory::ReadGuestOnGpuThread(address, prefix.data(), prefix.size_bytes());
-+	return true;
++	// Exact-read fallback; refused on non-GPU threads and while reads are captured (the captured
++	// range list must contain every descriptor input the shader specialization depended on).
++	return allow_fallback && ReadExactGuestFallback(address, prefix);
  }
  
  // Plan roots for the Value-based SrtWalker and the node-based SrtEvaluator.
-@@ -1391,7 +1398,12 @@ private:
+@@ -305,6 +348,7 @@ bool MaterializeIndirectDescriptor(const ResourcePlan& program, const Roots& roo
+                                    const DescriptorValue& material_value,
+                                    const DescriptorValue& table_value, uint32_t resource_index,
+                                    uint32_t dword_count, const SrtRuntime& runtime,
++                                   bool exact_fallback,
+                                    typename Roots::Walker& clean, ResourceSnapshot& snapshot,
+                                    std::vector<DescriptorValue>& descriptors,
+                                    std::vector<Specialization>&  specializations,
+@@ -316,10 +360,12 @@ bool MaterializeIndirectDescriptor(const ResourcePlan& program, const Roots& roo
+ 	                           uint64_t count) {
+ 		keys.resize(count);
+ 		if (step == 4u) {
+-			return ReadScalarTable(material.Base48(), material.GetSize(), first, runtime, keys);
++			return ReadScalarTable(material.Base48(), material.GetSize(), first, runtime, keys,
++			                     exact_fallback);
+ 		}
+ 		for (auto& key: keys) {
+-			if (!ReadScalarTable(material.Base48(), material.GetSize(), first, runtime, {&key, 1}))
++			if (!ReadScalarTable(material.Base48(), material.GetSize(), first, runtime, {&key, 1},
++				                     exact_fallback))
+ 				return false;
+ 			first += step;
+ 		}
+@@ -397,7 +443,7 @@ bool MaterializeIndirectDescriptor(const ResourcePlan& program, const Roots& roo
+ 				if (offset > UINT32_MAX) return false;
+ 				uint32_t key = 0;
+ 				if (!ReadScalarTable(material_base, UINT64_MAX, static_cast<uint32_t>(offset),
+-				                     runtime, {&key, 1}))
++				                     runtime, {&key, 1}, exact_fallback))
+ 					return false;
+ 				keys.push_back(key);
+ 				mask &= mask - 1u;
+@@ -446,7 +492,7 @@ bool MaterializeIndirectDescriptor(const ResourcePlan& program, const Roots& roo
+ 			const auto table_offset =
+ 			    static_cast<uint32_t>(key * indirect.table_stride) + indirect.table_offset;
+ 			if (!ReadScalarTable(table_base, table_size, table_offset, runtime,
+-			                     std::span(candidate.dwords).first(dword_count))) {
++			                     std::span(candidate.dwords).first(dword_count), exact_fallback)) {
+ 				return false;
+ 			}
+ 		} else if (!clean.EvaluateDescriptor(listed[entry], candidate)) {
+@@ -1390,8 +1436,15 @@ private:
+ 		bool                                clean = false;
  	};
  
++	// A clean reader only: a whole-block prefetch that fails must leave the block uncached and let
++	// the requested dwords be read exactly, as before dbe90d0.
++	bool ReadClean(uint64_t address, std::span<uint32_t> values) const {
++		return m_source.read_specialization_memory != nullptr &&
++		       m_source.read_specialization_memory(SpecializationUserdata(m_source), address, values);
++	}
++
  	bool Exact(uint64_t address, std::span<uint32_t> values) const {
 -		return m_source.read_specialization_memory(SpecializationUserdata(m_source), address, values);
-+		if (m_source.read_specialization_memory != nullptr &&
-+		    m_source.read_specialization_memory(SpecializationUserdata(m_source), address, values)) {
-+			return true;
-+		}
-+		Libs::LibKernel::Memory::ReadGuestOnGpuThread(address, values.data(), values.size_bytes());
-+		return true;
++		return ReadClean(address, values) || ReadExactGuestFallback(address, values);
  	}
  
  	bool Read(uint64_t address, std::span<uint32_t> values) {
-@@ -1467,7 +1479,11 @@ private:
+@@ -1415,7 +1468,7 @@ private:
+ 				m_count++;
+ 			}
+ 			block->address = block_address;
+-			block->clean   = Exact(block_address, block->words);
++			block->clean   = ReadClean(block_address, block->words);
+ 		}
+ 		if (!block->clean) {
+ 			return Exact(address, values);
+@@ -1467,7 +1520,11 @@ private:
  	};
  
  	bool Exact(uint64_t address, std::span<uint32_t> values) const {
 -		return m_source.read_memory(m_source.userdata, address, values);
-+		if (m_source.read_memory != nullptr && m_source.read_memory(m_source.userdata, address, values)) {
++		if (m_source.read_memory != nullptr &&
++		    m_source.read_memory(m_source.userdata, address, values)) {
 +			return true;
 +		}
-+		Libs::LibKernel::Memory::ReadGuestOnGpuThread(address, values.data(), values.size_bytes());
-+		return true;
++		return ReadExactGuestFallback(address, values);
  	}
  
  	bool Read(uint64_t address, std::span<uint32_t> values) {
+@@ -1491,7 +1548,9 @@ private:
+ 				m_count++;
+ 			}
+ 			block->address = block_address;
+-			block->whole   = m_source.read_memory_block(m_source.userdata, block_address, block->words);
++			block->whole   = m_source.read_memory_block != nullptr &&
++			                 m_source.read_memory_block(m_source.userdata, block_address,
++			                                            block->words);
+ 		}
+ 		if (!block->whole) {
+ 			return Exact(address, values);
+@@ -1669,9 +1728,10 @@ bool Materialize(const ResourcePlan& program, const Roots& roots, const SrtRunti
+ 			DescriptorValue table;
+ 			if (!indirect_inputs(indirect, material, table) ||
+ 			    !MaterializeIndirectDescriptor(program, roots, buffer.source, indirect, material,
+-			                                   table, i, 4u, observed, clean, snapshot,
+-			                                   snapshot.buffers, specialization.buffers,
+-			                                   ShaderInfo::MaxBuffers, NormalizeIndirectStoreBuffer)) {
++			                                   table, i, 4u, observed, !capture_reads, clean,
++			                                   snapshot, snapshot.buffers,
++			                                   specialization.buffers, ShaderInfo::MaxBuffers,
++			                                   NormalizeIndirectStoreBuffer)) {
+ 				return ReportMaterializeFailure(program, "indirect buffer", i);
+ 			}
+ 		} else if (!evaluate(buffer.source, snapshot.buffers[i])) {
+@@ -1733,9 +1793,9 @@ bool Materialize(const ResourcePlan& program, const Roots& roots, const SrtRunti
+ 			};
+ 			if (!indirect_inputs(indirect, material, table) ||
+ 			    !MaterializeIndirectDescriptor(program, roots, image.source, indirect, material,
+-			                                   table, i, 8u, observed, clean, snapshot,
+-			                                   snapshot.images, specialization.images, UINT32_MAX,
+-			                                   normalize)) {
++			                                   table, i, 8u, observed, !capture_reads, clean,
++			                                   snapshot, snapshot.images,
++			                                   specialization.images, UINT32_MAX, normalize)) {
+ 				return ReportMaterializeFailure(program, "indirect image", i);
+ 			}
+ 		} else {
+@@ -1921,12 +1981,12 @@ bool MaterializeResourcesLogged(const ResourcePlan& program, const SrtRuntime& r
+ }
+ 
+ bool ReadsUnchanged(const ReadLog& log, const SrtRuntime& runtime) {
+-	std::array<uint32_t, 64> small {};
++	std::array<uint32_t, 64> small_values {};
+ 	std::vector<uint32_t>    large;
+ 	for (const auto& entry: log.entries) {
+ 		std::span<uint32_t> values;
+-		if (entry.count <= small.size()) {
+-			values = std::span(small).first(entry.count);
++		if (entry.count <= small_values.size()) {
++			values = std::span(small_values).first(entry.count);
+ 		} else {
+ 			large.resize(entry.count);
+ 			values = large;
 diff --git a/src/kernel/memoryAddressSpace.inc b/src/kernel/memoryAddressSpace.inc
 index f10370c..3b97c09 100644
 --- a/src/kernel/memoryAddressSpace.inc
@@ -3435,6 +3995,38 @@ index c457c84..1aab822 100644
  		// The timestamp scale stays at its configured value (100 by default).
  		// The interim 200 of 2026-10-18 kept the dynamic resolution on one step.
  		// A frame of ~29 ms waited for the second vblank (fixed 30 fps): show it when ready
+diff --git a/tests/ResourceMaterializationTests.cpp b/tests/ResourceMaterializationTests.cpp
+index 058487a..8db1be1 100644
+--- a/tests/ResourceMaterializationTests.cpp
++++ b/tests/ResourceMaterializationTests.cpp
+@@ -740,6 +740,19 @@ void TestCleanBlockReads() {
+   }
+ }
+ 
++void TestRejectedCleanReadDoesNotFallBackOffGpuThread() {
++  using namespace Libs::Graphics::ShaderRecompiler::IR;
++  // The exact-read fallback (dbe90d0) only applies on Thread_Gpu. This test runs elsewhere:
++  // a rejected strict read must fail the refresh instead of reading the raw guest address
++  // (which is not a host pointer here and would fault), as the draw speculation readers rely on.
++  const auto plan = MemoPlan(MemoPlanExtra::MemoryPredicate, false);
++  MemoFixture rejected;
++  rejected.block_reads = true;
++  rejected.memory.reject_strict = true;
++  Check(!rejected.Refresh(plan),
++        "a rejected clean read fell back to raw guest memory off Thread_Gpu");
++}
++
+ void TestDirectConditions() {
+   using namespace Libs::Graphics::ShaderRecompiler::IR;
+   // Every refresh reads flat SRT slots directly, so a branch condition over a
+@@ -921,6 +934,7 @@ int main() {
+   TestMemoTracksActiveSources();
+   TestMemoRejectsUntrackedInputs();
+   TestCleanBlockReads();
++  TestRejectedCleanReadDoesNotFallBackOffGpuThread();
+   TestDirectConditions();
+   std::puts("ResourceMaterializationTests: all cases passed");
+   return 0;
 diff --git a/ufc6/launcher/launch.c b/ufc6/launcher/launch.c
 index 5a30c6f..8cb236e 100644
 --- a/ufc6/launcher/launch.c

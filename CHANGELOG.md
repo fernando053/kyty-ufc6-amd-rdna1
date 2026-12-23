@@ -71,3 +71,9 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 ## Hair crown + skin shader fix (2026-12-23)
 - Attenuated the white glint (0.25) and R lobe (0.5) in 5429ea1e hair lighting (both shipped interfaces) after REA/lab analysis; tutorial captures now show normal dark hair and no white flicker sheen (55.4 fps median, 0 errors).
 - Replaced old quarantined skin shaders 2398a94b/72122c80 with fixed r20b-fixed builds (glslang); loaded cleanly, no black skin, same fps.
+
+## REA/readback/skin/hair integration (2026-12-23)
+- Added third 5429ea1e interface f3bbb940ab64083b; all three interfaces load (no kept line).
+- Hardened ResourceMaterialization clean-read fallback (GPU-thread-only, mapped-range validation, capture-safe, exact fallback on block prefetch) and gated unmap image write-back (KYTY_UNMAP_IMAGE_DOWNLOAD) for GPU-written images.
+- Replaced false-positive BC storage exit with per-format probes + non-fatal warning; validated gamma/HDR diagnostics.
+- Smoke PASS: 0 Error/Fatal, tutorial 59.5-59.6 fps, visual_guard 0; hair dark/normal, fixed skin shaders loaded.
