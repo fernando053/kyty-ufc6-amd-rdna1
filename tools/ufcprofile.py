@@ -63,9 +63,9 @@ QUALITY_SCALE_MOD = {
 # Expected SHA-256 of the shipped visual patches (used only when the patch file
 # is not present under the selected root, e.g. creating a profile elsewhere).
 KNOWN_PATCH_SHA256 = {
-    "ufc6-visual-01.004.json": "5a09131887f2aa1157123a92d6283223a26a0d677a88ec0b443a48e2aca45ab9",
-    "ufc6-visual-01.004.performance.json": "7bcbf5ac353611e1d02eed350f0c6564dcf1e823aea5fd582a9496316127b1e0",
-    "ufc6-visual-01.004.quality08.json": "77d7b45ed8208860554fdcb9b9acd285e706a6e8e1c8c86672b77c0d1a471ac9",
+    "ufc6-visual-01.004.json": "e61ec195785d6b54d04e34f9ffa7214655b5b360463e30d7b0c2283a3b7466fa",
+    "ufc6-visual-01.004.performance.json": "631dfedb02d0bcb1c2aba494b356411c73863c14dbd5551461cdb686040e8d96",
+    "ufc6-visual-01.004.quality08.json": "d587b8f833a6f620b7319a36595038a4520c65e361b2262e212fede458b19e3e",
 }
 
 # Safe env allowlist, derived from the tuning block in jogar.ps1.
@@ -80,10 +80,10 @@ ENV_DIRECT = {
     "KYTY_PRO_SKIP_SHADERS": APPROVED_SKIP_VALUE,
     "KYTY_SUBMIT_MIN_INTERVAL_US": "1000",
     "KYTY_UNMAP_DRAIN_NEEDED": "3",
-    "KYTY_SHADOW_INTERVAL": "0",
+    "KYTY_SHADOW_INTERVAL": "2",
     "KYTY_GC_DIRTY_INTERVAL": "30",
     "KYTY_FSR_VERSION": "3",
-    "KYTY_FSR_SHARPNESS": "1.0",
+    "KYTY_FSR_SHARPNESS": "0.0",
 }
 
 ENV_ON_SWITCHES = (
