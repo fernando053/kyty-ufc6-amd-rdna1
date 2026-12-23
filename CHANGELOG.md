@@ -67,3 +67,7 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 
 ## Hair sparkle/flicker mitigation
 - Set FSR sharpness to 0.0 and re-enabled No film grain across scripts/launcher/profiles/visual presets to remove white specular sparkle/flicker on hair without fps loss.
+
+## Hair crown + skin shader fix (2026-12-23)
+- Attenuated the white glint (0.25) and R lobe (0.5) in 5429ea1e hair lighting (both shipped interfaces) after REA/lab analysis; tutorial captures now show normal dark hair and no white flicker sheen (55.4 fps median, 0 errors).
+- Replaced old quarantined skin shaders 2398a94b/72122c80 with fixed r20b-fixed builds (glslang); loaded cleanly, no black skin, same fps.
