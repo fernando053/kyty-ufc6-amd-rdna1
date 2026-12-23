@@ -93,9 +93,7 @@ Flags:
 - `CHANGELOG.md` v1.3.5 says "Distribution cleanup: removed ... local machine paths" and
   "No game files, firmware or personal paths are included"; `SECURITY.md` asks reporters to flag
   "packaging mistakes (accidental local paths ...)". The binary contradicts those statements.
-- Checked other payload binaries for `C:\Users\`: 0 hits in `UFC6-Launcher.exe`,
-  `ufc6_menu_layer.dll`, `ufc6_menu_config.exe`, `ufc6_menu_icons.exe`, `ufc6_menu_restart.exe`,
-  `version.dll`, `winmm.dll`, `rdna1/ufc6_barycentric_layer.dll`, `ufc6_pthread_original.dll`.
+- Checked other payload binaries for `C:\Users\`: `UFC6-Launcher.exe` contains 9 wide demo/Public test literals (no personal identity); 0 hits in `ufc6_menu_layer.dll`, `ufc6_menu_config.exe`, `ufc6_menu_icons.exe`, `ufc6_menu_restart.exe`, `version.dll`, `winmm.dll`, `rdna1/ufc6_barycentric_layer.dll`, `ufc6_pthread_original.dll`.
   `ufc6_menu_restart.exe` contains the PDB name `ufc6_menu_restart.pdb` (not a user path).
 - Checked tracked text/script/config files: no personal paths found; `source/build.ps1` contains
   only standard Visual Studio BuildTools paths (`C:\Program Files (x86)\Microsoft Visual
