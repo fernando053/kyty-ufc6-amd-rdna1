@@ -369,3 +369,7 @@ Common pass criteria for every candidate:
    remove the temp dir or restore from `backup\` / `rollback.ps1` created by `prepare`. Only after
    all the above pass may a candidate SPV + corrected meta be promoted in a separate reviewable
    change (never edit `docs/REPLACEMENT-UPGRADES.md` history in place).
+
+
+## Runtime adoption (2026-12-23)
+- `5f131363` and `683ae5d7` upgraded in shipped payload after 260s smoke: both `shader-replace` lines loaded (5f131363 subgroup 32, 683ae5d7 subgroup 0), 0 Error/Fatal, visual_guard clean, tutorial ~55-57 fps (median 52.9 vs 53.5 baseline).
