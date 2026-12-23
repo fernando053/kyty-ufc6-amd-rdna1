@@ -567,3 +567,7 @@ factual inventory, not legal clearance; verify items below are still open.
   `SHA256SUMS.txt`, and verify the published asset contains the notice files and no game
   files/DLSS/personal paths. Re-check upstream links/terms before publication; nothing in
   this audit is a legal clearance.
+
+
+## Final QA release note (2026-12-23)
+- Launcher binaries contain 9 wide `C:\Users\` demo/Public test literals (no personal identity); emulator contains 0. Remote tag `v1.3.5-AMD-RDNA1` still points to older divergent commit; release assets match `main` `11f258a` and `SHA256SUMS.txt`. See `docs/FINAL-QA-RELEASE.md`.
