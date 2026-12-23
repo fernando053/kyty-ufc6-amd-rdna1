@@ -4378,8 +4378,21 @@ index 058487a..8db1be1 100644
    TestDirectConditions();
    std::puts("ResourceMaterializationTests: all cases passed");
    return 0;
+diff --git a/ufc6/launcher/DESIGN.md b/ufc6/launcher/DESIGN.md
+index 159cbbd..71c3fc9 100644
+--- a/ufc6/launcher/DESIGN.md
++++ b/ufc6/launcher/DESIGN.md
+@@ -26,7 +26,7 @@
+ | Display | Render resolution | `res` | Patch `Render scale (fixed)` `DispHex()` | No | `[verified]` `launch.c:64-69,136-140` |
+ | Display | Frame-rate cap | `fps` | Env `KYTY_DEBUG_FRAME_LIMIT_MS=16.668` or unset | No | `[verified]` `launch.c:192` |
+ | Display | VSync / Present mode | `present` | `--present-mode Mailbox\|Fifo\|Immediate` | **Yes** | `[verified]` `emulator_help.txt:23` |
+-| Display | HDR10 output | `hdr` | `--hdr` | **Yes** | `[verified]` `emulator_help.txt:27` |
++| Display | HDR10 output (hidden/disabled) | `hdr` | none — `--hdr` is never passed; saved `launch.hdr` is ignored/forced off | Yes | R1 HDR guard (`docs/LAUNCHER-HDR-GUARD.md`); PQ passthrough has no SDR tonemap or HDR metadata |
+ | Display | GPU adapter | `gpu` | `--gpu <index>` (omitted on Auto) | **Yes** | `[verified]` `emulator_help.txt:25`; DXGI-to-Vulkan index order is `[guess]` |
+ | Graphics | Upscaling / PS5 Pro | `pro` | Env `KYTY_TRINITY_MODE`, `KYTY_DLSS_DIR` + 21 `ProMods` | No | `[verified]` `launch.c:74-91,187-188` |
+ | Graphics | DLSS quality mode | `dlss` | Patch `DLSS: quality mode` (`DLSS_Q[]`) | No | `[verified]` `launch.c:79,86-87` |
 diff --git a/ufc6/launcher/launch.c b/ufc6/launcher/launch.c
-index 5a30c6f..8cb236e 100644
+index 5a30c6f..d4bc8df 100644
 --- a/ufc6/launcher/launch.c
 +++ b/ufc6/launcher/launch.c
 @@ -2,6 +2,9 @@
@@ -4392,6 +4405,15 @@ index 5a30c6f..8cb236e 100644
     - LaunchStart() applies the exact A/B-tested environment variables, builds the emulator command line, redirects
       output to <runDir>\_Logs\<timestamp>_play.log, optionally spawns nvidia-smi CSV logging in a kill-on-close job,
       and records the last session in HKCU\Software\UFC6-Cheats.
+@@ -87,7 +90,7 @@ const LaunchOpt LOPTS[NLOPTS] = {
+       L"Mailbox: low latency, tear-free (AMD cards use Fifo). Fifo is strict VSync; Immediate allows tearing.",
+       NULL, LTAB_DISPLAY, LK_SEG, 0, 0, 0, 0, 0, 3, { L"Mailbox", L"Fifo", L"Immediate" } },
+     { "hdr", L"HDR10 output",
+-      L"Enable HDR10 presentation when supported by your display and Windows.",
++      L"Disabled: experimental passthrough only (no SDR tonemap or HDR metadata); kept hidden until validated.",
+       NULL, LTAB_DISPLAY, LK_TOGGLE, 0, 0, 0, 1, 1, 0, { 0 } },
+     { "gpu", L"GPU adapter",
+       L"Vulkan physical device index (--gpu). Auto lets Kyty choose the default adapter.",
 @@ -198,6 +201,9 @@ const LaunchOpt LOPTS[NLOPTS] = {
      { "diag", L"Diagnostics log",
        L"Log 30-second GPU drain stats and nvidia-smi clocks/temps to _Logs.",
@@ -4414,7 +4436,20 @@ index 5a30c6f..8cb236e 100644
  };
  
  /* ---------------------------------------------------------------- registry & paths */
-@@ -352,10 +361,18 @@ void LaunchDetectDefaultPaths(LaunchConfig *cfg, int overwriteExisting)
+@@ -221,9 +230,11 @@ static const wchar_t *Key(void)
+         ? LAUNCH_KEY L"-test" : LAUNCH_KEY;
+ }
+ 
+-/* options the public build does not show: one engine build ships, and the X20 helper is a separate project */
++/* options the launcher does not show: HDR is disabled until validated; in the public build one engine
++   build ships and the X20 helper is a separate project */
+ int LaunchOptHidden(int opt)
+ {
++    if (opt == LO_HDR) return 1;   /* HDR guard: --hdr is passthrough-only (no SDR tonemap, no HDR metadata) */
+ #ifdef UFC6_PUBLIC
+     return opt == LO_ENGINE || opt == LO_X20;
+ #else
+@@ -352,10 +363,18 @@ void LaunchDetectDefaultPaths(LaunchConfig *cfg, int overwriteExisting)
          _snwprintf(portheon, MAX_PATH, L"%s\\Desktop\\PORTHEON-5.1.1\\games\\UFC6\\novo\\dlss", home); portheon[MAX_PATH - 1] = 0;
          if (!PathExists(probe) && DirExists(portheon)) lstrcpynW(cfg->dlssDir, portheon, MAX_PATH);
      }
@@ -4436,7 +4471,7 @@ index 5a30c6f..8cb236e 100644
      }
      cfg->x20Dir[0] = 0;
      if (overwriteExisting || !cfg->userName[0]) lstrcpynW(cfg->userName, L"Player", 32);
-@@ -370,9 +387,11 @@ void LaunchDetectDefaultPaths(LaunchConfig *cfg, int overwriteExisting)
+@@ -370,9 +389,11 @@ void LaunchDetectDefaultPaths(LaunchConfig *cfg, int overwriteExisting)
          TrimTrailingSlash(cfg->runDir);
      }
      if (overwriteExisting || !cfg->gameDir[0]) {
@@ -4450,7 +4485,23 @@ index 5a30c6f..8cb236e 100644
          TrimTrailingSlash(cfg->gameDir);
      }
      if (overwriteExisting || !cfg->dlssDir[0]) {
-@@ -675,26 +694,57 @@ void LaunchFsrDir(const LaunchConfig *cfg, wchar_t *out, int n) { SiblingOfDlss(
+@@ -442,6 +463,7 @@ void LaunchLoad(int *v, LaunchConfig *cfg)
+     v[LO_ENGINE] = 0;   /* kyty_emulator.exe is the only engine in the release */
+     v[LO_X20] = 0;
+ #endif
++    v[LO_HDR] = 0;      /* HDR guard: ignore any saved launch.hdr until HDR output is validated */
+ }
+ 
+ /* Public build, very first start: a better picture than the safe Low/720p defaults, decided once. */
+@@ -463,6 +485,7 @@ void LaunchFirstRun(int *v, const LaunchConfig *cfg)
+ void LaunchSave(int opt, int value)
+ {
+     if (opt < 0 || opt >= NLOPTS) return;
++    if (opt == LO_HDR) value = 0;   /* HDR guard: keep the HDR setting off */
+     wchar_t name[64];
+     _snwprintf(name, 64, L"launch.%S", LOPTS[opt].id); name[63] = 0;
+     RegWriteDword(name, (DWORD)value);
+@@ -675,26 +698,57 @@ void LaunchFsrDir(const LaunchConfig *cfg, wchar_t *out, int n) { SiblingOfDlss(
  /* AMD FSR SDK 2.4.0: one loader in the fsr folder serves both the upscaler and frame generation. */
  void LaunchFgDir(const LaunchConfig *cfg, wchar_t *out, int n) { SiblingOfDlss(cfg, L"fsr", out, n); }
  
@@ -4512,7 +4563,25 @@ index 5a30c6f..8cb236e 100644
      } else {
          st->itemOk[LPATH_RUN] = 1;
          _snwprintf(st->itemMsg[LPATH_RUN], 160, L"Ready (%s)", exe);
-@@ -1087,17 +1137,27 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
+@@ -954,7 +1008,7 @@ static void BuildCommandLine(const int *v, const LaunchConfig *cfg, const wchar_
+ 
+     _snwprintf(cmd, cap,
+         L"\"%s\" --game \"%s\" --screen-width %d --screen-height %d%s"
+-        L" --present-mode %s%s%s"
++        L" --present-mode %s%s"
+         L" --fxaa %s"
+         L" --audio-master-volume %d --audio-main-volume %d --audio-music-volume %d --audio-pad-speaker-volume %d"
+         L"%s --controller-vibration %d --controller-volume %d%s"
+@@ -964,7 +1018,7 @@ static void BuildCommandLine(const int *v, const LaunchConfig *cfg, const wchar_
+         L" --async-pipelines %s --shader-precompile %s"
+         L" --game-patch \"%s\" --vblank-frequency 120%s",
+         exePath, cfg->gameDir, w, h, v[LO_WINDOW] ? L"" : L" --fullscreen",
+-        PRESENT_NAMES[v[LO_PRESENT]], v[LO_HDR] ? L" --hdr" : L"", gpuArg,
++        PRESENT_NAMES[v[LO_PRESENT]], gpuArg,   /* HDR guard: never pass --hdr */
+         v[LO_FXAA] ? L"true" : L"false",
+         v[LO_AUDIO_MASTER], v[LO_AUDIO_MAIN], v[LO_AUDIO_MUSIC], v[LO_AUDIO_PAD],
+         v[LO_DUALSENSE] ? L" --dualsense-fix" : L"", v[LO_CTRL_VIB], v[LO_CTRL_VOL], colorArg,
+@@ -1087,17 +1141,27 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
      if (!pst.ok) { lstrcpynW(msg, pst.summary, n); return 2; }
  
      const wchar_t *exe = v[LO_ENGINE] ? L"kyty_emulator-merge.exe" : L"kyty_emulator.exe";
@@ -4546,7 +4615,7 @@ index 5a30c6f..8cb236e 100644
  
      /* Exact A/B-measured engine switch set (preserved verbatim from Play-perf.cmd / launch.c) */
      Env(L"KYTY_TRINITY_MODE", v[LO_PRO] ? L"1" : L"0");
-@@ -1167,14 +1227,31 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
+@@ -1167,14 +1231,31 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
          { L"KYTY_DETILE_DIRECT", L"1" }, { L"KYTY_DESC_POOL_PREALLOC", L"1" }, { L"KYTY_LATE_UPLOAD_JOIN", L"1" },
          { L"KYTY_PM4_FAST_REGS", L"2" }, { L"KYTY_DRAW_LEAN", L"2" }, { L"KYTY_COMPUTE_ADOPT_FAST", L"2" },
          { L"KYTY_BIND_PLAN", L"2" }, { L"KYTY_GPU_MARK_SKIP", L"2" }, { L"KYTY_REBIND_TIGHT", L"1" },
@@ -4581,7 +4650,7 @@ index 5a30c6f..8cb236e 100644
      /* Test hook for switch bisects: <runDir>\launcher-env.txt, one KYTY_NAME=value per line (# = comment,
         empty value = unset), applied after everything above. */
      wchar_t envFile[MAX_PATH];
-@@ -1205,7 +1282,24 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
+@@ -1205,7 +1286,24 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
      if (out == INVALID_HANDLE_VALUE) { _snwprintf(msg, n, L"Could not create the log %s", log); return 6; }
  
      static wchar_t cmd[4096];
@@ -4607,7 +4676,7 @@ index 5a30c6f..8cb236e 100644
      HANDLE game;
      BOOL ok = Spawn(cmd, cfg->runDir, out, CREATE_NO_WINDOW, &game);
      CloseHandle(out);
-@@ -1232,7 +1326,10 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
+@@ -1232,7 +1330,10 @@ int LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n)
          } else if (job) CloseHandle(job);
      }
      CloseHandle(CreateThread(NULL, 0, Watch, NULL, 0, NULL));
@@ -4619,7 +4688,7 @@ index 5a30c6f..8cb236e 100644
      return 0;
  }
  
-@@ -1928,7 +2025,7 @@ int LaunchSelfTest(void)
+@@ -1928,17 +2029,17 @@ int LaunchSelfTest(void)
  
      /* 4. Command-line builder verifies all new emulator flags */
      LaunchConfig cfg; ZeroMemory(&cfg, sizeof cfg);
@@ -4627,16 +4696,47 @@ index 5a30c6f..8cb236e 100644
 +    wcscpy(cfg.runDir, L"C:\\kyty\\run"); wcscpy(cfg.gameDir, L"C:\\Users\\Demo\\Games\\UFC 6");
      wcscpy(cfg.userName, L"Champ01");
      for (int i = 0; i < NLOPTS; i++) tv[i] = LOPTS[i].def;
-     tv[LO_WINDOW] = 1; tv[LO_WINSIZE] = 3; tv[LO_PRESENT] = 1; tv[LO_HDR] = 1; tv[LO_GPU] = 2;
-@@ -1965,6 +2062,7 @@ int LaunchSelfTest(void)
+-    tv[LO_WINDOW] = 1; tv[LO_WINSIZE] = 3; tv[LO_PRESENT] = 1; tv[LO_HDR] = 1; tv[LO_GPU] = 2;
++    tv[LO_WINDOW] = 1; tv[LO_WINSIZE] = 3; tv[LO_PRESENT] = 1; tv[LO_HDR] = 1; tv[LO_GPU] = 2;   /* HDR 1 must still be ignored */
+     tv[LO_FXAA] = 1; tv[LO_AUDIO_MASTER] = 140; tv[LO_AUDIO_MAIN] = 110; tv[LO_AUDIO_MUSIC] = 80; tv[LO_AUDIO_PAD] = 45;
+     tv[LO_DUALSENSE] = 1; tv[LO_CTRL_VIB] = 75; tv[LO_CTRL_VOL] = 60; tv[LO_CTRL_COLOR] = 0x01E5393F;
+     tv[LO_LANG] = 1; tv[LO_TROPHY] = 1; tv[LO_ASYNC_PIPE] = 0; tv[LO_SHADER_PRE] = 0;
+     wchar_t cmd[4096];
+     BuildCommandLine(tv, &cfg, L"C:\\kyty\\run\\kyty_emulator.exe", L"C:\\kyty\\run\\_launcher-patch.json", 2560, 1440, cmd, 4096);
+     if (!wcsstr(cmd, L"--screen-width 2560 --screen-height 1440") || wcsstr(cmd, L"--fullscreen") ||
+-        !wcsstr(cmd, L"--present-mode Fifo") || !wcsstr(cmd, L"--hdr") || !wcsstr(cmd, L"--gpu 1") ||
++        !wcsstr(cmd, L"--present-mode Fifo") || wcsstr(cmd, L"--hdr") || !wcsstr(cmd, L"--gpu 1") ||
+         !wcsstr(cmd, L"--fxaa true") || !wcsstr(cmd, L"--audio-master-volume 140") ||
+         !wcsstr(cmd, L"--audio-main-volume 110") || !wcsstr(cmd, L"--audio-music-volume 80") ||
+         !wcsstr(cmd, L"--audio-pad-speaker-volume 45") || !wcsstr(cmd, L"--dualsense-fix") ||
+@@ -1965,6 +2066,26 @@ int LaunchSelfTest(void)
      if (strcmp(LOPTS[LO_ONLINE].id, "online") || LOPTS[LO_ONLINE].def != 0) return 9040;   /* Online mode starts off */
      if (strcmp(LOPTS[LO_TWO_PLAYERS].id, "two_players") || LOPTS[LO_TWO_PLAYERS].def != 0 || LOPTS[LO_TWO_PLAYERS].tab != LTAB_CONTROLS) return 9046;
      if (strcmp(LOPTS[LO_FSRVER].id, "fsr_ver") || LOPTS[LO_FSRVER].def != 0 || LOPTS[LO_FSRVER].nvals != 2) return 9047;
 +    if (strcmp(LOPTS[LO_CRASHREP].id, "crash_report") || LOPTS[LO_CRASHREP].def != 0 || LOPTS[LO_CRASHREP].tab != LTAB_ADVANCED) return 9048;   /* costs FPS: off */
++    {   /* HDR guard: hidden option, saved launch.hdr ignored/forced off, never saved on */
++        if (strcmp(LOPTS[LO_HDR].id, "hdr") || LOPTS[LO_HDR].def != 0 || !LaunchOptHidden(LO_HDR)) return 9056;
++        DWORD oldHdr = 0, afterHdr = 1;
++        int hadHdr = RegReadDword(L"launch.hdr", &oldHdr);
++        RegWriteDword(L"launch.hdr", 1);
++        int hv[NLOPTS]; LaunchLoad(hv, NULL);
++        int loadedHdr = hv[LO_HDR];
++        LaunchSave(LO_HDR, 1);
++        RegReadDword(L"launch.hdr", &afterHdr);
++        if (hadHdr) RegWriteDword(L"launch.hdr", oldHdr);
++        else {
++            HKEY hk;
++            if (!RegCreateKeyExW(HKEY_CURRENT_USER, Key(), 0, NULL, 0, KEY_SET_VALUE, NULL, &hk, NULL)) {
++                RegDeleteValueW(hk, L"launch.hdr");
++                RegCloseKey(hk);
++            }
++        }
++        if (loadedHdr != 0 || afterHdr != 0) return 9057;
++    }
      {   /* a crashed engine's CPU sets are taken back, others stay; this process plays the other program */
          wchar_t tmp[MAX_PATH], file[MAX_PATH]; ULONG sz = 0, ids[2], got[8], cnt = 0;
          GetSystemCpuSetInformation(NULL, 0, &sz, GetCurrentProcess(), 0);
-@@ -1987,13 +2085,85 @@ int LaunchSelfTest(void)
+@@ -1987,13 +2108,85 @@ int LaunchSelfTest(void)
          LaunchConfig xcfg; ZeroMemory(&xcfg, sizeof xcfg);
          wcscpy(xcfg.runDir, L"C:\\Users\\Demo\\kyty-ufc6\\run");
          LaunchDetectDefaultPaths(&xcfg, 0);
@@ -4724,7 +4824,7 @@ index 5a30c6f..8cb236e 100644
      LaunchConfig liveCfg; LaunchLoad(tv, &liveCfg);
      wchar_t tpl[MAX_PATH]; JoinPath(tpl, MAX_PATH, liveCfg.runDir, L"portheon-patch.json");
 diff --git a/ufc6/launcher/launch.h b/ufc6/launcher/launch.h
-index 2cbdbfc..9557e8b 100644
+index 2cbdbfc..7810a5d 100644
 --- a/ufc6/launcher/launch.h
 +++ b/ufc6/launcher/launch.h
 @@ -86,9 +86,11 @@ enum {
@@ -4767,6 +4867,15 @@ index 2cbdbfc..9557e8b 100644
  void LaunchEnumGpus(LaunchGpuList *out);
  void LaunchGetLastSession(LaunchSession *out);
  int  LaunchStart(const int *v, const LaunchConfig *cfg, wchar_t *msg, int n);
+@@ -200,7 +207,7 @@ void LaunchResLabel(int res, int out, wchar_t *buf, int n);   /* "1080p": the 3D
+ int  LaunchMakeReport(const int *v, const LaunchConfig *cfg, const wchar_t *extra, int open, wchar_t *msg, int n);
+ void LaunchFormatSummary(const int *v, wchar_t *out, int n);
+ int  LaunchSelfTest(void);
+-int  LaunchOptHidden(int opt);       /* 1 = not shown in this build (public build: engine choice, X20) */
++int  LaunchOptHidden(int opt);       /* 1 = not shown in this build (always HDR; public build: engine choice, X20) */
+ 
+ /* EasySMX X20 enhancement daemon */
+ enum {
 diff --git a/ufc6/launcher/make_release.py b/ufc6/launcher/make_release.py
 index ac0a033..b9dd5c3 100644
 --- a/ufc6/launcher/make_release.py

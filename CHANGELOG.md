@@ -89,3 +89,7 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 
 ## BC6H storage alias fallback (2026-12-23)
 - BC6H_UFLOAT_BLOCK storage views now redirect to a separate raw RGBA32_UINT mirror with guarded pair sync (`KYTY_BC_STORAGE_ALIAS`, default on); removes invalid-usage warning/potential dropped writes. Smoke: 0 errors, ~58 fps tutorial, clean visuals.
+
+## Launcher HDR guard + shader upgrades (2026-12-23)
+- Launcher hides/disables the unvalidated HDR toggle and strips --hdr from command lines; rebuilt and --selftest passes.
+- Five same-interface lab-verified shader upgrades (0df40019, 0e9d8b7f, a31f7bf9, df673177, eaa2e431) loaded cleanly in 260s smoke (0 errors, ~58-60 fps tutorial).
