@@ -554,3 +554,7 @@ that loses the grey crown control or makes temporal flicker worse, regardless of
   counts at subgroup 64); lab `2ef` is not the shipped root. TAAU equivalence remains
   proven only at 1:1/2560x1440/`s20=1`; 0.7 numbers are source-derived with FP16 model
   assumptions.
+
+
+## Runtime adoption (2026-12-23)
+- Tested `hair_dark_preserve` for all 3 interfaces in 260s smoke: all interfaces loaded, 0 Error/Fatal, tutorial fight screenshots show rich dark hair/no white crown; adopted as shipped 5429 variants. (FPS in this run was noisy under concurrent builds; visual/error gates passed.)
