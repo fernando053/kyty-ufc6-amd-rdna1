@@ -375,7 +375,7 @@ points to the new root notice file `THIRD_PARTY_NOTICES-Additional.md`.
   35,234,816 B, SHA-256 `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`
   (intermediate rebuilt payload: 35,228,160 B, `d05e01c7…`; intermediate sanitized AMD-PR build:
   35,219,968 B, `488624ce…`); current `UFC6-Launcher.exe`: 516,608 B, SHA-256
-  `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220`.
+  `4090333c3a7b0cef409429184c7bb0f984249f4c77c68804b50f2c7d001a4e83`.
 - **Winpthreads payload contradiction:** `ufc6_pthread_original.dll` is no longer in
   `tools/build-release.py` `PAYLOAD` (so it is not in the rebuilt Release ZIP), matching the
   "not distributed" notice wording. `libwinpthread-1.dll` remains as the shipped MinGW-w64
@@ -592,7 +592,7 @@ inventory, not legal advice or clearance.
   (removed from Git by `4fc3eb5`; release-asset availability was not re-verified here).
 - Root payload hashes re-verified: `kyty_emulator.exe` 35,234,816 B SHA-256
   `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`; `UFC6-Launcher.exe`
-  516,608 B SHA-256 `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220`;
+  516,608 B SHA-256 `4090333c3a7b0cef409429184c7bb0f984249f4c77c68804b50f2c7d001a4e83`;
   `rdna1/ufc6_barycentric_layer.dll` SHA-256
   `8d9b50d06c0190e2d15a8de2f4eca63d705e152c719e9252edfeef0122cf1d9e`;
   `rdna1/ufc6_barycentric_layer.cpp` SHA-256

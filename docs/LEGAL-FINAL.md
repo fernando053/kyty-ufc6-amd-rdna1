@@ -21,7 +21,7 @@ Consolidated evidence and detail: `docs/LEGAL-AUDIT.md` §10,
 - Root payload: `kyty_emulator.exe` 35,234,816 B SHA-256
   `217e5461d00e7041244208fb040cc4e2581fbb0dfa868ea006761176f19b835c`;
   `UFC6-Launcher.exe` 516,608 B SHA-256
-  `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220`.
+  `4090333c3a7b0cef409429184c7bb0f984249f4c77c68804b50f2c7d001a4e83`.
 - Layer: `rdna1/ufc6_barycentric_layer.dll` SHA-256
   `8d9b50d06c0190e2d15a8de2f4eca63d705e152c719e9252edfeef0122cf1d9e`;
   source `rdna1/ufc6_barycentric_layer.cpp` SHA-256

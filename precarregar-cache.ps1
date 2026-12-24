@@ -177,6 +177,8 @@ if (Test-Path $fsrDir) {
     $env:KYTY_FSR_SHARPNESS = '0.0'
     $env:KYTY_FRAMEGEN_DIR = $fsrDir
     $env:KYTY_FRAMEGEN_LOG = '1'
+    $env:KYTY_FRAME_GENERATOR = 'mvfg'
+    $env:KYTY_MVFG_MODE = '2'
 }
 $shaderMap = Join-Path $root 'shader_map.json'
 if (Test-Path $shaderMap) {

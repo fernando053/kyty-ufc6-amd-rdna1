@@ -172,3 +172,15 @@ and `fsr/LICENSE-AMD-FidelityFX.txt`.
 - Default scripts now use render scale 1.0 (native 1920x1080), crowd restored and Pro/PSSR2 + FSR FG 2x enabled (`KYTY_TRINITY_MODE=1`, `KYTY_FRAMEGEN_DIR=fsr`).
 - Fixed FG slow motion: when FG is requested, Pace v3 cap is raised from 2 to 5 1/60 steps (33.3→83.3 ms/frame) so real-time speed holds down to 12 fps; FSR optical flow uses optional async compute queue. Logs verify async queue, pace cap 2→5, FG real 27 / generated 27 / presented 54, 0 errors.
 - All presets now keep crowd enabled (No crowd patches disabled); visual hashes and profiles updated.
+
+## MVFG 2x (motion-vector frame generation) + measured FPS (2026-12-24)
+- Added built-in Vulkan MVFG 2x generator (`KYTY_FRAME_GENERATOR=mvfg`, `KYTY_MVFG_MODE=2|3|4`, default mvfg 2x) using depth/motion vectors captured at PSSR2 and the final presented VideoOut picture, 6-output ring, pre-real presentation, overlay/HUD composition, correct colour container, safe resize retirement. AMD FSR FG remains fallback (`KYTY_FRAME_GENERATOR=fsr`).
+- Performance overlay now shows measured MVFG presented FPS from successful vkQueuePresentKHR calls only (e.g. `25 fps | MVFG 50 fps`), plus Frames table rows; no derived estimates. Verified in fight: real 25/generated 25/presented 25, 0 errors, clean HUD/post-FX.
+
+## MVFG quality fixes, even pacer, honest FPS, crowd hook and launcher (2026-12-24)
+- MVFG quality: 64-bit scatter key (full depth band), B/A motion disagreement rejection, thin foreground passing guard, sharp sampling/near1, NaN/huge motion sanitization, off-frame fallback, pairing diagnostics; opt-out tokens `nobvis,noamv,nopass,nosharp,near1`.
+- Pacing: production-anchored even pacer (25 real + 25 gen = 50 shown, gaps ~20 ms, dev ~1 ms), +2 swapchain images and 4 ms generated acquire timeout; verified log 0 pauses/0 errors.
+- Overlay: real FPS + measured MVFG generated FPS + total from actual presents (`FPS 19 | MVFG gen 21 | total 44`).
+- Crowd: opt-in built-in attendance scale hook (`KYTY_CROWD_PERF=1` / `KYTY_CROWD_SCALE=0.75`, default off) using CrowdCullDynamicState AttendanceLevel at 0x4a0a946; no quality-loss default.
+- Launcher: default native 1080p + crowd + MVFG 2x, selector off/FSR/MVFG 2x/3x/4x, `--fg` override; new binary `4090333c3a7b0cef409429184c7bb0f984249f4c77c68804b50f2c7d001a4e83`.
+- Tools/docs: `tools/frame_metrics.py` regression harness + replay hold-skip, docs MVFG-FORMATS/QUALITY, FRAME-METRICS, FRAME-PROFILE-1080P, CROWD-PERF, VRAM-STUTTER-AUDIT, LAUNCHER-MVFG.

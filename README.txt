@@ -133,12 +133,12 @@ TROUBLESHOOTING
 LICENSE AND CREDITS
 -------------------
 - Current verified build (2026-12-23): kyty_emulator.exe 35,234,816 B, SHA-256
-  91e0fca4255ed53a8c1bb7ed1705af0cc3011aae39a45a2e7ba55ef667dfa157; UFC6-Launcher.exe
+  f993b307ad20e52c779e6d12d32c85c4c953447a43cba0bbd0c21a50400c8cd3; UFC6-Launcher.exe
   516,608 B, SHA-256
-  87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220 (--selftest OK).
+  4090333c3a7b0cef409429184c7bb0f984249f4c77c68804b50f2c7d001a4e83 (--selftest OK).
   Source patch 52 files, 2,718 insertions(+), 209 deletions(-), SHA-256
   f8ede35a57db893fa1a5fdc9292f73d2f32e71fe3f50b154e46d129e90af8c29; patched tree
-  commit d2db8a0c (source/README.md). Release ZIP SHA-256: verify against the release asset's attached SHA256SUMS.txt (hashes are updated on upload).
+  commit 90f0b73c (source/README.md). Release ZIP SHA-256: verify against the release asset's attached SHA256SUMS.txt (hashes are updated on upload).
 - Project code: GPL-2.0 (LICENSE.txt). Emulator delta source:
   source/kytyps5-ufc6-rdna1.patch; Vulkan layer source:
   rdna1/ufc6_barycentric_layer.cpp.

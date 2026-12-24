@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "name": "example thresholds - tune per scene, resolution and capture method",
+  "description": "Illustrative gate config for tools/frame_metrics.py. Compare thresholds are checked against worst-case aggregate values across compared pairs; log thresholds are checked against measured log summaries. Values are examples only, not validated release guarantees. Adjust or remove keys per scene/host; unavailable metrics fail unless allow_unavailable is true.",
+  "allow_unavailable": false,
+  "compare": {
+    "max_mean_abs_diff_normalized": 0.08,
+    "max_changed_pixel_ratio": 0.08,
+    "max_luma_mae_normalized": 0.05,
+    "max_chroma_mae_normalized": 0.05,
+    "max_chroma_changed_ratio": 0.08,
+    "min_edge_sharpness_ratio": 0.85,
+    "max_ghosting_ratio": 0.35,
+    "max_ghosting_edge_residual": 24.0,
+    "max_hud_changed_pixel_ratio": 0.15,
+    "max_luma_mean_delta_abs": 8.0,
+    "max_flicker_luma_mae": 8.0
+  },
+  "log": {
+    "min_mvfg_windows": 1,
+    "min_mvfg_shown_fps": 40.0,
+    "min_mvfg_real_fps": 20.0,
+    "min_mvfg_gen_fps": 20.0,
+    "max_mvfg_long_gap_ratio": 0.1,
+    "max_mvfg_long_gaps_total": 100,
+    "max_mvfg_dropped_total": 0,
+    "max_mvfg_failed_lines": 0,
+    "max_error_lines": 0,
+    "min_bench_intervals": 1,
+    "min_bench_median_fps": 30.0,
+    "max_bench_busy_ms": 20.0
+  }
+}

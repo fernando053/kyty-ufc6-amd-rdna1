@@ -641,7 +641,7 @@ guest-memory round trip. Caveats:
 
 ## 9. Applied implementation result (2026-12-23, source clone working tree)
 
-Scope: source clone `C:/Users/Fernando Vasconcelos/Desktop/ufc6rel/src/KytyPS5-UFC6-v135`
+Scope: source clone `<source-clone>`
 base HEAD `920159fcf3ad4c987c8c5da70b2c2af5c6e0940d`, tree clean before edits except
 pre-existing untracked launcher object/res files. No build, game launch, commit or push was
 run; compile-ability was checked by source/diff inspection only. Release repo touched only

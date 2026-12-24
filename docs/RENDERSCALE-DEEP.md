@@ -27,7 +27,7 @@ Method and limits
 - The external launcher source tree was found at `../ufc6rel/src/KytyPS5-UFC6-v135`
   (`ufc6/launcher/launch.c`, `launch.h`, `build.cmd`); it is outside this repository. The
   released binary in this repository corresponds to that tree (`UFC6-Launcher.exe` 517,120 B,
-  SHA-256 `87de273f6847b869d7a103ac53a4184c8160e2fc3dd1488c55d6323b79cdb220`). MSVC Build
+  SHA-256 `4090333c3a7b0cef409429184c7bb0f984249f4c77c68804b50f2c7d001a4e83`). MSVC Build
   Tools `vcvars64.bat` is absent on this host, so the launcher could not be rebuilt safely;
   its selector remains 0.7/0.5/0.8 and no launcher source/binary/patch edit was made. Details
   are in §8.5.
